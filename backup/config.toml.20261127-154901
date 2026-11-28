@@ -1,0 +1,60 @@
+launch_mode = "launch_roblox"
+run_in_background = true
+discord_rich_presence = true
+runtime = "rosemary"
+runner = "Quadra"
+prefix = "Quadra"
+renderer = "metal"
+mangohud = true
+refresh_rate = 240
+presentation_mode = "default"
+opengl_swap_interval = "default"
+title_bar = "system"
+show_menu_bar = false
+command_key = "super"
+ctrl_for_edit_shortcuts = false
+plain_ctrl_click = false
+opened_before = true
+vr = false
+vr_mirror = true
+vr_render_scale = 130
+vr_zink = false
+death_sound = "stock"
+old_character_sounds = false
+cursor_style = "stock"
+custom_mods = true
+hide_launcher_while_playing = false
+open_after_exit = false
+show_playtime = true
+playtime_seconds = 14154
+notify_server_location = false
+cpu_core_limit = 0
+video_memory_mb = 0
+block_telemetry = false
+web_window = false
+theme = "adwaita"
+advanced_settings_visible = true
+
+[[environment_variables]]
+name = "WEBKIT_DMABUF_RENDERER_DISABLE_GBM"
+value = "1"
+enabled = true
+
+[[environment_variables]]
+name = "GSK_RENDERER"
+value = "cairo"
+enabled = true
+
+[[environment_variables]]
+name = "WEBKIT_DISABLE_COMPOSITING_MODE"
+value = "1"
+enabled = true
+
+[fast_flags]
+DFIntGCJobFrequencyMs = 250
+DFIntPhysicsStepsPerFrame = 1
+DFIntTaskSchedulerTargetFps = 144
+FFlagDebugDisablePostFx = false
+FFlagDebugSkyGray = false
+FFlagEnableReducedLatency = true
+FFlagTaskSchedulerLimitFrequency = false

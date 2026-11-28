@@ -1,0 +1,413 @@
+xkbcommon: ERROR: [XKB-679] No Compose file for locale "en_US.UTF-8": failed to use fallback "en_US.UTF-8"
+xkbcommon: ERROR: [XKB-679] couldn't find a Compose file for locale "en_US.UTF-8" (mapped to "en_US.UTF-8")
+rosemary: /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer: 62 imports unbound, continuing anyway
+rosemary:   _OBJC_CLASS_$_MLFeatureValue from /System/Library/Frameworks/CoreML.framework/Versions/A/CoreML in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x1073b20a0
+rosemary:   _OBJC_CLASS_$_MLModel from /System/Library/Frameworks/CoreML.framework/Versions/A/CoreML in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x1073b20c8
+rosemary:   _OBJC_CLASS_$_MLMultiArray from /System/Library/Frameworks/CoreML.framework/Versions/A/CoreML in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x1073b20a8
+rosemary:   _OBJC_CLASS_$_MLPredictionOptions from /System/Library/Frameworks/CoreML.framework/Versions/A/CoreML in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x1073b20b8
+rosemary:   _OBJC_CLASS_$_NSAssertionHandler from /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x1073b1e40
+rosemary:   _OBJC_CLASS_$_NSBackgroundActivityScheduler from /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x1073b1e78
+rosemary:   _OBJC_CLASS_$_NSKeyedArchiver from /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x1073b2190
+rosemary:   _OBJC_CLASS_$_NSKeyedUnarchiver from /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x1073b2198
+rosemary:   _kVTVideoEncoderList_EncoderName from /System/Library/Frameworks/VideoToolbox.framework/Versions/A/VideoToolbox in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x106d5b0d0
+rosemary:   _kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder from /System/Library/Frameworks/VideoToolbox.framework/Versions/A/VideoToolbox in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x106d5b0e0
+rosemary:   _kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder from /System/Library/Frameworks/VideoToolbox.framework/Versions/A/VideoToolbox in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x106d5b0e8
+rosemary:   _OBJC_CLASS_$_AVCaptureDeviceInput from /System/Library/Frameworks/AVFoundation.framework/Versions/A/AVFoundation in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x1073b1f70
+rosemary:   _OBJC_CLASS_$_AVCaptureSession from /System/Library/Frameworks/AVFoundation.framework/Versions/A/AVFoundation in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x1073a99f8
+rosemary:   _OBJC_CLASS_$_AVCaptureSession from /System/Library/Frameworks/AVFoundation.framework/Versions/A/AVFoundation in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x1073b1f38
+rosemary:   _OBJC_CLASS_$_AVCaptureVideoDataOutput from /System/Library/Frameworks/AVFoundation.framework/Versions/A/AVFoundation in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x1073b1f60
+rosemary:   _OBJC_CLASS_$_MTLCaptureManager from /System/Library/Frameworks/Metal.framework/Versions/A/Metal in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x1073b1fc0
+rosemary:   _CNContactFamilyNameKey from /System/Library/Frameworks/Contacts.framework/Versions/A/Contacts in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x106d5a090
+rosemary:   _CNContactGivenNameKey from /System/Library/Frameworks/Contacts.framework/Versions/A/Contacts in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x106d5a098
+rosemary:   _CNContactPhoneNumbersKey from /System/Library/Frameworks/Contacts.framework/Versions/A/Contacts in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x106d5a0a0
+rosemary:   _OBJC_CLASS_$_CNContactFetchRequest from /System/Library/Frameworks/Contacts.framework/Versions/A/Contacts in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x1073b2140
+rosemary:   _OBJC_CLASS_$_NSMutableOrderedSet from /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x1073b1f68
+rosemary:   _CMCopyDictionaryOfAttachments from /System/Library/Frameworks/CoreMedia.framework/Versions/A/CoreMedia in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x106d5bb58, stub 0x105c868c8
+rosemary:   _CMVideoFormatDescriptionCreate from /System/Library/Frameworks/CoreMedia.framework/Versions/A/CoreMedia in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x106d5bbc0, stub 0x105c86916
+rosemary:   _CMVideoFormatDescriptionCreateFromHEVCParameterSets from /System/Library/Frameworks/CoreMedia.framework/Versions/A/CoreMedia in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x106d5bbd0, stub 0x105c86922
+rosemary:   _CMVideoFormatDescriptionGetHEVCParameterSetAtIndex from /System/Library/Frameworks/CoreMedia.framework/Versions/A/CoreMedia in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x106d5bbe8, stub 0x105c86934
+rosemary:   _CTFontGetTypeID from /System/Library/Frameworks/CoreText.framework/Versions/A/CoreText in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x106d5bbf0, stub 0x105c8693a
+rosemary:   _CTRunGetTypeID from /System/Library/Frameworks/CoreText.framework/Versions/A/CoreText in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x106d5bbf8, stub 0x105c86940
+rosemary:   _CVMetalTextureCacheCreate from /System/Library/Frameworks/CoreVideo.framework/Versions/A/CoreVideo in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x106d5bc18, stub 0x105c86958
+rosemary:   _CVMetalTextureCacheCreateTextureFromImage from /System/Library/Frameworks/CoreVideo.framework/Versions/A/CoreVideo in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x106d5bc20, stub 0x105c8695e
+rosemary:   _CVMetalTextureGetTexture from /System/Library/Frameworks/CoreVideo.framework/Versions/A/CoreVideo in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x106d5bc28, stub 0x105c86964
+rosemary:   _VTCompressionSessionCompleteFrames from /System/Library/Frameworks/VideoToolbox.framework/Versions/A/VideoToolbox in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x106d5c028, stub 0x105c86c64
+rosemary:   _VTCompressionSessionCreate from /System/Library/Frameworks/VideoToolbox.framework/Versions/A/VideoToolbox in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x106d5c030, stub 0x105c86c6a
+rosemary:   _VTCompressionSessionEncodeFrame from /System/Library/Frameworks/VideoToolbox.framework/Versions/A/VideoToolbox in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x106d5c038, stub 0x105c86c70
+rosemary:   _VTCompressionSessionGetPixelBufferPool from /System/Library/Frameworks/VideoToolbox.framework/Versions/A/VideoToolbox in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x106d5c040, stub 0x105c86c76
+rosemary:   _VTCompressionSessionInvalidate from /System/Library/Frameworks/VideoToolbox.framework/Versions/A/VideoToolbox in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x106d5c048, stub 0x105c86c7c
+rosemary:   _VTCompressionSessionPrepareToEncodeFrames from /System/Library/Frameworks/VideoToolbox.framework/Versions/A/VideoToolbox in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x106d5c050, stub 0x105c86c82
+rosemary:   _VTCopyVideoEncoderList from /System/Library/Frameworks/VideoToolbox.framework/Versions/A/VideoToolbox in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x106d5c058, stub 0x105c86c88
+rosemary:   _VTDecompressionSessionFinishDelayedFrames from /System/Library/Frameworks/VideoToolbox.framework/Versions/A/VideoToolbox in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x106d5c078, stub 0x105c86ca0
+rosemary:   _VTIsHardwareDecodeSupported from /System/Library/Frameworks/VideoToolbox.framework/Versions/A/VideoToolbox in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x106d5c090, stub 0x105c86cb2
+rosemary:   _VTSessionCopyProperty from /System/Library/Frameworks/VideoToolbox.framework/Versions/A/VideoToolbox in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayer, slot 0x106d5c0a0, stub 0x105c86cbe
+rosemary:   (and 22 more)
+rosemary: objc: CategoryTargetMissing { name: "DevicePosition", class: 0 }
+rosemary: /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxCrashHandler: 22 imports unbound, continuing anyway
+rosemary:   _CTFontGetTypeID from /System/Library/Frameworks/CoreText.framework/Versions/A/CoreText in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxCrashHandler, slot 0x100b6d7e8, stub 0x1009af1f6
+rosemary:   _CTRunGetTypeID from /System/Library/Frameworks/CoreText.framework/Versions/A/CoreText in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxCrashHandler, slot 0x100b6d7f0, stub 0x1009af1fc
+rosemary:   _audit_token_to_pid from /usr/lib/libbsm.0.dylib in /home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxCrashHandler, slot 0x100b6dee8, stub 0x1009af736
+rosemary:   _si_module_release from <no library> in /usr/lib/libresolv.9.dylib, slot 0x7f9de78b3000, stub 0x7f9de78ae8d0
+rosemary:   _si_async_call from <no library> in /usr/lib/libresolv.9.dylib, slot 0x7f9de78b3010, stub 0x7f9de78ae8dc
+rosemary:   _si_module_with_name from <no library> in /usr/lib/libresolv.9.dylib, slot 0x7f9de78b3020, stub 0x7f9de78ae8e8
+rosemary:   _si_item_release from <no library> in /usr/lib/libresolv.9.dylib, slot 0x7f9de78b3028, stub 0x7f9de78ae8ee
+rosemary:   _si_async_cancel from <no library> in /usr/lib/libresolv.9.dylib, slot 0x7f9de78b3040, stub 0x7f9de78ae900
+rosemary:   _si_async_handle_reply from <no library> in /usr/lib/libresolv.9.dylib, slot 0x7f9de78b3048, stub 0x7f9de78ae906
+rosemary:   _notify_check from <no library> in /usr/lib/libresolv.9.dylib, slot 0x7f9de78b3068, stub 0x7f9de78ae918
+rosemary:   _dns_configuration_free from <no library> in /usr/lib/libresolv.9.dylib, slot 0x7f9de78b3070, stub 0x7f9de78ae91e
+rosemary:   _dns_configuration_copy from <no library> in /usr/lib/libresolv.9.dylib, slot 0x7f9de78b30b0, stub 0x7f9de78ae94e
+rosemary:   _notify_register_check from <no library> in /usr/lib/libresolv.9.dylib, slot 0x7f9de78b30f0, stub 0x7f9de78ae97e
+rosemary:   _dns_configuration_notify_key from <no library> in /usr/lib/libresolv.9.dylib, slot 0x7f9de78b30f8, stub 0x7f9de78ae984
+rosemary:   _notify_cancel from <no library> in /usr/lib/libresolv.9.dylib, slot 0x7f9de78b3100, stub 0x7f9de78ae98a
+rosemary:   _notify_get_state from <no library> in /usr/lib/libresolv.9.dylib, slot 0x7f9de78b3118, stub 0x7f9de78ae99c
+rosemary:   _notify_monitor_file from <no library> in /usr/lib/libresolv.9.dylib, slot 0x7f9de78b3128, stub 0x7f9de78ae9a8
+rosemary:   _DNSServiceRefDeallocate from <no library> in /usr/lib/libresolv.9.dylib, slot 0x7f9de78b3260, stub 0x7f9de78aea7a
+rosemary:   _DNSServiceProcessResult from <no library> in /usr/lib/libresolv.9.dylib, slot 0x7f9de78b3278, stub 0x7f9de78aea8c
+rosemary:   _notify_register_plain from <no library> in /usr/lib/libresolv.9.dylib, slot 0x7f9de78b3280, stub 0x7f9de78aea92
+rosemary:   _DNSServiceRefSockFD from <no library> in /usr/lib/libresolv.9.dylib, slot 0x7f9de78b3290, stub 0x7f9de78aea9e
+rosemary:   _DNSServiceQueryRecord from <no library> in /usr/lib/libresolv.9.dylib, slot 0x7f9de78b32a0, stub 0x7f9de78aeaaa
+[768337:768337:20261127,162658.264607:INFO ClientCrashpadHandler.cpp:61] Handler executable command line:
+/Volumes/Host/home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxCrashHandler --no-rate-limit --crashCounter Mac-ROBLOXPlayer-Crash --baseUrl https://www.roblox.com/ --sentryUrl https://sentry-relay.rbxinfra.com/api/14/minidump/?sentry_key=605842214e2cc474d2e6af53f19795e1 --sentryDbPath /Users/polar/Library/Logs/Roblox/crashes --sentryLogPath /Users/polar/Library/Logs/Roblox/0.748.0.7481526_20261127T222657Z_Player_72507_last.log --sentry-upload-via-crashpad --sequential-dual-upload --attachment=attachment_0.748.0.7481526_20261127T222657Z_Player_72507_last.log=/Users/polar/Library/Logs/Roblox/0.748.0.7481526_20261127T222657Z_Player_72507_last.log --database=/Users/polar/Library/Logs/Roblox/crashes --metrics-dir=/Users/polar/Library/Logs/Roblox/crashes --url=https://uploads.backtrace.rbx.com/post --annotation=AppVersion=0.748.0.7481526 --annotation=BaseUrl=https://www.roblox.com/ --annotation=CPUMake=Intel(R) Core(TM) i5-9600K CPU @ 3.70GHz --annotation=EnableSessionEndCallback=true --annotation=EnableSessionStartCallback=true --annotation=EngineVersion=0.748.0.7481526 --annotation=Format=minidump --annotation=GPUMake=Main Display --annotation=OSPlatform=OSX --annotation=OSVersion=15.0.0 --annotation=PID=768322 --annotation=PlatformId=0 --annotation=RobloxChannel=production --annotation=RobloxGitHash=4f2269162bf128d4daf17a76b0b24165ea6c1df8 --annotation=RobloxProduct=RobloxPlayer --annotation=TotalMemoryGB=16 --annotation=UniqueId=8827463265792060001 --annotation=UploadAttachmentKiloByteLimit=1000 --handshake-fd=26
+[768337:768337:20261127,162658.264843:INFO ClientCrashpadHandler.cpp:94] Running the crashpad handler main function with 28 arguments:
+/Volumes/Host/home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxCrashHandler --no-rate-limit --attachment=attachment_0.748.0.7481526_20261127T222657Z_Player_72507_last.log=/Users/polar/Library/Logs/Roblox/0.748.0.7481526_20261127T222657Z_Player_72507_last.log --database=/Users/polar/Library/Logs/Roblox/crashes --metrics-dir=/Users/polar/Library/Logs/Roblox/crashes --url=https://uploads.backtrace.rbx.com/post --annotation=AppVersion=0.748.0.7481526 --annotation=BaseUrl=https://www.roblox.com/ --annotation=CPUMake=Intel(R) Core(TM) i5-9600K CPU @ 3.70GHz --annotation=EnableSessionEndCallback=true --annotation=EnableSessionStartCallback=true --annotation=EngineVersion=0.748.0.7481526 --annotation=Format=minidump --annotation=GPUMake=Main Display --annotation=OSPlatform=OSX --annotation=OSVersion=15.0.0 --annotation=PID=768322 --annotation=PlatformId=0 --annotation=RobloxChannel=production --annotation=RobloxGitHash=4f2269162bf128d4daf17a76b0b24165ea6c1df8 --annotation=RobloxProduct=RobloxPlayer --annotation=TotalMemoryGB=16 --annotation=UniqueId=8827463265792060001 --annotation=UploadAttachmentKiloByteLimit=1000 --handshake-fd=26 --sentryUrl=https://sentry-relay.rbxinfra.com/api/14/minidump/?sentry_key=605842214e2cc474d2e6af53f19795e1 --sentry-upload-via-crashpad --sequential-dual-upload
+rosemary: task_set_exception_ports accepted but not honoured - a Mach exception message carries this CPU's thread state for a fault inside a translation, not the guest's registers, so the registration is recorded and no exception is ever delivered
+rosemary: objc: autorelease with no pool in place; leaking
+[FLog::Output] All use of Roblox services must comply with Roblox's Terms of Use, Privacy Policy, Community Standards, and applicable laws. Processing of User personal information is limited to the purposes expressly permitted therein.
+2026-11-27T22:26:58.326Z,0.326659,eadc0000,6 [FLog::MacLuaApp] (AppDelegate) application:openURLs:roblox://navigation/avatar
+2026-11-27T22:26:58.326Z,0.326690,eadc0000,6 [FLog::MacLuaApp] (AppDelegate) application:openURLs handling deeplink
+2026-11-27T22:26:58.326Z,0.326724,eadc0000,6 [FLog::Output] (AppDelegate) applicationDidFinishLaunching
+2026-11-27T22:26:58.326Z,0.326775,eadc0000,6,Info [FLog::UpdateController] UpdateController: versionQueryUrl: https://clientsettingscdn.roblox.com/v2/client-version/MacPlayer
+2026-11-27T22:26:58.326Z,0.326802,eadc0000,6,Info [FLog::UpdateController] MacUpdateController: updaterFullPath: /Volumes/Host/home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayerInstaller.app/Contents/MacOS/RobloxPlayerInstaller
+2026-11-27T22:26:58.326Z,0.326952,ec670000,6,Info [FLog::UpdateController] Update check thread started
+2026-11-27T22:26:58.327Z,0.327003,eadc0000,6,Warning [FLog::Output] settingsUrl: https://clientsettingscdn.roblox.com/v2/settings-compressed/application/MacDesktopClient/06a11b9007aec583915468186bc3ce7251250c16a99abf9d626c481e046d3ff9.dcz
+2026-11-27T22:26:58.327Z,0.327008,ec670000,6,Info [FLog::UpdateController] Checking if updater exists at /Volumes/Host/home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayerInstaller.app/Contents/MacOS/RobloxPlayerInstaller. Returning 1
+2026-11-27T22:26:58.550Z,0.550749,ec670000,6,Debug [FLog::UpdateController] version response: {"version":"0.748.0.7481526","clientVersionUpload":"version-445548190fe44ee2","bootstrapperVersion":""}
+2026-11-27T22:26:58.550Z,0.550952,ec670000,6,Info [FLog::UpdateController] Update check thread: updateRequired FALSE
+2026-11-27T22:26:58.580Z,0.580794,eadc0000,6 [FLog::Output] LoadClientSettingsFromLocal: "{"DFIntDebugFRMQualityLevelOverride":"10","FIntDebugForceMSAASamples":"8"}"
+2026-11-27T22:26:58.584Z,0.584980,eadc0000,6,Debug [FLog::UpdateController] Wrote UpdateController cache to AppStorage; json: {"version":"0.748.0.7481526","clientVersionUpload":"version-445548190fe44ee2","bootstrapperVersion":""}, channel: ""
+2026-11-27T22:26:58.585Z,0.585659,eadc0000,6 [FLog::ClientRunInfo] RobloxGitHash: 4f2269162bf128d4daf17a76b0b24165ea6c1df8
+2026-11-27T22:26:58.585Z,0.585676,eadc0000,6 [FLog::ClientRunInfo] The base url is https://www.roblox.com/
+2026-11-27T22:26:58.585Z,0.585683,eadc0000,6 [FLog::ClientRunInfo] The channel is production
+2026-11-27T22:26:58.585Z,0.585705,eadc0000,6,Info [DFLog::SystemDialogHandler] Platform handler was instanced.
+2026-11-27T22:26:58.585Z,0.585714,eadc0000,6,Info [DFLog::AppPlatformQoSEmergency] AppPlatformQoSEmergencyHandler was instanced.
+2026-11-27T22:26:58.585Z,0.585922,eadc0000,6,Critical [DFLog::Mimalloc] Mimalloc integration detected, settings:
+2026-11-27T22:26:58.585Z,0.585935,eadc0000,6,Critical [DFLog::Mimalloc] mi_option_show_errors=1
+2026-11-27T22:26:58.585Z,0.585941,eadc0000,6,Info [DFLog::Mimalloc] mi_option_show_stats=0
+2026-11-27T22:26:58.585Z,0.585947,eadc0000,6,Info [DFLog::Mimalloc] mi_option_verbose=0
+2026-11-27T22:26:58.585Z,0.585952,eadc0000,6,Info [DFLog::Mimalloc] mi_option_eager_commit=1
+2026-11-27T22:26:58.585Z,0.585957,eadc0000,6,Info [DFLog::Mimalloc] mi_option_arena_eager_commit=2
+2026-11-27T22:26:58.585Z,0.585963,eadc0000,6,Info [DFLog::Mimalloc] mi_option_purge_decommits=1
+2026-11-27T22:26:58.585Z,0.585968,eadc0000,6,Info [DFLog::Mimalloc] mi_option_allow_large_os_pages=0
+2026-11-27T22:26:58.585Z,0.585973,eadc0000,6,Info [DFLog::Mimalloc] mi_option_reserve_huge_os_pages=0
+2026-11-27T22:26:58.585Z,0.585979,eadc0000,6,Info [DFLog::Mimalloc] mi_option_reserve_huge_os_pages_at=-1
+2026-11-27T22:26:58.585Z,0.585984,eadc0000,6,Info [DFLog::Mimalloc] mi_option_reserve_os_memory=0
+2026-11-27T22:26:58.585Z,0.585989,eadc0000,6,Info [DFLog::Mimalloc] mi_option_deprecated_segment_cache=0
+2026-11-27T22:26:58.586Z,0.586010,eadc0000,6,Info [DFLog::Mimalloc] mi_option_deprecated_page_reset=0
+2026-11-27T22:26:58.586Z,0.586017,eadc0000,6,Info [DFLog::Mimalloc] mi_option_abandoned_page_purge=0
+2026-11-27T22:26:58.586Z,0.586023,eadc0000,6,Info [DFLog::Mimalloc] mi_option_purge_delay=1000
+2026-11-27T22:26:58.586Z,0.586028,eadc0000,6,Info [DFLog::Mimalloc] mi_option_deprecated_segment_reset=0
+2026-11-27T22:26:58.586Z,0.586034,eadc0000,6,Info [DFLog::Mimalloc] mi_option_eager_commit_delay=1
+2026-11-27T22:26:58.586Z,0.586039,eadc0000,6,Info [DFLog::Mimalloc] mi_option_use_numa_nodes=0
+2026-11-27T22:26:58.586Z,0.586044,eadc0000,6,Info [DFLog::Mimalloc] mi_option_disallow_os_alloc=0
+2026-11-27T22:26:58.586Z,0.586050,eadc0000,6,Critical [DFLog::Mimalloc] mi_option_os_tag=240
+2026-11-27T22:26:58.586Z,0.586055,eadc0000,6,Info [DFLog::Mimalloc] mi_option_max_errors=32
+2026-11-27T22:26:58.586Z,0.586061,eadc0000,6,Info [DFLog::Mimalloc] mi_option_max_warnings=32
+2026-11-27T22:26:58.586Z,0.586066,eadc0000,6,Info [DFLog::Mimalloc] mi_option_deprecated_max_segment_reclaim=10
+2026-11-27T22:26:58.586Z,0.586072,eadc0000,6,Info [DFLog::Mimalloc] mi_option_destroy_on_exit=0
+2026-11-27T22:26:58.586Z,0.586077,eadc0000,6,Info [DFLog::Mimalloc] mi_option_arena_reserve=262144
+2026-11-27T22:26:58.586Z,0.586082,eadc0000,6,Info [DFLog::Mimalloc] mi_option_arena_reserve_max=0
+2026-11-27T22:26:58.586Z,0.586088,eadc0000,6,Info [DFLog::Mimalloc] mi_option_commit_retry_on_oom=0
+2026-11-27T22:26:58.586Z,0.586093,eadc0000,6,Info [DFLog::Mimalloc] mi_option_page_retire_cycles=16
+2026-11-27T22:26:58.586Z,0.586098,eadc0000,6,Info [DFLog::Mimalloc] mi_option_page_retire_max_size=-1
+2026-11-27T22:26:58.586Z,0.586104,eadc0000,6,Info [DFLog::Mimalloc] mi_option_arena_purge_mult=1
+2026-11-27T22:26:58.586Z,0.586109,eadc0000,6,Info [DFLog::Mimalloc] mi_option_deprecated_purge_extend_delay=1
+2026-11-27T22:26:58.586Z,0.586114,eadc0000,6,Info [DFLog::Mimalloc] mi_option_disallow_arena_alloc=0
+2026-11-27T22:26:58.586Z,0.586120,eadc0000,6,Info [DFLog::Mimalloc] mi_option_retry_on_oom=400
+2026-11-27T22:26:58.586Z,0.586125,eadc0000,6,Info [DFLog::Mimalloc] mi_option_visit_abandoned=0
+2026-11-27T22:26:58.586Z,0.586130,eadc0000,6,Info [DFLog::Mimalloc] mi_option_guarded_min=0
+2026-11-27T22:26:58.586Z,0.586136,eadc0000,6,Info [DFLog::Mimalloc] mi_option_guarded_max=1073741824
+2026-11-27T22:26:58.586Z,0.586141,eadc0000,6,Info [DFLog::Mimalloc] mi_option_guarded_precise=0
+2026-11-27T22:26:58.586Z,0.586146,eadc0000,6,Info [DFLog::Mimalloc] mi_option_guarded_sample_rate=0
+2026-11-27T22:26:58.586Z,0.586152,eadc0000,6,Info [DFLog::Mimalloc] mi_option_guarded_sample_seed=0
+2026-11-27T22:26:58.586Z,0.586157,eadc0000,6,Info [DFLog::Mimalloc] mi_option_generic_collect=10000
+2026-11-27T22:26:58.586Z,0.586163,eadc0000,6,Info [DFLog::Mimalloc] mi_option_page_reclaim_on_free=0
+2026-11-27T22:26:58.586Z,0.586168,eadc0000,6,Info [DFLog::Mimalloc] mi_option_page_full_retain=2
+2026-11-27T22:26:58.586Z,0.586173,eadc0000,6,Info [DFLog::Mimalloc] mi_option_page_max_candidates=4
+2026-11-27T22:26:58.586Z,0.586179,eadc0000,6,Info [DFLog::Mimalloc] mi_option_max_vabits=0
+2026-11-27T22:26:58.586Z,0.586184,eadc0000,6,Info [DFLog::Mimalloc] mi_option_pagemap_commit=1
+2026-11-27T22:26:58.586Z,0.586190,eadc0000,6,Info [DFLog::Mimalloc] mi_option_page_commit_on_demand=0
+2026-11-27T22:26:58.586Z,0.586195,eadc0000,6,Info [DFLog::Mimalloc] mi_option_page_max_reclaim=-1
+2026-11-27T22:26:58.586Z,0.586200,eadc0000,6,Info [DFLog::Mimalloc] mi_option_page_cross_thread_max_reclaim=32
+2026-11-27T22:26:58.586Z,0.586206,eadc0000,6,Info [DFLog::Mimalloc] mi_option_palette_drain_budget=32
+2026-11-27T22:26:58.586Z,0.586223,eadc0000,6,Critical [FLog::Output] Build system id: 2
+2026-11-27T22:26:58.586Z,0.586514,eadc0000,6,Info [DFLog::RbxTransportIoLibContext] RbxTransport I/O backend chosen: sys
+2026-11-27T22:26:58.586Z,0.586550,eadc0000,6,Info [FLog::AppMemUsageStatus] 923286370
+2026-11-27T22:26:58.593Z,0.593839,eadc0000,6 [FLog::Output] *******
+** Validated reflection database in 7.270377 ms, found 7802 entri[DesignFoundations] setup: registering Mac platform implementation.
+es with the following skipped: 0 enums, 0 properties, 0 functions, 0 events, 0 callbacks, 0 classes.
+*******
+
+2026-11-27T22:26:58.596Z,0.596590,eadc0000,6,Info [FLog::TombstoneCache] [FlagCache] Tombstone 1, expiry 360, holdout false, channel '' (production), read from file: /tmp/Roblox/cache/tombstone.dat
+2026-11-27T22:26:58.596Z,0.596615,eadc0000,6,Info [FLog::TombstoneCache] [FlagCache] Setting holdout experiment state to: false
+2026-11-27T22:26:58.596Z,0.596624,eadc0000,6,Warning [FLog::LocalStorageHandler] Not available on the current platform.
+2026-11-27T22:26:58.596Z,0.596650,eadc0000,6 [FLog::Output] (AppDelegate) Universal App on Mac: initialize...
+2026-11-27T22:26:58.596Z,0.596659,eadc0000,6 [FLog::Output] syncCookiesFromNativeToEngine was skipped
+2026-11-27T22:26:58.596Z,0.596808,eadc0000,6 [FLog::Output] (AppDelegate) Don't have initial browserTrackerId.
+2026-11-27T22:26:58.596Z,0.596871,d8e35000,6 [FLog::KeyValueStorage] Keychain secure storage failed to get the value with key: https://www.roblox.com/:SharedROBLOSECURITYForStudio, and error code: -25300
+2026-11-27T22:26:58.596Z,0.596905,d8e35000,6 [FLog::KeyValueStorage] Keychain secure storage failed to delete the value with key: https://www.roblox.com/:SharedROBLOSECURITYForStudio, and error code: -25300
+2026-11-27T22:26:58.596Z,0.596920,d8e35000,6 [FLog::KeyValueStorage] Keychain secure storage failed to save the value with key: https://www.roblox.com/:SharedROBLOSECURITYForStudio, and error code: -50
+2026-11-27T22:26:58.598Z,0.598719,eadc0000,6 [FLog::Output] syncCookiesFromEngineToNative was skipped
+2026-11-27T22:26:58.598Z,0.598829,eadc0000,6,Info [FLog::DesignFoundationsCore] setPlatformImpl: registering platform implementation.
+2026-11-27T22:26:58.598Z,0.598900,eadc0000,6 [DFLog::NamedMutex] NamedMutex(0x7ffdc6933340, name:InstallerInfo.log)
+2026-11-27T22:26:58.599Z,0.599105,eadc0000,6 [DFLog::NamedMutex] ~NamedMutex(0x7ffdc6933340, name:InstallerInfo.log)
+2026-11-27T22:26:58.599Z,0.599263,eadc0000,6,Warning [FLog::MenuBar] Tray UserAgent keyword has been removed
+2026-11-27T22:26:58.599Z,0.599302,eadc0000,6 [FLog::SingleSurfaceApp] initializeWithAppStarter
+2026-11-27T22:26:58.599Z,0.599311,eadc0000,6 [FLog::SingleSurfaceApp] initializeSingleton
+2026-11-27T22:26:58.599Z,0.599382,eadc0000,6 [FLog::Output] setAssetFolder /Volumes/Host/home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/Resources/content/
+2026-11-27T22:26:58.599Z,0.599647,eadc0000,6 [FLog::Output] setExtraAssetFolder /Volumes/Host/home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/Resources/ExtraContent
+2026-11-27T22:26:58.600Z,0.600302,eadc0000,6 [FLog::Output] Evaluating deferred inferred crashes
+2026-11-27T22:26:58.600Z,0.600870,eadc0000,6 [FLog::SingleSurfaceApp] setStage: (stage:Native)
+2026-11-27T22:26:58.600Z,0.600892,eadc0000,6,Warning [FLog::SingleSurfaceApp] instantiate controllers
+2026-11-27T22:26:58.600Z,0.600960,eadc0000,6 [FLog::SurfaceController] SurfaceController[_:1]::SurfaceController, count: 1
+2026-11-27T22:26:58.600Z,0.600973,eadc0000,6,Warning [FLog::SingleSurfaceApp] instantiate experience coordinator
+2026-11-27T22:26:58.602Z,0.602459,eadc0000,6 [FLog::SingleSurfaceApp] initializeLuaAppWithLoggedInUser: (stage:Native).
+2026-11-27T22:26:58.602Z,0.602487,eadc0000,6 [FLog::SingleSurfaceApp] applyLocale
+2026-11-27T22:26:58.605Z,0.605332,eadc0000,6 [FLog::DataModelPatchConfigurer] [_UniversalAppPatch] Load configs for user key: app:3043602902130737303
+2026-11-27T22:26:58.605Z,0.605876,ec420000,6 [FLog::DataModelPatchConfigurer] [_UniversalAppPatch] Retrieving patch
+2026-11-27T22:26:58.605Z,0.605896,ec420000,6,Warning [FLog::DataModelPatchConfigurer] getCachedPatch Local Patch DataModelPatchConfig : type=2, assetId=118593852151835, assetVersion=17574, maxAppVersion=748, localAssetURI=rbxasset://models/UniversalApp/UniversalApp.rbxm
+2026-11-27T22:26:58.605Z,0.605905,ec420000,6,Warning [FLog::DataModelPatchConfigurer] getCachedPatch: config: 118593852151835.17770
+2026-11-27T22:26:58.605Z,0.605965,ec420000,6,Warning [FLog::DataModelPatchConfigurer] getCachedPatch: numAttemptsRemaining: 1
+2026-11-27T22:26:58.605Z,0.605988,ec420000,6,Warning [FLog::DataModelPatchConfigurer] getCachedPatchFromConfig: contentId=https://www.roblox.com/asset/?id=118593852151835&version=17770
+2026-11-27T22:26:58.606Z,0.606033,ec420000,6,Warning [FLog::DataModelPatchConfigurer] getCachedPatch: get patch from local backup cache for Model: 118593852151835.17770
+2026-11-27T22:26:58.606Z,0.606041,ec420000,6,Warning [FLog::DataModelPatchConfigurer] applying patch from backup cache assetId=118593852151835 assetVersion=17770
+2026-11-27T22:26:58.606Z,0.606116,ec420000,6 [FLog::DataModelPatchConfigurer] deserializeAndVerifyPatch with blake3
+2026-11-27T22:26:58.610Z,0.610388,eadc0000,6,Warning [FLog::Output] Hello world, CLI-208683!
+2026-11-27T22:26:58.610Z,0.610450,eadc0000,6,Warning [FLog::Output] Hello world, CLI-207485!
+2026-11-27T22:26:58.610Z,0.610457,eadc0000,6,Warning [FLog::Output] Hello again, world 206748!
+2026-11-27T22:26:58.610Z,0.610463,eadc0000,6,Warning [FLog::Output] Hello world CLI-206426!
+2026-11-27T22:26:58.610Z,0.610470,eadc0000,6,Warning [FLog::Output] Hello 198367!
+2026-11-27T22:26:58.610Z,0.610486,eadc0000,6,Warning [FLog::Output] Hello World! from CLI-206127
+2026-11-27T22:26:58.610Z,0.610492,eadc0000,6,Warning [FLog::Output] Hello World! CLI210530
+2026-11-27T22:26:58.610Z,0.610498,eadc0000,6,Warning [FLog::Output] Hello World CLI-212185!
+2026-11-27T22:26:58.610Z,0.610503,eadc0000,6,Warning [FLog::Output] Hello World! CLI-222132
+2026-11-27T22:26:58.610Z,0.610509,eadc0000,6,Warning [FLog::Output] Hello World! *_* - CLI-225882
+2026-11-27T22:26:58.610Z,0.610515,eadc0000,6,Warning [FLog::Output] Hello World! CLI-226477
+2026-11-27T22:26:58.610Z,0.610520,eadc0000,6,Warning [FLog::Output] Hello World! CLI-232246
+2026-11-27T22:26:58.633Z,0.633676,d8e32800,12 [DFLog::HttpTraceError] HttpResponse(#2 0x7f764bbcf6f8) time:307.1ms (net:297.7ms timeInRetryQueue:0.0ms)status:404 Not Found bodySize:0 url:{ "https://apis.roblox.com/" } ip:128.116.102.3 external:1 numberOfTimesRetried:0
+2026-11-27T22:26:58.635Z,0.635194,d8e32800,12 [DFLog::HttpTraceError] HttpResponse(#1 0x7f764bbcf0f8) time:308.6ms (net:299.2ms timeInRetryQueue:0.0ms)status:404 Not Found bodySize:0 url:{ "https://apis.roblox.com/" } ip:128.116.102.3 external:1 numberOfTimesRetried:0
+2026-11-27T22:26:58.635Z,0.635249,d8e32800,12 [DFLog::HttpTraceError] HttpResponse(#4 0x7f764bc206f8) time:308.6ms (net:299.2ms timeInRetryQueue:0.0ms)status:404 Not Found bodySize:0 url:{ "https://apis.roblox.com/" } ip:128.116.102.3 external:1 numberOfTimesRetried:0
+2026-11-27T22:26:58.635Z,0.635454,d8e32800,12 [DFLog::HttpTraceError] HttpResponse(#3 0x7f764bc200f8) time:308.9ms (net:299.5ms timeInRetryQueue:0.0ms)status:404 Not Found bodySize:0 url:{ "https://apis.roblox.com/" } ip:128.116.102.3 external:1 numberOfTimesRetried:0
+2026-11-27T22:26:58.748Z,0.748343,eadc0000,6,Warning [FLog::SingleSurfaceApp] Register rendering frequency during startup.
+2026-11-27T22:26:58.748Z,0.748384,eadc0000,6 [FLog::SingleSurfaceApp] setStage: (stage:InitializedLuaApp)
+2026-11-27T22:26:58.748Z,0.748394,eadc0000,6 [FLog::SingleSurfaceApp] startLuaApp: (stage:InitializedLuaApp).
+2026-11-27T22:26:58.748Z,0.748401,eadc0000,6 [FLog::SingleSurfaceApp] returnToLuaApp: (stage:InitializedLuaApp).
+2026-11-27T22:26:58.748Z,0.748408,eadc0000,6 [FLog::SingleSurfaceApp] returnToLuaAppInternal: ... App has been initialized, returning from game.
+2026-11-27T22:26:58.748Z,0.748416,eadc0000,6 [FLog::SurfaceController] [_:1]::replaceDataModel: (stage:0, window = 0x7f764aa75a00) [tid:0x5c3eadc0000]
+2026-11-27T22:26:58.749Z,0.749522,ec430000,6,Info [FLog::CreatorOutput] Info: DataModel Loading rbxasset://places/Mobile.rbxl
+INFO: DataModel Loading rbxasset://places/Mobile.rbxl
+2026-11-27T22:26:58.751Z,0.751454,ec430000,6,Info [FLog::TestServiceLog] [onServiceProvider] DebugUTPLauncherWebSocketUri='' wsOptIn=0
+2026-11-27T22:26:58.751Z,0.751501,ec430000,6,Info [FLog::TestServiceLog] [onServiceProvider] this=0x7f76534d98e0 dm=0x7f764be20ae0 wsOptIn=0 isStudio=0 isServer=0 isPlayClient=0[dlssnr-layer] === VK_LAYER_NV_dlssnr loaded (VKLayer_DLSS5=(unset)) ===
+vkBasalt info:  config file: /home/polar/.config/vkBasalt/vkBasalt.conf
+vkBasalt info:  toggleKey = Home
+vkBasalt info:  enableOnLaunch = True
+vkBasalt info:  reshadeTexturePath = /home/polar/.config/vkBasalt/reshade-shaders/Textures
+vkBasalt info:  reshadeIncludePath = /home/polar/.config/vkBasalt/reshade-shaders/Shaders
+[dlssnr-layer] [layer] vkCreateInstance -> 0x7f7676e0d880
+[dlssnr-layer] [layer] vkCreateDevice -> 0x5c3e8c8c050 on NVIDIA GeForce RTX 3060 (inert=0 enabled=0)
+[DesignFoundations] onTokensCleared.
+ isNonNetworkEdit=1
+2026-11-27T22:26:58.759Z,0.759131,ec430000,6,Info [FLog::ExtractPackageDefinition] No captured package definitions to restore
+2026-11-27T22:26:58.760Z,0.760078,ec430000,6 [FLog::DataModelPatchConfigurer] OTAPollingEnabled set to: false
+2026-11-27T22:26:58.926Z,0.926354,eadc0000,6,Warning [FLog::Graphics] RenderView created[1]
+2026-11-27T22:26:58.928Z,0.928867,eadc0000,6,Warning [FLog::Graphics] Apple ProMotion is: enabled
+2026-11-27T22:26:58.928Z,0.928918,eadc0000,6 [FLog::Graphics] Metal renderer: NVIDIA GeForce RTX 3060
+2026-11-27T22:26:58.928Z,0.928926,eadc0000,6 [channel] Caps: ThreadSafe 1 Framebuffer 1 FpFramebuffer 1 Shaders 1 Compute 1 Instancing 1 PerInstanceStream 1 ConstBuffers 1
+2026-11-27T22:26:58.928Z,0.928933,eadc0000,6 [channel] Caps: Framebuffer: MRT 4 MSAA 8 Stencil 1
+2026-11-27T22:26:58.929Z,0.929049,eadc0000,6 [channel] Caps: Framebuffer: Depth16 1 Depth24 0 DepthFloat 1 DepthClamp 1
+2026-11-27T22:26:58.929Z,0.929057,eadc0000,6 [channel] Caps: Border Color 1
+2026-11-27T22:26:58.929Z,0.929062,eadc0000,6 [channel] Caps: Texture: RGB10A2 1 RG11B10F 1 R16I 1
+2026-11-27T22:26:58.929Z,0.929069,eadc0000,6 [channel] Caps: Texture: BC6H 1 ASTC HDR 0
+2026-11-27T22:26:58.929Z,0.929074,eadc0000,6 [channel] Caps: Texture: DXT 1 PVR 0 ETC1 0 ETC2 0 Half 1
+2026-11-27T22:26:58.929Z,0.929080,eadc0000,6 [channel] Caps: Texture: 3D 1 Array 1 Depth 1 MSAA 1 MSAAFP16 8
+2026-11-27T22:26:58.929Z,0.929085,eadc0000,6 [channel] Caps: Texture: NPOT 1 PartialMips 1 CubeMipGen 1 CubeFramebuffer 1
+2026-11-27T22:26:58.929Z,0.929092,eadc0000,6 [channel] Caps: Texture: Size 8192 Units 32 VertexUnits 32
+2026-11-27T22:26:58.929Z,0.929098,eadc0000,6 [channel] Caps: ConstantBufferSize 65536
+2026-11-27T22:26:58.929Z,0.929105,eadc0000,6 [channel] Caps: isAppleGPU 0
+2026-11-27T22:26:58.929Z,0.929111,eadc0000,6 [channel] Caps: 32bIdx 1 Memoryless 0
+2026-11-27T22:26:58.929Z,0.929116,eadc0000,6 [channel] Caps: RTFlip 0 MinusOneToOneDepth 0
+2026-11-27T22:26:58.929Z,0.929313,eadc0000,6,Info [DFLog::MetalRuntimeShaders] Runtime shader compilation time: '0.17983300000001812'
+2026-11-27T22:26:58.930Z,0.930587,eadc0000,6 [FLog::Graphics] Metal: creating framebuffer 1000x665
+2026-11-27T22:26:58.936Z,0.936673,eadc0000,6 [FLog::Graphics] Video memory size: 2147483648
+2026-11-27T22:26:59.023Z,1.023630,d8e32800,6,Info [FLog::PerformanceControlIXP] Is device exposed to experiments: false
+2026-11-27T22:26:59.110Z,1.110633,ec430000,6 [FLog::SessionTransitionFSM] Initialized.
+2026-11-27T22:26:59.113Z,1.113814,ec430000,6,Warning [DFLog::DMNotificationMonitor] DM notification received. Type 10
+2026-11-27T22:26:59.145Z,1.145812,eadc0000,6,Warning [FLog::Graphics] Loaded 4220 shaders from pack metal_osx variant default (26382936 bytes)
+2026-11-27T22:26:59.145Z,1.145838,eadc0000,6,Warning [FLog::Graphics] Compiled 1410 shaders in 209 ms
+2026-11-27T22:26:59.153Z,1.153615,eadc0000,6,Warning [FLog::Graphics] TM2: maxCloudAssetDimension: 4096
+2026-11-27T22:26:59.153Z,1.153648,eadc0000,6,Warning [FLog::Graphics] Using TexturePackGenerator.
+2026-11-27T22:26:59.153Z,1.153656,eadc0000,6,Warning [FLog::Graphics] LightGrid is unified
+2026-11-27T22:26:59.154Z,1.154150,d8e30000,6,Warning [DFLog::DMNotificationMonitor] DM notification received. Type 10
+2026-11-27T22:26:59.164Z,1.164938,eadc0000,6,Warning [FLog::Graphics] DRS init: deviceKey=Mac15,3:NVIDIA GeForce RTX 3060: deviceDenied=false fullSizeFramebufferDenied=false canUseHighDPIFullFB=true
+2026-11-27T22:26:59.171Z,1.171128,eadc0000,6 [FLog::SurfaceController] SurfaceController::disableVR
+2026-11-27T22:26:59.171Z,1.171183,eadc0000,6,Warning [FLog::SurfaceController] SurfaceController[_:1]::initialize
+2026-11-27T22:26:59.171Z,1.171244,eadc0000,6 [FLog::SurfaceController] SurfaceController[_:1]::start dataModel(0x7f764c1c0108)
+2026-11-27T22:26:59.171Z,1.171275,eadc0000,6 [FLog::SurfaceController] SurfaceController::RenderJob[_:1]::RenderJob
+2026-11-27T22:26:59.171Z,1.171285,eadc0000,6,Warning [FLog::SurfaceController] SurfaceController::RenderJob::setStartupThrottle: true
+2026-11-27T22:26:59.171Z,1.17[DesignFoundations] onTokensCleared.
+rosemary: Metal: swapchain mode=MAILBOX images min=2 max=8 requested=3 actual=3
+1294,eadc0000,6,Error [FLog::SurfaceController] SurfaceController::setStartupThrottle: preRenderJob is null
+2026-11-27T22:26:59.171Z,1.171315,eadc0000,6 [FLog::SurfaceController] SurfaceController[_:1]::run dataModel(0x7f764c1c0108)
+2026-11-27T22:26:59.171Z,1.171360,eadc0000,6 [FLog::SingleSurfaceApp] setStage: (stage:LuaApp)
+2026-11-27T22:26:59.171Z,1.171465,eadc0000,6 [FLog::SingleSurfaceApp] userDidLogin
+2026-11-27T22:26:59.171Z,1.171476,eadc0000,6 [FLog::SingleSurfaceApp] applyLocale
+2026-11-27T22:26:59.171Z,1.171504,d97a0000,6 [FLog::Output] (AppDelegate) Doing machine id check.
+2026-11-27T22:26:59.171Z,1.171517,eadc0000,6 [FLog::RBThermalStateLogger] Start monitoring for thermal state.
+2026-11-27T22:26:59.171Z,1.171551,eadc0000,6 [FLog::RBThermalStateLogger] Thermal state: Nominal
+2026-11-27T22:26:59.185Z,1.185480,d8e30000,6,Info [DFLog::RbxTransportIoLibContext] RbxTransport I/O backend chosen: sys
+2026-11-27T22:26:59.261Z,1.261202,ec430000,6,Debug [DFLog::SubscriptionMembership] Clearing product info caches
+2026-11-27T22:26:59.298Z,1.298105,d97a0000,6 [DFLog::SignalRCoreError] ID: 1 Disconnected - stop() called
+2026-11-27T22:26:59.298Z,1.298700,ec430000,6,Warning [DFLog::DMNotificationMonitor] DM notification received. Type 28
+2026-11-27T22:26:59.314Z,1.314057,ec430000,6,Warning [DFLog::DMNotificationMonitor] DM notification received. Type 10
+2026-11-27T22:26:59.314Z,1.314158,ec430000,6,Warning [DFLog::DMNotificationMonitor] DM notification received. Type 10
+2026-11-27T22:26:59.314Z,1.314196,ec430000,6,Warning [DFLog::DMNotificationMonitor] DM notification received. Type 10
+2026-11-27T22:26:59.360Z,1.360515,eadc0000,6,Info [FLog::MenuBar] Mac Device Id AA Test variable is not published
+2026-11-27T22:26:59.360Z,1.360584,eadc0000,6,Info [FLog::MenuBar] Mac Device Id AB Test is Enabled.
+2026-11-27T22:26:59.360Z,1.360854,eadc0000,6 [FLog::SingleSurfaceApp] updateSurfaceLuaApp: (stage:LuaApp)
+2026-11-27T22:26:59.360Z,1.360873,eadc0000,6,Warning [FLog::SurfaceController] SurfaceController[_:1]::update.
+2026-11-27T22:26:59.363Z,1.363960,d97a0000,6,Info [FLog::MenuBar] Launched successfully to menu bar
+2026-11-27T22:26:59.364Z,1.364128,d97a0000,6,Info [FLog::UpdateController] UpdateController: versionQueryUrl: https://clientsettingscdn.roblox.com/v2/client-version/MacPlayer
+2026-11-27T22:26:59.364Z,1.364172,d97a0000,6,Info [FLog::UpdateController] MacUpdateController: updaterFullPath: /Volumes/Host/home/polar/.local/share/quadra/roblox/RobloxPlayer.app/Contents/MacOS/RobloxPlayerInstaller.app/Contents/MacOS/RobloxPlayerInstaller
+2026-11-27T22:26:59.412Z,1.412374,e45b2800,6,Info [DFLog::RbxTransportStunPopProbe] TURN seed: 25 PoPs (carried 0, fresh 25)
+2026-11-27T22:26:59.558Z,1.558779,ec430000,6 [FLog::SessionTransitionFSM] Session history: IA
+2026-11-27T22:26:59.562Z,1.562351,ec430000,6 [FLog::SessionTransitionFSM] Entered app session.
+2026-11-27T22:26:59.601Z,1.601990,ec430000,6,Warning [DFLog::DMNotificationMonitor] DM notification received. Type 10
+2026-11-27T22:26:59.602Z,1.602084,ec430000,6,Warning [DFLog::DMNotificationMonitor] DM notification received. Type 10
+2026-11-27T22:26:59.602Z,1.602116,ec430000,6,Warning [DFLog::DMNotificationMonitor] DM notification received. Type 10
+2026-11-27T22:26:59.602Z,1.602143,ec430000,6,Warning [DFLog::DMNotificationMonitor] DM notification received. Type 10
+2026-11-27T22:26:59.619Z,1.619409,eadc0000,6 [FLog::Output] Saved channel '' to 'com.roblox.RobloxPlayerChannel' for baseUrl 'www.roblox.com'
+2026-11-27T22:26:59.683Z,1.683477,ec430000,6,Warning [DFLog::DMNotificationMonitor] DM notification received. Type 10
+2026-11-27T22:26:59.721Z,1.721628,ec430000,6,Warning [DFLog::DMNotificationMonitor] DM notification received. Type 10
+2026-11-27T22:26:59.727Z,1.727911,ec430000,6 [FLog::DataModelPatchConfigurer] [_UniversalAppPatch] Update OTA config
+2026-11-27T22:26:59.728Z,1.728280,ec430000,6 [FLog::DataModelPatchConfigurer] [_InExperiencePatch] Load configs for user key: app:3043602902130737303
+2026-11-27T22:26:59.734Z,1.734582,ec430000,6 [FLog::DataModelPatchConfigurer] [_InExperiencePatch] Update OTA config
+2026-11-27T22:26:59.734Z,1.734793,ec430000,6,Info [DFLog::FlagCache] [FlagCache] Writing pending flag cache to disk
+2026-11-27T22:26:59.738Z,1.738127,ec420000,6,Info [DFLog::FlagCache] [FlagCache] writeFlagCache: Writing flag cache file to : /tmp/Roblox/cache/flag_cache.dat
+2026-11-27T22:26:59.738Z,1.738253,ec420000,6,Debug [DFLog::FlagCache] [FlagCache] writeFlagCache: Wrote signatureSize: 88
+2026-11-27T22:26:59.738Z,1.738266,ec420000,6,Debug [DFLog::FlagCache] [FlagCache] writeFlagCache: Wrote signature of length 88. Signature: Lx4/...
+2026-11-27T22:26:59.738Z,1.738274,ec420000,6,Debug [DFLog::FlagCache] [FlagCache] writeFlagCache: Wrote compression type: 1
+2026-11-27T22:26:59.738Z,1.738279,ec420000,6,Info [DFLog::FlagCache] [FlagCache] writeFlagCache: Compressing flag cache data (input size: 1503144 bytes)
+2026-11-27T22:26:59.751Z,1.751903,ec420000,6,Info [DFLog::FlagCache] [FlagCache] writeFlagCache: Compression complete. Output size: 419406 bytes, ratio: 3.58x, time: 13ms
+2026-11-27T22:26:59.752Z,1.752014,ec420000,6,Info [DFLog::FlagCache] [FlagCache] writeFlagCache: Successfully wrote 419499 bytes to file: /tmp/Roblox/cache/flag_cache.dat, time: 13.88708400000005ms
+2026-11-27T22:26:59.752Z,1.752231,d97a0000,6,Info [FLog::TombstoneCache] [FlagCache] Tombstone 1, expiry time 360, holdout false, channel '' (production), written to file: /tmp/Roblox/cache/tombstone.dat
+2026-11-27T22:26:59.793Z,1.793206,ec430000,6,Warning [DFLog::RbxmFileManager] LocalStorageManager is not available.
+2026-11-27T22:26:59.793Z,1.793329,ec430000,6,Warning [FLog::SingleSurfaceApp] Restoring rendering frequency to normal.
+2026-11-27T22:26:59.793Z,1.793350,ec430000,6,Warning [FLog::SurfaceController] SurfaceController::RenderJob::setStartupThrottle: false
+2026-11-27T22:26:59.793Z,1.793362,ec430000,6,Error [FLog::SurfaceController] SurfaceController::setStartupThrottle: preRenderJob is null
+2026-11-27T22:26:59.799Z,1.799324,d8e32800,6 [FLog::DataModelPatchConfigurer] [_InExperiencePatch] Update OTA succeeded
+2026-11-27T22:26:59.800Z,1.800136,ec430000,6 [FLog::SurfaceController] SurfaceController::RenderJob::stepDataModelJob: No DM yet. Continue...
+2026-11-27T22:26:59.805Z,1.805661,d8e32800,6,Critical [DFLog::RbxStorage] RbxStorage::init [DONE] name: MultiCache(TelemetryCache(SqliteCache+TelemetryCache(FileCache(temp))), TelemetryCache(FileCache(perm)), TelemetryCache(FileCache(session_scoped))), duration: 5.681 ms, dbOpenCount: 73, dbFileSize: 12.895 MiB
+2026-11-27T22:26:59.805Z,1.805794,d8e32800,6,Info [FLog::AssetsManifestManager] Checking existence of OTA Assets Manifest with OTA Config Name '80471914653504.17671' in RbxStorage: Found
+2026-11-27T22:26:59.805Z,1.805845,d8e32800,6 [FLog::DataModelPatchConfigurer] [_InExperiencePatch] Update OTA config deployed
+2026-11-27T22:26:59.805Z,1.805853,d8e32800,6 [FLog::DataModelPatchConfigurer] [_InExperiencePatch] OTA config updated, checking patch
+2026-11-27T22:26:59.805Z,1.805865,d8e32800,6 [FLog::DataModelPatchConfigurer] [_InExperiencePatch] Updated OTA config already cached.
+2026-11-27T22:26:59.805Z,1.805986,d8e32800,6 [FLog::DataModelPatchConfigurer] [_UniversalAppPatch] Update OTA succeeded
+2026-11-27T22:26:59.806Z,1.806672,d8e32800,6,Info [FLog::AssetsManifestManager] Checking existence of OTA Assets Manifest with OTA Config Name '118593852151835.17770' in RbxStorage: Found
+2026-11-27T22:26:59.806Z,1.806754,d8e32800,6 [FLog::DataModelPatchConfigurer] [_UniversalAppPatch] Update OTA config deployed
+2026-11-27T22:26:59.806Z,1.806765,d8e32800,6 [FLog::DataModelPatchConfigurer] [_UniversalAppPatch] OTA config updated, checking patch
+2026-11-27T22:26:59.806Z,1.806782,d8e32800,6 [FLog::DataModelPatchConfigurer] [_UniversalAppPatch] Updated OTA config already cached.
+2026-11-27T22:26:59.812Z,1.812496,eadc0000,6 [FLog::SurfaceController] SurfaceController::RenderJob::scheduleRender: No data model. Bind workspace now...
+2026-11-27T22:26:59.812Z,1.812531,eadc0000,6,Warning [FLog::Graphics] TM2: maxCloudAssetDimension: 4096
+2026-11-27T22:26:59.813Z,1.813736,eadc0000,6,Warningrosemary: Metal: stats command_buffers=522/s draws=1450/s dispatches=144/s encoders=1049/s barriers=1084/s descriptor_sets=810/s push_descriptor_writes=3183/s buffers_created=617/s buffer_bytes=109644962/s set_bytes_calls=99/s set_bytes_bytes=4734/s pipelines_created=41/s descriptor_layouts_created=42/s descriptor_layout_micros=200/s submit_micros=22452/s submit_lock_micros=1/s submit_flush_micros=9508/s submit_driver_micros=12783/s submission_queue_depth_peak=31 fence_wait_micros=37774/s fence_wake_to_retired_micros=3282/s drawable_vended=28/s in_flight_contexts_peak=32 in_flight_transient_peak_bytes=5213440 present_acquire_micros=500/s present_acquire_calls=30/s present_acquire_wait_micros=515/s present_acquire_wait_calls=30/s present_record_micros=898/s present_submit_micros=1479/s queue_present_micros=8357/s queue_present_calls=30/s queue_present_lock_micros=30/s queue_present_driver_micros=8278/s frames=28/s buffer_micros=6714/s buffer_peak_bytes=8388608 buffer_zero_micros=198/s buffer_block_micros=8567/s bind_micros=2452/s pipeline_micros=32982/s pipeline_micros_peak=17189 frame_gap_micros_peak=126533 gpu_micros=17862/s immediate_calls=6/s immediate_micros=4468/s deferred_transfers=258/s copy_snapshots=168/s completion_handlers=603/s completion_handler_queue_micros=186387/s completion_handler_queue_micros_peak=3513 completion_handler_run_micros=1707/s
+rosemary: Metal: memory shared_buffers=35MiB gpu0 shared_heap(blocks/held/free)=1/64MiB/54MiB private_heap=1/64MiB/40MiB image_heap=2/128MiB/28MiB host_imported=22MiB
+rosemary: Metal: shader cache total hits=1411 misses=0 writes=0 errors=0
+rosemary: Metal: stats command_buffers=299/s draws=13534/s dispatches=466/s encoders=1340/s barriers=1499/s descriptor_sets=5427/s push_descriptor_writes=28999/s buffers_created=23/s buffer_bytes=8509540/s set_bytes_calls=367/s set_bytes_bytes=17639/s pipelines_created=2/s descriptor_layouts_created=1/s descriptor_layout_micros=5/s submit_micros=3516/s submit_flush_micros=235/s submit_driver_micros=3031/s submission_queue_depth_peak=14 fence_wait_micros=76507/s fence_wake_to_retired_micros=4395/s drawable_vended=92/s in_flight_contexts_peak=16 in_flight_transient_peak_bytes=3801088 present_acquire_micros=1550/s present_acquire_calls=89/s present_acquire_wait_micros=1576/s present_acquire_wait_calls=89/s present_record_micros=2264/s present_submit_micros=2831/s queue_present_micros=18523/s queue_present_calls=89/s queue_present_lock_micros=19/s queue_present_driver_micros=18383/s frames=92/s buffer_micros=102/s buffer_peak_bytes=4369200 buffer_zero_micros=84/s bind_micros=6680/s pipeline_micros=393/s pipeline_micros_peak=262 frame_gap_micros_peak=58892 gpu_micros=52190/s deferred_transfers=23/s copy_snapshots=2/s completion_handlers=574/s completion_handler_queue_micros=54125/s completion_handler_queue_micros_peak=2095 completion_handler_run_micros=3012/s
+rosemary: Metal: memory shared_buffers=35MiB gpu0 shared_heap(blocks/held/free)=1/64MiB/54MiB private_heap=1/64MiB/40MiB image_heap=2/128MiB/18MiB host_imported=22MiB
+rosemary: Metal: shader cache total hits=1411 misses=0 writes=0 errors=0
+rosemary: Metal: stats command_buffers=218/s draws=20373/s dispatches=288/s encoders=1469/s barriers=1521/s descriptor_sets=8141/s push_descriptor_writes=42124/s set_bytes_calls=148/s set_bytes_bytes=7096/s pipelines_created=3/s descriptor_layouts_created=3/s descriptor_layout_micros=198/s submit_micros=3797/s submit_driver_micros=3539/s submission_queue_depth_peak=3 fence_wait_micros=112398/s fence_wake_to_retired_micros=5279/s drawable_vended=140/s in_flight_contexts_peak=3 in_flight_transient_peak_bytes=524288 present_acquire_micros=2350/s present_acquire_calls=135/s present_acquire_wait_micros=2394/s present_acquire_wait_calls=135/s present_record_micros=3292/s present_submit_micros=4536/s queue_present_micros=28847/s queue_present_calls=135/s queue_present_driver_micros=28663/s frames=140/s bind_micros=9683/s pipeline_micros=4775/s pipeline_micros_peak=1956 frame_gap_micros_peak=31470 gpu_micros=82363/s completion_handlers=637/s completion_handler_queue_micros=24516/s completion_handler_queue_micros_peak=1147 completion_handler_run_micros=4651/s
+rosemary: Metal: memory shared_buffers=35MiB gpu0 shared_heap(blocks/held/free)=1/64MiB/55MiB private_heap=1/64MiB/40MiB image_heap=2/128MiB/18MiB host_imported=22MiB
+rosemary: Metal: shader cache total hits=1411 misses=0 writes=0 errors=0
+rosemary: Metal: stats command_buffers=165/s draws=23500/s dispatches=165/s encoders=1487/s barriers=1487/s descriptor_sets=9302/s push_descriptor_writes=48507/s pipelines_created=2/s submit_micros=3684/s submit_flush_micros=105/s submit_driver_micros=3342/s submission_queue_depth_peak=1 fence_wait_micros=157316/s fence_wake_to_retired_micros=5924/s drawable_vended=165/s in_flight_contexts_peak=1 present_acquire_micros=3031/s present_acquire_calls=164/s present_acquire_wait_micros=3087/s present_acquire_wait_calls=164/s present_record_micros=5828/s present_submit_micros=5709/s queue_present_micros=28084/s queue_present_calls=164/s queue_present_lock_micros=187/s queue_present_driver_micros=27675/s frames=165/s bind_micros=10608/s pipeline_micros=651/s pipeline_micros_peak=514 frame_gap_micros_peak=12550 gpu_micros=105570/s deferred_transfers=2/s completion_handlers=658/s completion_handler_queue_micros=34785/s completion_handler_queue_micros_peak=1454 completion_handler_run_micros=5370/s
+rosemary: Metal: memory shared_buffers=35MiB gpu0 shared_heap(blocks/held/free)=1/64MiB/55MiB private_heap=1/64MiB/40MiB image_heap=2/128MiB/16MiB host_imported=22MiB
+rosemary: Metal: shader cache total hits=1411 misses=0 writes=0 errors=0
+rosemary: Metal: stats command_buffers=166/s draws=23377/s dispatches=166/s encoders=1491/s barriers=1491/s descriptor_sets=9288/s push_descriptor_writes=48412/s submit_micros=3371/s submit_driver_micros=3152/s submission_queue_depth_peak=1 fence_wait_micros=162710/s fence_wake_to_retired_micros=5770/s drawable_vended=166/s in_flight_contexts_peak=2 present_acquire_micros=3089/s present_acquire_calls=161/s present_acquire_wait_micros=3157/s present_acquire_wait_calls=161/s present_record_micros=4392/s present_submit_micros=9521/s queue_present_micros=44003/s queue_present_calls=161/s queue_present_lock_micros=788/s queue_present_driver_micros=42951/s frames=166/s bind_micros=10071/s frame_gap_micros_peak=12453 gpu_micros=106433/s completion_handlers=664/s completion_handler_queue_micros=64792/s completion_handler_queue_micros_peak=2786 completion_handler_run_micros=7128/s
+rosemary: Metal: memory shared_buffers=35MiB gpu0 shared_heap(blocks/held/free)=1/64MiB/55MiB private_heap=1/64MiB/40MiB image_heap=2/128MiB/16MiB host_imported=22MiB
+rosemary: Metal: shader cache total hits=1411 misses=0 writes=0 errors=0
+ [FLog::Graphics] DTM: Harmony V3 tunable 'DTM texture memory' is not allowlisted; EditableImage memory-pressure handling is disabled.
+2026-11-27T22:26:59.815Z,1.815459,eadc0000,6,Info [DFLog::VideoScreenCaptureService] Checking GPU NVIDIA GeForce RTX 3060 against blacklist  for all captures
+2026-11-27T22:26:59.815Z,1.815490,eadc0000,6,Info [DFLog::VideoScreenCaptureService] Checking GPU NVIDIA GeForce RTX 3060 against blacklist  for moments captures
+2026-11-27T22:26:59.815Z,1.815787,eadc0000,6 [FLog::Graphics] Future is bright shadows
+2026-11-27T22:26:59.817Z,1.817030,eadc0000,6 [FLog::Graphics] LayeredClothingMode updated: LC=1 HSR=1
+2026-11-27T22:26:59.817Z,1.817840,eadc0000,6 [FLog::Graphics] Terrain TextureArray 512x512, arraySize: 37, mip: 10
+2026-11-27T22:26:59.837Z,1.837228,eadc0000,6 [FLog::Graphics] SceneManager: resizing main targets to 1000x665
+2026-11-27T22:26:59.910Z,1.910329,ec430000,6 [FLog::Error] Asset (Image) "rbxthumb://type=AvatarHeadShot&id=&w=48&h=48&filters=circular&includebackground=true&includeprofileframe=true" load failed: Error parsing batch thumbnail request, invalid format
+2026-11-27T22:26:59.913Z,1.913385,e45b2800,6,Info [DFLog::RbxTransportStunPopProbe] burst: 25 sent, 0 failed
+2026-11-27T22:27:00.012Z,2.012640,eadc0000,6 [FLog::Error] Asset (Image) "rbxthumb://type=AvatarHeadShot&id=&w=48&h=48&filters=circular&includebackground=true&includeprofileframe=true" load failed: Invalid image or texture.
+2026-11-27T22:27:00.148Z,2.148370,d9640000,6 [FLog::Error] Asset (Image) "rbxthumb://type=AvatarHeadShot&id=0&w=48&h=48&filters=circular&includebackground=true&includeprofileframe=true" load failed: The requested Ids are invalid, of an invalid type or missing.
+2026-11-27T22:27:00.155Z,2.155730,eadc0000,6 [FLog::Error] Asset (Image) "rbxthumb://type=AvatarHeadShot&id=0&w=48&h=48&filters=circular&includebackground=true&includeprofileframe=true" load failed: Invalid image or texture.
+2026-11-27T22:27:00.364Z,2.364000,ec420000,6,Warning [FLog::Output] Wrap-deformer fetching meshes resulted in error.  Skipping follow-on stages.
+2026-11-27T22:27:00.364Z,2.364098,ec420000,6,Warning [FLog::Output] Wrap-deformer fetching meshes resulted in error.  Skipping follow-on stages.
+2026-11-27T22:27:00.413Z,2.413940,e45b2800,6,Info [DFLog::RbxTransportStunPopProbe] burst: 25 sent, 0 failed
+2026-11-27T22:27:00.792Z,2.792163,ec430000,6,Warning [FLog::DataModelPatchConfigurer] getCachedPatch Local Patch DataModelPatchConfig : type=2, assetId=80471914653504, assetVersion=17475, maxAppVersion=748, localAssetURI=rbxasset://models/InExperience/InExperience.rbxm
+2026-11-27T22:27:00.792Z,2.792211,ec430000,6,Warning [FLog::DataModelPatchConfigurer] getCachedPatch: config: 80471914653504.17671
+2026-11-27T22:27:00.792Z,2.792345,ec430000,6,Warning [FLog::DataModelPatchConfigurer] getCachedPatch: numAttemptsRemaining: 1
+2026-11-27T22:27:00.792Z,2.792361,ec430000,6,Warning [FLog::DataModelPatchConfigurer] getCachedPatchFromConfig: contentId=https://www.roblox.com/asset/?id=80471914653504&version=17671
+2026-11-27T22:27:00.792Z,2.792411,ec430000,6,Warning [FLog::DataModelPatchConfigurer] getCachedPatch: get patch from local backup cache for Model: 80471914653504.17671
+2026-11-27T22:27:00.792Z,2.792420,ec430000,6,Warning [FLog::DataModelPatchConfigurer] applying patch from backup cache assetId=80471914653504 assetVersion=17671
+2026-11-27T22:27:00.792Z,2.792531,ec430000,6 [FLog::DataModelPatchConfigurer] deserializeAndVerifyPatch with blake3
+2026-11-27T22:27:00.916Z,2.916485,e45b2800,6,Info [DFLog::RbxTransportStunPopProbe] burst: 25 sent, 0 failed
+2026-11-27T22:27:01.417Z,3.417515,e45b2800,6,Info [DFLog::RbxTransportStunPopProbe] burst: 25 sent, 0 failed
+2026-11-27T22:27:01.918Z,3.918345,e45b2800,6,Info [DFLog::RbxTransportStunPopProbe] burst: 25 sent, 0 failed
+2026-11-27T22:27:05.598Z,7.598406,ec630000,12 [DFLog::HttpTraceError] CURLOPT_ERRORBUFFER: Connection timed out after 4999 milliseconds
+2026-11-27T22:27:05.598Z,7.598500,d8e32800,12 [DFLog::HttpTraceError] HttpResponse(#129 0x7f7623eb4300) time:4999.1ms (net:4999.1ms timeInrosemary: Metal: stats command_buffers=165/s draws=23136/s dispatches=165/s encoders=1477/s barriers=1477/s descriptor_sets=9208/s push_descriptor_writes=47905/s submit_micros=3317/s submit_driver_micros=3099/s submission_queue_depth_peak=1 fence_wait_micros=141450/s fence_wake_to_retired_micros=5449/s drawable_vended=165/s in_flight_contexts_peak=1 present_acquire_micros=6586/s present_acquire_calls=165/s present_acquire_wait_micros=6633/s present_acquire_wait_calls=165/s present_record_micros=4112/s present_submit_micros=4903/s queue_present_micros=31998/s queue_present_calls=165/s queue_present_lock_micros=1585/s queue_present_driver_micros=30185/s frames=165/s bind_micros=12190/s frame_gap_micros_peak=9582 gpu_micros=105173/s completion_handlers=660/s completion_handler_queue_micros=39265/s completion_handler_queue_micros_peak=1866 completion_handler_run_micros=4886/s
+rosemary: Metal: memory shared_buffers=35MiB gpu0 shared_heap(blocks/held/free)=1/64MiB/55MiB private_heap=1/64MiB/40MiB image_heap=2/128MiB/16MiB host_imported=22MiB
+rosemary: Metal: shader cache total hits=1411 misses=0 writes=0 errors=0
+rosemary: Metal: stats command_buffers=162/s draws=22664/s dispatches=162/s encoders=1449/s barriers=1449/s descriptor_sets=9009/s push_descriptor_writes=46936/s submit_micros=7911/s submit_driver_micros=7683/s submission_queue_depth_peak=1 fence_wait_micros=170015/s fence_wake_to_retired_micros=12498/s drawable_vended=161/s in_flight_contexts_peak=2 present_acquire_micros=9202/s present_acquire_calls=150/s present_acquire_wait_micros=9241/s present_acquire_wait_calls=150/s present_record_micros=4690/s present_submit_micros=9930/s queue_present_micros=95668/s queue_present_calls=150/s queue_present_lock_micros=258/s queue_present_driver_micros=95123/s frames=161/s bind_micros=12785/s frame_gap_micros_peak=15951 gpu_micros=105646/s deferred_transfers=1/s completion_handlers=644/s completion_handler_queue_micros=219693/s completion_handler_queue_micros_peak=5247 completion_handler_run_micros=5307/s
+rosemary: Metal: memory shared_buffers=35MiB gpu0 shared_heap(blocks/held/free)=1/64MiB/55MiB private_heap=1/64MiB/40MiB image_heap=2/128MiB/16MiB host_imported=22MiB
+rosemary: Metal: shader cache total hits=1411 misses=0 writes=0 errors=0
+rosemary: Metal: stats command_buffers=163/s draws=23041/s dispatches=163/s encoders=1469/s barriers=1469/s descriptor_sets=9160/s push_descriptor_writes=47709/s submit_micros=3076/s submit_driver_micros=2826/s submission_queue_depth_peak=1 fence_wait_micros=155493/s fence_wake_to_retired_micros=9496/s drawable_vended=164/s in_flight_contexts_peak=2 present_acquire_micros=3048/s present_acquire_calls=158/s present_acquire_wait_micros=3097/s present_acquire_wait_calls=158/s present_record_micros=8555/s present_submit_micros=5128/s queue_present_micros=52857/s queue_present_calls=158/s queue_present_lock_micros=25/s queue_present_driver_micros=52577/s frames=164/s bind_micros=10693/s frame_gap_micros_peak=16502 gpu_micros=108872/s completion_handlers=656/s completion_handler_queue_micros=118261/s completion_handler_queue_micros_peak=2417 completion_handler_run_micros=5259/s
+rosemary: Metal: memory shared_buffers=35MiB gpu0 shared_heap(blocks/held/free)=1/64MiB/55MiB private_heap=1/64MiB/40MiB image_heap=2/128MiB/16MiB host_imported=22MiB
+rosemary: Metal: shader cache total hits=1411 misses=0 writes=0 errors=0
+rosemary: Metal: stats command_buffers=165/s draws=22840/s dispatches=165/s encoders=1450/s barriers=1450/s descriptor_sets=9116/s push_descriptor_writes=47284/s submit_micros=3599/s submit_driver_micros=3354/s submission_queue_depth_peak=1 fence_wait_micros=143939/s fence_wake_to_retired_micros=5439/s drawable_vended=165/s in_flight_contexts_peak=2 present_acquire_micros=2849/s present_acquire_calls=159/s present_acquire_wait_micros=2902/s present_acquire_wait_calls=159/s present_record_micros=4252/s present_submit_micros=5693/s queue_present_micros=53534/s queue_present_calls=159/s queue_present_lock_micros=2/s queue_present_driver_micros=53312/s frames=165/s bind_micros=10928/s frame_gap_micros_peak=15229 gpu_micros=106521/s completion_handlers=660/s completion_handler_queue_micros=80943/s completion_handler_queue_micros_peak=3185 completion_handler_run_micros=5695/s
+rosemary: Metal: memory shared_buffers=35MiB gpu0 shared_heap(blocks/held/free)=1/64MiB/55MiB private_heap=1/64MiB/40MiB image_heap=2/128MiB/16MiB host_imported=22MiB
+rosemary: Metal: shader cache total hits=1411 misses=0 writes=0 errors=0
+rosemary: Metal: stats command_buffers=165/s draws=23246/s dispatches=165/s encoders=1484/s barriers=1484/s descriptor_sets=9232/s push_descriptor_writes=48140/s submit_micros=3223/s submit_driver_micros=2996/s submission_queue_depth_peak=1 fence_wait_micros=152517/s fence_wake_to_retired_micros=5569/s drawable_vended=165/s in_flight_contexts_peak=1 present_acquire_micros=2801/s present_acquire_calls=165/s present_acquire_wait_micros=2843/s present_acquire_wait_calls=165/s present_record_micros=3966/s present_submit_micros=5206/s queue_present_micros=26164/s queue_present_calls=165/s queue_present_lock_micros=4/s queue_present_driver_micros=25941/s frames=165/s bind_micros=11477/s frame_gap_micros_peak=9633 gpu_micros=109162/s completion_handlers=659/s completion_handler_queue_micros=46967/s completion_handler_queue_micros_peak=1770 completion_handler_run_micros=4939/s
+rosemary: Metal: memory shared_buffers=35MiB gpu0 shared_heap(blocks/held/free)=1/64MiB/55MiB private_heap=1/64MiB/40MiB image_heap=2/128MiB/16MiB host_imported=22MiB
+rosemary: Metal: shader cache total hits=1411 misses=0 writes=0 errors=0
+rosemary: Metal: stats command_buffers=165/s draws=23204/s dispatches=165/s encoders=1482/s barriers=1482/s descriptor_sets=9223/s push_descriptor_writes=48051/s submit_micros=3400/s submit_driver_micros=3135/s submission_queue_depth_peak=1 fence_wait_micros=153625/s fence_wake_to_retired_micros=5533/s drawable_vended=165/s in_flight_contexts_peak=2 present_acquire_micros=2631/s present_acquire_calls=163/s present_acquire_wait_micros=2675/s present_acquire_wait_calls=163/s present_record_micros=3932/s present_submit_micros=4870/s queue_present_micros=30164/s queue_present_calls=163/s queue_present_lock_micros=451/s queue_present_driver_micros=29475/s frames=165/s bind_micros=12149/s frame_gap_micros_peak=13011 gpu_micros=107096/s completion_handlers=659/s completion_handler_queue_micros=61179/s completion_handler_queue_micros_peak=2422 completion_handler_run_micros=5076/s
+rosemary: Metal: memory shared_buffers=35MiB gpu0 shared_heap(blocks/held/free)=1/64MiB/55MiB private_heap=1/64MiB/40MiB image_heap=2/128MiB/16MiB host_imported=22MiB
+rosemary: Metal: shader cache total hits=1411 misses=0 writes=0 errors=0
+rosemary: Metal: stats command_buffers=166/s draws=23347/s dispatches=166/s encoders=1490/s barriers=1490/s descriptor_sets=9273/s push_descriptor_writes=48350/s submit_micros=3164/s submit_driver_micros=2932/s submission_queue_depth_peak=1 fence_wait_micros=146986/s fence_wake_to_retired_micros=5110/s drawable_vended=166/s in_flight_contexts_peak=2 present_acquire_micros=4182/s present_acquire_calls=163/s present_acquire_wait_micros=4237/s present_acquire_wait_calls=163/s present_record_micros=3862/s present_submit_micros=4723/s queue_present_micros=26205/s queue_present_calls=163/s queue_present_lock_micros=56/s queue_present_driver_micros=25930/s frames=166/s bind_micros=9263/s frame_gap_micros_peak=11095 gpu_micros=108191/s completion_handlers=662/s completion_handler_queue_micros=30150/s completion_handler_queue_micros_peak=1791 completion_handler_run_micros=4651/s
+rosemary: Metal: memory shared_buffers=35MiB gpu0 shared_heap(blocks/held/free)=1/64MiB/55MiB private_heap=1/64MiB/40MiB image_heap=2/128MiB/16MiB host_imported=22MiB
+rosemary: Metal: shader cache total hits=1411 misses=0 writes=0 errors=0
+rosemary: Metal: stats command_buffers=164/s draws=22685/s dispatches=164/s encoders=1440/s barriers=1440/s descriptor_sets=9055/s push_descriptor_writes=46961/s submit_micros=4887/s submit_driver_micros=4656/s submission_queue_depth_peak=1 fence_wait_micros=143795/s fence_wake_to_retired_micros=5509/s drawable_vended=164/s in_flight_contexts_peak=2 present_acquire_micros=2579/s present_acquire_calls=155/s present_acquire_wait_micros=2629/s present_acquire_wait_calls=155/s present_record_micros=3631/s present_submit_micros=4358/s queue_present_micros=33957/s queue_present_calls=155/s queue_present_lock_micros=592/s queue_present_driver_micros=33116/s frames=164/s bind_micros=15737/s frame_gap_micros_peak=11909 gpu_micros=108082/s completion_handlers=656/s completion_handler_queue_micros=62265/s completion_handler_queue_micros_peak=4471 completion_handler_run_micros=5633/s
+rosemary: Metal: memory shared_buffers=35MiB gpu0 shared_heap(blocks/held/free)=1/64MiB/55MiB private_heap=1/64MiB/40MiB image_heap=2/128MiB/16MiB host_imported=22MiB
+rosemary: Metal: shader cache total hits=1411 misses=0 writes=0 errors=0
+rosemary: Metal: stats command_buffers=162/s draws=22807/s dispatches=162/s encoders=1457/s barriers=1457/s descriptor_sets=9065/s push_descriptor_writes=47228/s submit_micros=3234/s submit_driver_micros=2987/s submission_queue_depth_peak=1 fence_wait_micros=155766/s fence_wake_to_retired_micros=7451/s drawable_vended=162/s in_flight_contexts_peak=2 present_acquire_micros=3219/s present_acquire_calls=154/s present_acquire_wait_micros=3266/s present_acquire_wait_calls=154/s present_record_micros=3857/s present_submit_micros=4901/s queue_present_micros=56726/s queue_present_calls=154/s queue_present_lock_micros=420/s queue_present_driver_micros=56008/s frames=162/s bind_micros=10638/s frame_gap_micros_peak=16173 gpu_micros=106424/s completion_handlers=648/s completion_handler_queue_micros=104670/s completion_handler_queue_micros_peak=2845 completion_handler_run_micros=5345/s
+rosemary: Metal: memory shared_buffers=35MiB gpu0 shared_heap(blocks/held/free)=1/64MiB/55MiB private_heap=1/64MiB/40MiB image_heap=2/128MiB/16MiB host_imported=22MiB
+rosemary: Metal: shader cache total hits=1411 misses=0 writes=0 errors=0
+rosemary: Metal: stats command_buffers=165/s draws=23275/s dispatches=165/s encoders=1486/s barriers=1486/s descriptor_sets=9244/s push_descriptor_writes=48200/s submit_micros=3246/s submit_flush_micros=5/s submit_driver_micros=3007/s submission_queue_depth_peak=1 fence_wait_micros=139020/s fence_wake_to_retired_micros=5737/s drawable_vended=165/s in_flight_contexts_peak=2 present_acquire_micros=3153/s present_acquire_calls=163/s present_acquire_wait_micros=3208/s present_acquire_wait_calls=163/s present_record_micros=6612/s present_submit_micros=5183/s queue_present_micros=35008/s queue_present_calls=163/s queue_present_lock_micros=3120/s queue_present_driver_micros=31659/s frames=165/s bind_micros=10102/s frame_gap_micros_peak=10424 gpu_micros=108595/s completion_handlers=660/s completion_handler_queue_micros=38290/s completion_handler_queue_micros_peak=2491 completion_handler_run_micros=5318/s
+rosemary: Metal: memory shared_buffers=35MiB gpu0 shared_heap(blocks/held/free)=1/64MiB/55MiB private_heap=1/64MiB/40MiB image_heap=2/128MiB/16MiB host_imported=22MiB
+rosemary: Metal: shader cache total hits=1411 misses=0 writes=0 errors=0
+rosemary: Metal: stats command_buffers=165/s draws=23226/s dispatches=165/s encoders=1483/s barriers=1483/s descriptor_sets=9232/s push_descriptor_writes=48097/s submit_micros=2838/s submit_driver_micros=2620/s submission_queue_depth_peak=1 fence_wait_micros=151461/s fence_wake_to_retired_micros=5772/s drawable_vended=165/s in_flight_contexts_peak=1 present_acquire_micros=4051/s present_acquire_calls=165/s present_acquire_wait_micros=4098/s present_acquire_wait_calls=165/s present_record_micros=4637/s present_submit_micros=5409/s queue_present_micros=27957/s queue_present_calls=165/s queue_present_lock_micros=719/s queue_present_driver_micros=27008/s frames=165/s bind_micros=10503/s frame_gap_micros_peak=9838 gpu_micros=109189/s completion_handlers=660/s completion_handler_queue_micros=36026/s completion_handler_queue_micros_peak=1927 completion_handler_run_micros=5038/s
+rosemary: Metal: memory shared_buffers=35MiB gpu0 shared_heap(blocks/held/free)=1/64MiB/55MiB private_heap=1/64MiB/40MiB image_heap=2/128MiB/16MiB host_imported=22MiB
+rosemary: Metal: shader cache total hits=1411 misses=0 writes=0 errors=0
+rosemary: Metal: stats command_buffers=165/s draws=22830/s dispatches=165/s encoders=1450/s barriers=1450/s descriptor_sets=9116/s push_descriptor_writes=47262/s submit_micros=2930/s submit_driver_micros=2714/s submission_queue_depth_peak=1 fence_wait_micros=151142/s fence_wake_to_retired_micros=5624/s drawable_vended=165/s in_flight_contexts_peak=2 present_acquire_micros=3510/s present_acquire_calls=164/s present_acquire_wait_micros=3566/s present_acquire_wait_calls=164/s present_record_micros=4463/s present_submit_micros=5125/s queue_present_micros=25427/s queue_present_calls=164/s queue_present_lock_micros=441/s queue_present_driver_micros=24700/s frames=165/s bind_micros=10556/s frame_gap_micros_peak=11755 gpu_micros=108283/s completion_handlers=660/s completion_handler_queue_micros=39865/s completion_handler_queue_micros_peak=1834 completion_handler_run_micros=4799/s
+rosemary: Metal: memory shared_buffers=35MiB gpu0 shared_heap(blocks/held/free)=1/64MiB/55MiB private_heap=1/64MiB/40MiB image_heap=2/128MiB/16MiB host_imported=22MiB
+rosemary: Metal: shader cache total hits=1411 misses=0 writes=0 errors=0
+rosemary: Metal: stats command_buffers=165/s draws=23268/s dispatches=165/s encoders=1485/s barriers=1485/s descriptor_sets=9241/s push_descriptor_writes=48186/s submit_micros=3127/s submit_driver_micros=2907/s submission_queue_depth_peak=1 fence_wait_micros=151276/s fence_wake_to_retired_micros=5802/s drawable_vended=165/s in_flight_contexts_peak=2 present_acquire_micros=3180/s present_acquire_calls=162/s present_acquire_wait_micros=3230/s present_acquire_wait_calls=162/s present_record_micros=4376/s present_submit_micros=5217/s queue_present_micros=29921/s queue_present_calls=162/s queue_present_lock_micros=2766/s queue_present_driver_micros=26910/s frames=165/s bind_micros=10026/s frame_gap_micros_peak=12653 gpu_micros=108720/s completion_handlers=660/s completion_handler_queue_micros=45666/s completion_handler_queue_micros_peak=3205 completion_handler_run_micros=5115/s
+rosemary: Metal: memory shared_buffers=35MiB gpu0 shared_heap(blocks/held/free)=1/64MiB/55MiB private_heap=1/64MiB/40MiB image_heap=2/128MiB/16MiB host_imported=22MiB
+rosemary: Metal: shader cache total hits=1411 misses=0 writes=0 errors=0
+rosemary: Metal: stats command_buffers=164/s draws=23080/s dispatches=164/s encoders=1474/s barriers=1474/s descriptor_sets=9184/s push_descriptor_writes=47791/s submit_micros=3855/s submit_driver_micros=3641/s submission_queue_depth_peak=1 fence_wait_micros=154182/s fence_wake_to_retired_micros=5563/s drawable_vended=164/s in_flight_contexts_peak=2 present_acquire_micros=6028/s present_acquire_calls=159/s present_acquire_wait_micros=6078/s present_acquire_wait_calls=159/s present_record_micros=3884/s present_submit_micros=4900/s queue_present_micros=51193/s queue_present_calls=159/s queue_present_lock_micros=5251/s queue_present_driver_micros=45674/s frames=164/s bind_micros=11462/s frame_gap_micros_peak=14032 gpu_micros=108364/s completion_handlers=658/s completion_handler_queue_micros=62590/s completion_handler_queue_micros_peak=2640 completion_handler_run_micros=5203/s
+rosemary: Metal: memory shared_buffers=35MiB gpu0 shared_heap(blocks/held/free)=1/64MiB/55MiB private_heap=1/64MiB/40MiB image_heap=2/128MiB/16MiB host_imported=22MiB
+rosemary: Metal: shader cache total hits=1411 misses=0 writes=0 errors=0
+rosemary: Metal: stats command_buffers=166/s draws=23058/s dispatches=166/s encoders=1465/s barriers=1465/s descriptor_sets=9182/s push_descriptor_writes=47743/s submit_micros=2903/s submit_driver_micros=2696/s submission_queue_depth_peak=1 fence_wait_micros=150977/s fence_wake_to_retired_micros=5469/s drawable_vended=166/s in_flight_contexts_peak=1 present_acquire_micros=3586/s present_acquire_calls=165/s present_acquire_wait_micros=3653/s present_acquire_wait_calls=165/s present_record_micros=4485/s present_submit_micros=4856/s queue_present_micros=37053/s queue_present_calls=165/s queue_present_lock_micros=4653/s queue_present_driver_micros=32101/s frames=166/s bind_micros=13449/s frame_gap_micros_peak=12978 gpu_micros=107523/s completion_handlers=662/s completion_handler_queue_micros=56566/s completion_handler_queue_micros_peak=2116 completion_handler_run_micros=4892/s
+rosemary: Metal: memory shared_buffers=35MiB gpu0 shared_heap(blocks/held/free)=1/64MiB/55MiB private_heap=1/64MiB/40MiB image_heap=2/128MiB/16MiB host_imported=22MiB
+rosemary: Metal: shader cache total hits=1411 misses=0 writes=0 errors=0
+rosemary: Metal: stats command_buffers=165/s draws=22928/s dispatches=165/s encoders=1463/s barriers=1463/s descriptor_sets=9156/s push_descriptor_writes=47463/s submit_micros=3096/s submit_driver_micros=2882/s submission_queue_depth_peak=1 fence_wait_micros=154389/s fence_wake_to_retired_micros=6591/s drawable_vended=165/s in_flight_contexts_peak=2 present_acquire_micros=2719/s present_acquire_calls=154/s present_acquire_wait_micros=2772/s present_acquire_wait_calls=154/s present_record_micros=4247/s present_submit_micros=4806/s queue_present_micros=61003/s queue_present_calls=154/s queue_present_lock_micros=6371/s queue_present_driver_micros=54372/s frames=165/s bind_micros=12052/s frame_gap_micros_peak=15634 gpu_micros=107082/s completion_handlers=660/s completion_handler_queue_micros=137488/s completion_handler_queue_micros_peak=3087 completion_handler_run_micros=7553/s
+rosemary: Metal: memory shared_buffers=35MiB gpu0 shared_heap(blocks/held/free)=1/64MiB/55MiB private_heap=1/64MiB/40MiB image_heap=2/128MiB/16MiB host_imported=22MiB
+rosemary: Metal: shader cache total hits=1411 misses=0 writes=0 errors=0
+rosemary: Metal: stats command_buffers=165/s draws=23185/s dispatches=165/s encoders=1481/s barriers=1481/s descriptor_sets=9220/s push_descriptor_writes=48010/s submit_micros=3040/s submit_driver_micros=2827/s submission_queue_depth_peak=1 fence_wait_micros=166253/s fence_wake_to_retired_micros=6095/s drawable_vended=165/s in_flight_contexts_peak=2 present_acquire_micros=8456/s present_acquire_calls=160/s present_acquire_wait_micros=8506/s present_acquire_wait_calls=160/s present_record_micros=4571/s present_submit_micros=5025/s queue_present_micros=54986/s queue_present_calls=160/s queue_present_lock_micros=6366/s queue_present_driver_micros=48363/s frames=165/s bind_micros=9879/s frame_gap_micros_peak=13091 gpu_micros=107071/s completion_handlers=659/s completion_handler_queue_micros=50957/s completion_handler_queue_micros_peak=2384 completion_handler_run_micros=5050/s
+rosemary: Metal: memory shared_buffers=35MiB gpu0 shared_heap(blocks/held/free)=1/64MiB/55MiB private_heap=1/64MiB/40MiB image_heap=2/128MiB/16MiB host_imported=22MiB
+rosemary: Metal: shader cache total hits=1411 misses=0 writes=0 errors=0
+[768337:768337:20261127,162722.156117:INFO ClientCrashpadCallback.inl:220] Mac Client CrashHandler session UniqueId is: 8827463265792060001
+[768337:768337:20261127,162722.156190:INFO CrashpadCallback.cpp:83] Will not add to session state

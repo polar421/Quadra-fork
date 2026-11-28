@@ -1,0 +1,9 @@
+{
+  "DFIntGCJobFrequencyMs": "250",
+  "DFIntPhysicsStepsPerFrame": "1",
+  "DFIntTaskSchedulerTargetFps": "144",
+  "FFlagDebugDisablePostFx": "False",
+  "FFlagDebugSkyGray": "False",
+  "FFlagEnableReducedLatency": "True",
+  "FFlagTaskSchedulerLimitFrequency": "False"
+}
