@@ -217,7 +217,7 @@ fn check_requirements(rosemary: &Path) -> Result<OpenXrRuntime, String> {
     }
     if !rosemary_supports_vr(rosemary) {
         return Err(
-            "The selected Rosemary can't load VR. Choose Quadra's Rosemary under Runtime."
+            "The selected Rosemary can't load VR. Choose Quadra's Rosemary as the runner."
                 .to_owned(),
         );
     }
@@ -368,7 +368,7 @@ fn in_order_of_preference(
 }
 
 fn configured_runtime_manifests() -> Vec<PathBuf> {
-    let mut candidates = vec![gtk::glib::user_config_dir().join(ACTIVE_RUNTIME_MANIFEST)];
+    let mut candidates = vec![crate::utils::config_directory().join(ACTIVE_RUNTIME_MANIFEST)];
     let config_directories = std::env::var("XDG_CONFIG_DIRS")
         .ok()
         .filter(|directories| !directories.is_empty())

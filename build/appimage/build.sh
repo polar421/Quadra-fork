@@ -21,7 +21,7 @@ download_tool linuxdeploy-x86_64.AppImage \
 download_tool linuxdeploy-plugin-gtk.sh \
     https://raw.githubusercontent.com/linuxdeploy/linuxdeploy-plugin-gtk/master/linuxdeploy-plugin-gtk.sh
 
-cargo build --release --manifest-path ../../Cargo.toml
+cargo build --release --locked --manifest-path ../../Cargo.toml
 
 export PATH="$tools:$PATH"
 export DEPLOY_GTK_VERSION=4

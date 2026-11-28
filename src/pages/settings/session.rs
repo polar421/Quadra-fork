@@ -1,73 +1,81 @@
-use super::bound_rows::switch_row;
+use super::bound_rows::{SpinRange, spin_row, switch_row};
+use crate::components::preferences::preference_group;
+use crate::components::style::Look;
+use crate::quadra::Message;
 use crate::state::AppState;
-use adw::prelude::*;
+use iced::Element;
 
-pub fn session_group(state: &AppState) -> adw::PreferencesGroup {
-    let hide_row = switch_row(
-        state,
-        "hide-launcher-while-playing",
-        "Hide Quadra while playing",
-    );
-    hide_row.set_subtitle("Closes the window once Roblox opens. Quadra quits with the game");
+const MAX_VIDEO_MEMORY_MB: u32 = 65536;
+const VIDEO_MEMORY_STEP_MB: u32 = 256;
 
-    let reopen_row = switch_row(state, "open-after-exit", "Open Quadra after Roblox exits");
-    let playtime_row = switch_row(state, "show-playtime", "Show playtime");
-    playtime_row.set_subtitle("Show your total Roblox playtime on the home page");
+pub fn session_group<'a>(state: &AppState, look: Look) -> Element<'a, Message> {
+    let cores = std::thread::available_parallelism().map_or(1, |cores| cores.get() as u32);
 
-    let location_row = switch_row(state, "notify-server-location", "Notify of server location");
-    location_row.set_subtitle(
-        "Looks up where your server is through ipinfo.io and shows a notification. \
-         ipinfo.io is sent the server's address and sees your own",
-    );
-
-    let group = adw::PreferencesGroup::builder()
+    preference_group(look)
         .title("While playing")
-        .build();
-    group.add(&hide_row);
-    group.add(&reopen_row);
-    group.add(&playtime_row);
-    group.add(&location_row);
-    group.add(&cpu_core_limit_row(state));
-    group.add(&video_memory_row(state));
-    group
-}
-
-fn cpu_core_limit_row(state: &AppState) -> adw::SpinRow {
-    let cores = std::thread::available_parallelism().map_or(1, |cores| cores.get());
-    let row = adw::SpinRow::with_range(0.0, cores as f64, 1.0);
-    row.set_title("Limit CPU cores");
-    row.set_subtitle("Experimental. 0 lets Roblox use every core");
-
-    state
-        .bind_property("cpu-core-limit", &row, "value")
-        .transform_to(|_, cores: u32| Some(f64::from(cores)))
-        .transform_from(|_, cores: f64| Some(cores as u32))
-        .bidirectional()
-        .sync_create()
-        .build();
-
-    row
-}
-
-/// Most a row offers, in megabytes: far past any consumer card.
-const MAX_VIDEO_MEMORY_MB: f64 = 65536.0;
-const VIDEO_MEMORY_STEP_MB: f64 = 256.0;
-
-fn video_memory_row(state: &AppState) -> adw::SpinRow {
-    let row = adw::SpinRow::with_range(0.0, MAX_VIDEO_MEMORY_MB, VIDEO_MEMORY_STEP_MB);
-    row.set_title("Video memory (MB)");
-    row.set_subtitle(
-        "Tells Roblox how much video memory you have. 0 detects it. \
-         Raise it if textures look blurry on an integrated GPU",
-    );
-
-    state
-        .bind_property("video-memory-mb", &row, "value")
-        .transform_to(|_, megabytes: u32| Some(f64::from(megabytes)))
-        .transform_from(|_, megabytes: f64| Some(megabytes as u32))
-        .bidirectional()
-        .sync_create()
-        .build();
-
-    row
+        .push(
+            switch_row(
+                look,
+                "Hide Quadra while playing",
+                state.hide_launcher_while_playing(),
+                |state, on| state.set_hide_launcher_while_playing(on),
+            )
+            .subtitle("Closes the window once Roblox opens. Quadra quits with the game"),
+        )
+        .push(switch_row(
+            look,
+            "Open Quadra after Roblox exits",
+            state.open_after_exit(),
+            |state, on| state.set_open_after_exit(on),
+        ))
+        .push(
+            switch_row(look, "Show playtime", state.show_playtime(), |state, on| {
+                state.set_show_playtime(on)
+            })
+            .subtitle("Show your total Roblox playtime on the home page"),
+        )
+        .push(
+            switch_row(
+                look,
+                "Notify of server location",
+                state.notify_server_location(),
+                |state, on| state.set_notify_server_location(on),
+            )
+            .subtitle(
+                "Looks up where your server is through ipinfo.io and shows a notification. \
+                 ipinfo.io is sent the server's address and sees your own",
+            ),
+        )
+        .push(
+            spin_row(
+                look,
+                "Limit CPU cores",
+                state.cpu_core_limit(),
+                SpinRange {
+                    values: 0..=cores,
+                    step: 1,
+                },
+                |state, cores| state.set_cpu_core_limit(cores),
+                true,
+            )
+            .subtitle("Experimental. 0 lets Roblox use every core"),
+        )
+        .push(
+            spin_row(
+                look,
+                "Video memory (MB)",
+                state.video_memory_mb(),
+                SpinRange {
+                    values: 0..=MAX_VIDEO_MEMORY_MB,
+                    step: VIDEO_MEMORY_STEP_MB,
+                },
+                |state, megabytes| state.set_video_memory_mb(megabytes),
+                true,
+            )
+            .subtitle(
+                "Tells Roblox how much video memory you have. 0 detects it. \
+                 Raise it if textures look blurry on an integrated GPU",
+            ),
+        )
+        .into()
 }

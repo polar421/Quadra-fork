@@ -1,6 +1,5 @@
 use super::paths;
-use crate::utils::{find_in_path, is_executable_file};
-use gtk::glib;
+use crate::utils::{find_in_path, is_executable_file, runtime_directory};
 use sha2::{Digest, Sha256};
 use std::env;
 use std::fs;
@@ -27,7 +26,7 @@ impl WebWindow {
     pub fn for_prefix(prefix_directory: Option<&Path>) -> Option<Self> {
         Some(Self {
             program: program()?,
-            socket: glib::user_runtime_dir().join(format!("quadra-web-{}.sock", process::id())),
+            socket: runtime_directory().join(format!("quadra-web-{}.sock", process::id())),
             data_directory: paths::web_window_directory().join(data_name(prefix_directory)),
         })
     }

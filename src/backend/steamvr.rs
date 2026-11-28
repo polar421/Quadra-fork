@@ -1,5 +1,5 @@
 use super::paths;
-use gtk::glib;
+use crate::utils::home_directory;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -16,7 +16,7 @@ const SERVER_PROCESS: &str = "vrserver";
 const PROCESSES: &str = "/proc";
 
 pub fn runtime_manifests() -> Vec<PathBuf> {
-    let home = glib::home_dir();
+    let home = home_directory();
     manifests_under(STEAM_ROOTS_IN_HOME.map(|root| home.join(root)))
 }
 

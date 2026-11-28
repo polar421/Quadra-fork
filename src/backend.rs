@@ -1,11 +1,13 @@
 mod account;
 mod background;
+mod background_picture;
 mod bloxstrap_rpc;
 mod butter_access;
 mod cache;
 mod controller_access;
 mod cpu_limit;
 mod desktop_entries;
+mod desktop_settings;
 mod destination;
 mod diagnostics;
 mod discord_access;
@@ -15,9 +17,11 @@ mod download;
 mod fast_flag_allowlist;
 mod fast_flags;
 mod flatpak_override;
+mod fonts;
 mod game_activity;
 mod game_details;
 mod handlers;
+mod key_file;
 mod launch;
 mod launch_request;
 mod live_log;
@@ -36,6 +40,7 @@ mod server_history;
 mod server_location;
 mod steamvr;
 mod telemetry;
+mod themes;
 mod updater;
 mod vr;
 mod vr_access;
@@ -46,34 +51,38 @@ pub use controller_access::{
     command_to_change as controller_access_command, is_granted as controller_access_is_granted,
 };
 pub use desktop_entries::Shortcut;
-pub use discord_access::{MissingDiscordAccess, missing as missing_discord_access};
+pub use desktop_settings::{load_layout as load_window_button_layout, load_motion_preference};
+pub use discord_access::missing as missing_discord_access;
+pub use fonts::load as load_fonts;
 pub use handlers::Handler;
 pub use launch::launch_wrapper_problem;
 pub use launch_request::{LaunchRequest, StudioTarget};
-pub use mods::{disabled_units as disabled_mods, enable_unit as enable_mod, folder as mods_folder};
+pub use mods::{
+    cursor_arrow, disabled_units as disabled_mods, enable_unit as enable_mod, folder as mods_folder,
+};
 pub use quadra_rosemary::VERSION as QUADRA_ROSEMARY_VERSION;
+pub use themes::load as load_themes;
 pub use vr_access::missing as missing_vr_access;
 
-pub const ROVALRA_IS_ENABLED: bool = false;
-
 use crate::state::{AppState, Client, QUADRA_PREFIX, QUADRA_RUNNER, Regions};
-use crate::utils::is_executable_file;
+use crate::utils::{documents_directory, is_executable_file, open_with_default_app};
 use background::{Progress, run_quietly, run_task};
 use destination::Destination;
-use gtk::glib;
-use gtk::prelude::*;
 use runners::Runner;
 use std::path::{Path, PathBuf};
 
 const PROPERTIES_THAT_DECIDE_SELECTED_RUNNER: [&str; 2] = ["runner", "custom-runner-path"];
+
+pub const ROVALRA_IS_ENABLED: bool = false;
 
 pub fn initialize(state: &AppState) {
     state.connect_properties_notify(
         &PROPERTIES_THAT_DECIDE_SELECTED_RUNNER,
         refresh_selected_runner_status,
     );
-    state.connect_notify_local(Some("prefix"), |state, _| account::refresh(state));
+    state.connect_property_notify("prefix", account::refresh);
     updater::initialize(state);
+    background_picture::initialize(state);
     quadra_rosemary::look_for_update(state);
     fast_flag_allowlist::initialize();
     fast_flags::initialize(state);
@@ -353,7 +362,7 @@ pub fn clear_roblox_cache(state: &AppState, when_finished: impl FnOnce(u64) + 's
 }
 
 pub fn diagnostics_directory() -> std::path::PathBuf {
-    glib::user_special_dir(glib::UserDirectory::Documents).unwrap_or_else(glib::home_dir)
+    documents_directory()
 }
 
 pub fn collect_diagnostics_in_background(state: &AppState) {
@@ -370,8 +379,9 @@ pub fn collect_diagnostics_in_background(state: &AppState) {
             diagnostics::collect(&summary, &directory)
         },
         |_, archive| {
-            gtk::FileLauncher::new(Some(&gtk::gio::File::for_path(archive)))
-                .open_containing_folder(gtk::Window::NONE, gtk::gio::Cancellable::NONE, |_| {});
+            if let Some(folder) = archive.parent() {
+                open_with_default_app(folder);
+            }
         },
     );
 }
@@ -469,6 +479,30 @@ pub fn open_studio(state: &AppState, target: StudioTarget) {
 
 pub fn has_shortcut(shortcut: Shortcut) -> bool {
     shortcut.entry().exists()
+}
+
+pub fn import_theme(state: &AppState, file: &Path) {
+    if let Err(error) = themes::import(state, file) {
+        state.report_error(&format!("Couldn't import the theme: {error:#}"));
+    }
+}
+
+pub fn import_font(state: &AppState, file: &Path) {
+    if let Err(error) = fonts::import(state, file) {
+        state.report_error(&format!("Couldn't import the font: {error:#}"));
+    }
+}
+
+pub fn remove_font(state: &AppState, family: &str) {
+    if let Err(error) = fonts::remove(state, family) {
+        state.report_error(&format!("{error:#}"));
+    }
+}
+
+pub fn remove_theme(state: &AppState, name: &str) {
+    if let Err(error) = themes::remove(state, name) {
+        state.report_error(&format!("{error:#}"));
+    }
 }
 
 pub fn add_shortcut(state: &AppState, shortcut: Shortcut) {
