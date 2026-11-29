@@ -156,7 +156,7 @@ impl Default for Appearance {
         Self {
             corner_radius: 8.0,
             scale: 1.0,
-            opacity: 0.88,
+            opacity: 0.84,
             acrylic: true,
             animations: true,
         }
@@ -176,7 +176,7 @@ pub struct OverlaySettings {
 impl Default for OverlaySettings {
     fn default() -> Self {
         Self {
-            schema: 1,
+            schema: 2,
             shortcut: DEFAULT_SHORTCUT.to_owned(),
             appearance: Appearance::default(),
             toast: ToastSettings::default(),
@@ -239,6 +239,10 @@ impl OverlaySettings {
         };
         match toml::from_str::<OverlaySettings>(&text) {
             Ok(mut settings) => {
+                if settings.schema < 2 {
+                    settings.appearance.opacity = settings.appearance.opacity.min(0.86);
+                    settings.schema = 2;
+                }
                 settings.clamp();
                 settings
             }
@@ -266,7 +270,7 @@ impl OverlaySettings {
 
     fn clamp(&mut self) {
         self.appearance.corner_radius = self.appearance.corner_radius.clamp(0.0, 20.0);
-        self.appearance.opacity = self.appearance.opacity.clamp(0.6, 1.0);
+        self.appearance.opacity = self.appearance.opacity.clamp(0.5, 1.0);
         self.appearance.scale = self.appearance.scale.clamp(0.8, 1.4);
         self.toast.corner_radius = self.toast.corner_radius.clamp(0.0, 20.0);
         self.toast.opacity = self.toast.opacity.clamp(0.5, 1.0);

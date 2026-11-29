@@ -1,5 +1,6 @@
+use iced::gradient::Linear;
 use iced::widget::{Space, column, container, mouse_area, row, text};
-use iced::{Alignment, Background, Border, Color, Element, Length, Padding};
+use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Radians};
 
 use crate::app::{Message, Overlay};
 use crate::data::{self, Auth};
@@ -7,7 +8,7 @@ use crate::icons::{Icon, icon};
 use crate::mock;
 use crate::settings::PanelId;
 use crate::style::{self, TEXT, TEXT_SECONDARY, TEXT_TERTIARY};
-use crate::widgets::{avatar, icon_button, sized};
+use crate::widgets::{avatar, avatar_picture, fallback_art, icon_button, picture, sized};
 
 pub fn view<'a>(app: &'a Overlay) -> Element<'a, Message> {
     let s = app.scale;
@@ -31,6 +32,8 @@ pub fn view<'a>(app: &'a Overlay) -> Element<'a, Message> {
         .spacing(sized(11.0, s))
         .align_y(Alignment::Center);
 
+    let alpha = (app.settings.appearance.opacity + 0.08).min(1.0);
+
     container(content)
         .padding(Padding {
             top: sized(9.0, s),
@@ -39,10 +42,11 @@ pub fn view<'a>(app: &'a Overlay) -> Element<'a, Message> {
             left: sized(12.0, s),
         })
         .style(move |_theme| container::Style {
-            background: Some(Background::Color(Color {
-                a: (app.settings.appearance.opacity + 0.06).min(1.0),
-                ..style::DOCK_BACKGROUND
-            })),
+            background: Some(Background::Gradient(iced::Gradient::Linear(
+                Linear::new(Radians(std::f32::consts::FRAC_PI_2))
+                    .add_stop(0.0, Color::from_rgba(0.135, 0.137, 0.155, alpha))
+                    .add_stop(1.0, Color::from_rgba(0.075, 0.077, 0.09, alpha)),
+            ))),
             border: Border {
                 color: style::BORDER_STRONG,
                 width: 1.0,
@@ -90,7 +94,7 @@ fn preview_parts<'a>(
     .into();
 
     let place = row![
-        place_tile(mock::PLACE_INITIAL, 0x8A6A2F, s),
+        place_art(app, Some(mock::PLACE_ID), 0x8A6A2F, s),
         column![
             text(mock::PLACE_NAME)
                 .font(style::medium())
@@ -190,13 +194,22 @@ fn live_parts<'a>(
         ),
     };
 
-    let player = row![
-        avatar(
+    let player_avatar = match app.artwork.avatar() {
+        Some(handle) => avatar_picture(
+            handle.clone(),
+            sized(28.0, s),
+            Some(Color::from_rgba(1.0, 1.0, 1.0, 0.16)),
+        ),
+        None => avatar(
             initials,
             color,
             sized(28.0, s),
             Some(Color::from_rgba(1.0, 1.0, 1.0, 0.16)),
         ),
+    };
+
+    let player = row![
+        player_avatar,
         column![
             text(name)
                 .font(style::medium())
@@ -237,8 +250,15 @@ fn live_parts<'a>(
         None => "No active Roblox session".to_owned(),
     };
 
+    let place_id = app
+        .data
+        .session
+        .as_ref()
+        .map(|session| session.place_id)
+        .or_else(|| app.data.game.as_ref().map(|game| game.place_id));
+
     let place = row![
-        place_tile(&initials_of(game_name), color_for(game_name), s),
+        place_art(app, place_id, color_for(game_name), s),
         column![
             text(game_name)
                 .font(style::medium())
@@ -286,31 +306,31 @@ fn live_parts<'a>(
     (player, place, actions)
 }
 
-fn place_tile<'a>(initial: &str, color: u32, s: f32) -> Element<'a, Message> {
-    container(
-        text(initial.to_owned())
-            .font(style::semibold())
-            .size(sized(12.0, s))
-            .color(Color::from_rgba(1.0, 1.0, 1.0, 0.92)),
-    )
-    .width(Length::Fixed(sized(24.0, s)))
-    .height(Length::Fixed(sized(24.0, s)))
-    .center_x(Length::Fixed(sized(24.0, s)))
-    .center_y(Length::Fixed(sized(24.0, s)))
-    .style(move |_theme| container::Style {
-        background: Some(Background::Color(Color::from_rgb8(
+fn place_art<'a>(
+    app: &'a Overlay,
+    place_id: Option<u64>,
+    color: u32,
+    s: f32,
+) -> Element<'a, Message> {
+    if let Some(handle) = place_id.and_then(|id| app.artwork.place(id)) {
+        return picture(
+            handle.clone(),
+            sized(24.0, s),
+            sized(24.0, s),
+            sized(5.0, s),
+        );
+    }
+    fallback_art(
+        Icon::Games,
+        Color::from_rgb8(
             ((color >> 16) & 0xFF) as u8,
             ((color >> 8) & 0xFF) as u8,
             (color & 0xFF) as u8,
-        ))),
-        border: Border {
-            color: Color::from_rgba(1.0, 1.0, 1.0, 0.14),
-            width: 1.0,
-            radius: 4.0.into(),
-        },
-        ..container::Style::default()
-    })
-    .into()
+        ),
+        sized(24.0, s),
+        sized(24.0, s),
+        sized(5.0, s),
+    )
 }
 
 fn privacy_button<'a>(app: &Overlay, s: f32) -> Element<'a, Message> {

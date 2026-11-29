@@ -1,5 +1,6 @@
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
+use std::collections::HashMap;
 use std::fs;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -11,6 +12,8 @@ const API_TIMEOUT: Duration = Duration::from_secs(12);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const LOG_TAIL_BYTES: u64 = 512 * 1024;
 const MAX_COOKIE_BYTES: u64 = 1024 * 1024;
+const MAX_ARTWORK_BYTES: u64 = 2 * 1024 * 1024;
+const MAX_ARTWORK_ITEMS: usize = 32;
 const COOKIE_NAME: &str = "ROBLOSECURITY";
 const SESSION_COOKIE: &str = ".ROBLOSECURITY";
 
@@ -124,6 +127,13 @@ pub struct Snapshot {
     pub games: Load<Vec<Game>>,
     pub games_error: Option<String>,
     pub history: Load<Vec<HistoryGame>>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct ArtworkBytes {
+    pub avatar: Option<Vec<u8>>,
+    pub badges: HashMap<u64, Vec<u8>>,
+    pub places: HashMap<u64, Vec<u8>>,
 }
 
 impl Snapshot {
@@ -264,6 +274,169 @@ pub fn load() -> Snapshot {
         games_error,
         history: history.map_or_else(Load::Failed, Load::Ready),
     }
+}
+
+pub fn load_artwork(snapshot: &Snapshot) -> ArtworkBytes {
+    let mut artwork = ArtworkBytes::default();
+
+    if let Some(user) = snapshot.auth.user() {
+        let url = format!(
+            "https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds={}&size=150x150&format=Png&isCircular=true",
+            user.id
+        );
+        if let Some(image) = thumbnail_urls(&url).remove(&user.id) {
+            artwork.avatar = fetch_artwork(&image);
+        }
+    }
+
+    let badge_ids = match &snapshot.badges {
+        Load::Ready(badges) => badges
+            .iter()
+            .take(MAX_ARTWORK_ITEMS)
+            .map(|badge| badge.id.to_string())
+            .collect::<Vec<_>>(),
+        _ => Vec::new(),
+    };
+    if !badge_ids.is_empty() {
+        let url = format!(
+            "https://thumbnails.roblox.com/v1/badges/icons?badgeIds={}&size=150x150&format=Png&isCircular=false",
+            badge_ids.join(",")
+        );
+        for (id, image) in thumbnail_urls(&url) {
+            if let Some(bytes) = fetch_artwork(&image) {
+                artwork.badges.insert(id, bytes);
+            }
+        }
+    }
+
+    let mut place_ids = Vec::new();
+    if let Some(game) = &snapshot.game {
+        push_artwork_id(&mut place_ids, game.place_id);
+    }
+    if let Some(session) = &snapshot.session {
+        push_artwork_id(&mut place_ids, session.place_id);
+    }
+    if let Load::Ready(games) = &snapshot.games {
+        for game in games.iter().take(MAX_ARTWORK_ITEMS) {
+            push_artwork_id(&mut place_ids, game.place_id);
+        }
+    }
+    if let Load::Ready(history) = &snapshot.history {
+        for game in history.iter().take(MAX_ARTWORK_ITEMS) {
+            push_artwork_id(&mut place_ids, game.place_id);
+        }
+    }
+    artwork.places = load_place_images(&place_ids);
+    artwork
+}
+
+pub fn load_preview_artwork() -> ArtworkBytes {
+    let place_ids = crate::mock::GAMES
+        .iter()
+        .map(|game| game.id)
+        .filter(|id| *id > 0)
+        .collect::<Vec<_>>();
+    let badge_ids = crate::mock::BADGES
+        .iter()
+        .map(|badge| badge.id)
+        .filter(|id| *id > 0)
+        .collect::<Vec<_>>();
+    ArtworkBytes {
+        avatar: None,
+        badges: load_badge_images(&badge_ids),
+        places: load_place_images(&place_ids),
+    }
+}
+
+fn load_badge_images(ids: &[u64]) -> HashMap<u64, Vec<u8>> {
+    if ids.is_empty() {
+        return HashMap::new();
+    }
+    let ids = ids
+        .iter()
+        .take(MAX_ARTWORK_ITEMS)
+        .map(u64::to_string)
+        .collect::<Vec<_>>()
+        .join(",");
+    let url = format!(
+        "https://thumbnails.roblox.com/v1/badges/icons?badgeIds={ids}&size=150x150&format=Png&isCircular=false"
+    );
+    thumbnail_urls(&url)
+        .into_iter()
+        .filter_map(|(id, image)| Some((id, fetch_artwork(&image)?)))
+        .collect()
+}
+
+fn load_place_images(ids: &[u64]) -> HashMap<u64, Vec<u8>> {
+    if ids.is_empty() {
+        return HashMap::new();
+    }
+    let ids = ids
+        .iter()
+        .take(MAX_ARTWORK_ITEMS)
+        .map(u64::to_string)
+        .collect::<Vec<_>>()
+        .join(",");
+    let url = format!(
+        "https://thumbnails.roblox.com/v1/places/gameicons?placeIds={ids}&size=150x150&format=Png&isCircular=false"
+    );
+    thumbnail_urls(&url)
+        .into_iter()
+        .filter_map(|(id, image)| Some((id, fetch_artwork(&image)?)))
+        .collect()
+}
+
+fn push_artwork_id(ids: &mut Vec<u64>, id: u64) {
+    if id > 0 && ids.len() < MAX_ARTWORK_ITEMS && !ids.contains(&id) {
+        ids.push(id);
+    }
+}
+
+fn thumbnail_urls(url: &str) -> HashMap<u64, String> {
+    #[derive(Deserialize)]
+    struct ThumbnailListing {
+        #[serde(default)]
+        data: Vec<Thumbnail>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Thumbnail {
+        target_id: u64,
+        image_url: Option<String>,
+    }
+
+    let Ok(listing) = api_get::<ThumbnailListing>(url, None) else {
+        return HashMap::new();
+    };
+    listing
+        .data
+        .into_iter()
+        .filter_map(|thumbnail| Some((thumbnail.target_id, thumbnail.image_url?)))
+        .collect()
+}
+
+fn fetch_artwork(url: &str) -> Option<Vec<u8>> {
+    let host = url
+        .strip_prefix("https://")?
+        .split('/')
+        .next()
+        .unwrap_or_default();
+    if !(host == "rbxcdn.com"
+        || host.ends_with(".rbxcdn.com")
+        || host == "roblox.com"
+        || host.ends_with(".roblox.com"))
+    {
+        return None;
+    }
+    let mut response = API_AGENT.get(url).call().ok()?;
+    let bytes = response
+        .body_mut()
+        .with_config()
+        .limit(MAX_ARTWORK_BYTES)
+        .read_to_vec()
+        .ok()?;
+    (!bytes.is_empty()).then_some(bytes)
 }
 
 fn servers_of(place_id: u64) -> Load<ServerPage> {

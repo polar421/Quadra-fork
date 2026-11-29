@@ -17,17 +17,18 @@ yet a complete Roblox integration, and it does not claim to be one.
 
 | Area | State |
 | --- | --- |
-| Transparent, undecorated overlay window | Working |
+| Transparent, undecorated overlay window | Working; compositor blur requested |
 | Floating panels, title bars, pin / close / drag, saved layout | Working |
 | Bottom dock, friend privacy popover | Working |
 | Toasts (corner / floating, slide / side-slide / fade / pop / none) | Working |
-| Settings (shortcut, toast position / radius / size / opacity / duration) | Working, persisted |
+| Settings (shortcut, panel opacity, toast position / radius / size / opacity / duration) | Working, persisted |
 | Notes (autosave, atomic write, recovery copy) | Working, persisted |
 | KWin keep-above / maximize and global shortcut via DBus | Working, opt-in script |
 | Roblox public servers | **Live** from `games.roblox.com` for the game detected in Quadra's log |
 | Roblox badges | **Live** metadata and earned dates from `badges.roblox.com` |
 | Roblox games / favorites | **Live** favorites from `games.roblox.com`, plus games recorded by Quadra |
 | Game history | **Live** from Quadra's local `server-history.json` |
+| Roblox artwork | **Live** user headshots, badge icons and experience thumbnails, cached per run |
 | Friend data / presence | **Not implemented**; the dock shows real server occupancy instead |
 | Embedded browser panel | **Not implemented**; opens the system browser |
 | Private servers | **Live** names and occupancy; access codes are never read or shown |
@@ -36,6 +37,21 @@ The server, badge, game and history panels use Roblox and Quadra data in the
 normal build. They show loading, empty and error states instead of inventing
 values. The old preview dataset is still available for screenshots and design
 work, but only when the process is started with `--preview`.
+
+## Artwork
+
+Avatars, badge icons and experience thumbnails are fetched asynchronously from
+Roblox's public thumbnail endpoints when the matching ID is known. Responses
+are limited to 2 MiB each and checked against trusted Roblox image hosts before
+they are decoded. Images stay in memory for the current process and are not
+written to disk. While a request is in flight the panel shows a gradient
+fallback; entries without a known public ID keep a deterministic fallback tile.
+Preview mode uses real public place and badge IDs where available, so a preview
+capture can show genuine artwork without pretending the data is live.
+
+The signed-in account avatar is available to the dock. The public server API
+does not expose the identities of players in a server, so live server cards do
+not populate player avatar stacks.
 
 ## Live data and the Roblox session
 
@@ -75,9 +91,11 @@ cargo run -p quadra-overlay
 cargo run -p quadra-overlay -- --preview
 ```
 
-The window is a 1600×900 transparent surface at the top-left of the primary
-display. With the KWin script enabled it is maximized, kept above other windows
-and excluded from the taskbar.
+The window is a 1600×900 transparent, undecorated surface. Wayland places it
+on the active output. With the KWin script enabled it is maximized, kept above
+other windows and excluded from the taskbar. The window also asks the
+compositor for blur and always-on-top placement; both requests depend on the
+compositor and are not guaranteed on Wayland.
 
 Optional environment variables:
 
@@ -138,24 +156,36 @@ created while Quadra's overlay process is running.
 
 ## Visual comparison
 
-`--screenshot` renders the shell offscreen-ready at 1600×900, captures the
-window with Spectacle and exits:
+`--screenshot` waits for the panels to settle, captures the focused overlay
+window with Spectacle and exits. Spectacle captures the active window, so the
+overlay must have focus when the delay expires:
 
 ```sh
 cargo run -p quadra-overlay -- --preview --screenshot /tmp/quadra-overlay.png
 ```
 
-The screenshot uses a neutral dark backdrop because there is no Roblox scene in
-the process. Side-by-side copies are in `docs/`:
+The output is a 1600×900 PNG with an alpha channel; pixels outside the panels
+and dock are transparent. Side-by-side copies are in `docs/`:
 
 - `docs/reference-1600x900.png` — the supplied Fishstrap reference.
-- `docs/quadra-overlay-1600x900.png` — this shell captured with `--screenshot`.
+- `docs/quadra-overlay-1600x900.png` — the current shell as a transparent
+  capture, so it can be inspected over any desktop.
+- `docs/quadra-overlay-flat-1600x900.png` — the same capture over a neutral
+  presentation gradient for easy comparison.
+- `docs/quadra-overlay-before-1600x900.png` — the previous capture, which still
+  contained the synthetic brown backdrop.
+- `docs/compare-before-after-1600x900.png` — the previous capture on the left
+  and the current flat capture on the right.
+- `docs/compare-1600x900.png` — the current flat capture on the left and the
+  Fishstrap reference on the right.
 
-The checked-in screenshot is a preview-data capture, not a claim that every
-live panel is populated. Panel geometry (Servers 32,48 524×340; Badges 580,48 460×312;
-Games 1064,48 506×370; Notes 32,420 364×456; History 692,544 372×238; Settings
-1222,420 348×448; privacy popover 506,636 182×202; dock centred at the bottom)
-matches measurements from the reference image.
+The checked-in capture is preview data, not a claim that every live panel is
+populated. No Roblox match was running on the capture host, so the flat image
+has a presentation backdrop rather than gameplay. The transparent PNG is the
+actual window output. Panel geometry (Servers 32,48 524×340; Badges 580,48
+460×312; Games 1064,48 506×370; Notes 32,420 364×456; History 692,544 372×238;
+Settings 1222,420 348×448; privacy popover 506,636 182×202; dock centred at the
+bottom) matches measurements from the reference image.
 
 ## Known limitations
 
@@ -166,8 +196,9 @@ matches measurements from the reference image.
   account and the current server's real occupancy instead.
 - Public server cards show Roblox's player count, ping, server FPS and a short
   job id. The API returns no player identities, so avatar stacks are not shown.
-- Badge artwork and game thumbnails are not downloaded; the panels use the
-  badge/game name and a deterministic letter tile. No fake art is shown.
+- Artwork is fetched when an ID is known. Preview entries without a public ID
+  keep the fallback tile; live server cards cannot show player avatars because
+  the public API returns no player identities.
 - Private-server access codes and join tokens are deliberately discarded, so
   the panel lists private servers without a join action.
 - Joining a server from the overlay is not implemented; use Quadra's existing
@@ -176,14 +207,20 @@ matches measurements from the reference image.
   chip is omitted in the live build.
 - Fullscreen coexistence depends on KWin's keep-above handling; direct scanout
   fullscreen may still cover the overlay on some drivers.
-- Multi-monitor placement uses the primary display. Per-display placement is not
-  implemented.
+- Wayland chooses the output for a new window. The KWin script maximizes the
+  overlay on that output; independent per-display placement is not implemented.
+- `--screenshot` delegates to Spectacle's active-window capture. If focus moves
+  during the five-second settle delay, the capture can be a different window.
 - The browser panel does not embed WebKit; it explains the limitation and can
   open roblox.com in the system browser.
 - Wayland does not let the client place itself; panel positions are logical
   coordinates inside the overlay window, not independent native surfaces.
-- Acrylic is alpha transparency plus KWin's own blur rules; the app does not
-  apply a live blur shader.
+- The window requests compositor blur (`window::Settings.blur`, forwarded by
+  winit). KWin 6.8 no longer exposes the legacy `org_kde_kwin_blur` protocol
+  that winit 0.30 speaks, and iced 0.14 does not yet expose
+  `ext_background_effect_manager_v1`; on this host the result is the
+  translucent gradient glass used in the screenshots. A compositor exposing the
+  legacy protocol can apply the request. No client-side blur shader is used.
 
 ## Third-party attribution
 

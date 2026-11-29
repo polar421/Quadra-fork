@@ -1,5 +1,5 @@
-use iced::widget::{Space, button, column, container, mouse_area, row, text};
-use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Shadow};
+use iced::widget::{Space, button, column, container, image, mouse_area, row, text};
+use iced::{Alignment, Background, Border, Color, ContentFit, Element, Length, Padding, Shadow};
 
 use crate::app::Message;
 use crate::icons::{Icon, icon};
@@ -88,13 +88,14 @@ pub fn title_bar(
 pub fn panel_frame<'a>(
     appearance: &Appearance,
     active: bool,
+    reveal: f32,
     content: Element<'a, Message>,
 ) -> Element<'a, Message> {
     container(content)
         .width(Length::Fill)
         .height(Length::Fill)
         .clip(true)
-        .style(style::panel_surface(appearance, active))
+        .style(style::panel_surface(appearance, active, reveal))
         .into()
 }
 
@@ -297,6 +298,13 @@ pub fn avatar<'a>(
         ((color >> 8) & 0xFF) as u8,
         (color & 0xFF) as u8,
     );
+    let top = Color::from_rgba(
+        (background.r * 1.35).min(1.0),
+        (background.g * 1.35).min(1.0),
+        (background.b * 1.35).min(1.0),
+        0.95,
+    );
+
     container(
         text(initials.into())
             .font(style::semibold())
@@ -308,11 +316,104 @@ pub fn avatar<'a>(
     .center_x(Length::Fixed(size))
     .center_y(Length::Fixed(size))
     .style(move |_theme| container::Style {
-        background: Some(Background::Color(background)),
+        background: Some(Background::Gradient(iced::Gradient::Linear(
+            iced::gradient::Linear::new(iced::Radians(std::f32::consts::FRAC_PI_2))
+                .add_stop(0.0, top)
+                .add_stop(1.0, background),
+        ))),
         border: Border {
             color: ring.unwrap_or(Color::TRANSPARENT),
             width: ring.map_or(0.0, |_| 1.5),
             radius: (size / 2.0).into(),
+        },
+        ..container::Style::default()
+    })
+    .into()
+}
+
+pub fn picture(
+    handle: image::Handle,
+    width: f32,
+    height: f32,
+    radius: f32,
+) -> Element<'static, Message> {
+    container(
+        image(handle)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .content_fit(ContentFit::Cover),
+    )
+    .width(Length::Fixed(width))
+    .height(Length::Fixed(height))
+    .clip(true)
+    .style(move |_theme| container::Style {
+        border: Border {
+            color: style::BORDER,
+            width: 1.0,
+            radius: radius.into(),
+        },
+        ..container::Style::default()
+    })
+    .into()
+}
+
+pub fn avatar_picture(
+    handle: image::Handle,
+    size: f32,
+    ring: Option<Color>,
+) -> Element<'static, Message> {
+    container(
+        image(handle)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .content_fit(ContentFit::Cover),
+    )
+    .width(Length::Fixed(size))
+    .height(Length::Fixed(size))
+    .clip(true)
+    .style(move |_theme| container::Style {
+        border: Border {
+            color: ring.unwrap_or(style::BORDER),
+            width: 1.0,
+            radius: (size / 2.0).into(),
+        },
+        ..container::Style::default()
+    })
+    .into()
+}
+
+pub fn fallback_art(
+    kind: Icon,
+    tint: Color,
+    width: f32,
+    height: f32,
+    radius: f32,
+) -> Element<'static, Message> {
+    let top = Color::from_rgba(
+        (tint.r * 1.2).min(1.0),
+        (tint.g * 1.2).min(1.0),
+        (tint.b * 1.2).min(1.0),
+        0.92,
+    );
+    container(icon(
+        kind,
+        (height * 0.28).clamp(12.0, 22.0),
+        Color::from_rgba(1.0, 1.0, 1.0, 0.62),
+    ))
+    .width(Length::Fixed(width))
+    .height(Length::Fixed(height))
+    .center_x(Length::Fixed(width))
+    .center_y(Length::Fixed(height))
+    .style(move |_theme| container::Style {
+        background: Some(Background::Gradient(iced::Gradient::Linear(
+            iced::gradient::Linear::new(iced::Radians(std::f32::consts::FRAC_PI_2))
+                .add_stop(0.0, top)
+                .add_stop(1.0, Color::from_rgba(0.035, 0.035, 0.045, 0.96)),
+        ))),
+        border: Border {
+            color: style::BORDER,
+            width: 1.0,
+            radius: radius.into(),
         },
         ..container::Style::default()
     })

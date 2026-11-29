@@ -3366,6 +3366,7 @@ dependencies = [
  "async-channel",
  "dirs",
  "iced",
+ "image",
  "serde",
  "serde_json",
  "toml",

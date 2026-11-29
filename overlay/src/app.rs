@@ -1,7 +1,6 @@
-use iced::widget::{Space, column, container, stack};
+use iced::widget::{Space, column, container, image, stack};
 use iced::{
-    Alignment, Color, Element, Length, Padding, Point, Size, Subscription, Task, keyboard, mouse,
-    window,
+    Alignment, Element, Length, Padding, Point, Size, Subscription, Task, keyboard, mouse, window,
 };
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -32,6 +31,7 @@ pub enum ServersTab {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SliderId {
+    PanelOpacity,
     ToastX,
     ToastY,
     CornerRadius,
@@ -81,6 +81,7 @@ pub struct Drag {
 pub enum Message {
     Tick,
     DataLoaded(u64, Snapshot),
+    ArtworkLoaded(u64, data::ArtworkBytes),
     Compositor(kwin::Command),
     Escape,
     Resized(window::Id, Size),
@@ -121,6 +122,7 @@ pub enum Message {
 pub struct Overlay {
     pub preview: bool,
     pub data: Snapshot,
+    pub artwork: Artwork,
     pub data_generation: u64,
     pub data_refreshing: bool,
     pub last_data_refresh: Instant,
@@ -146,6 +148,43 @@ pub struct Overlay {
     pub window: Option<window::Id>,
 }
 
+#[derive(Default)]
+pub struct Artwork {
+    avatar: Option<image::Handle>,
+    badges: HashMap<u64, image::Handle>,
+    places: HashMap<u64, image::Handle>,
+}
+
+impl Artwork {
+    fn from_bytes(bytes: data::ArtworkBytes) -> Self {
+        Self {
+            avatar: bytes.avatar.map(image::Handle::from_bytes),
+            badges: bytes
+                .badges
+                .into_iter()
+                .map(|(id, bytes)| (id, image::Handle::from_bytes(bytes)))
+                .collect(),
+            places: bytes
+                .places
+                .into_iter()
+                .map(|(id, bytes)| (id, image::Handle::from_bytes(bytes)))
+                .collect(),
+        }
+    }
+
+    pub fn avatar(&self) -> Option<&image::Handle> {
+        self.avatar.as_ref()
+    }
+
+    pub fn badge(&self, id: u64) -> Option<&image::Handle> {
+        self.badges.get(&id)
+    }
+
+    pub fn place(&self, id: u64) -> Option<&image::Handle> {
+        self.places.get(&id)
+    }
+}
+
 impl Overlay {
     pub fn boot() -> (Self, Task<Message>) {
         let settings = OverlaySettings::load();
@@ -164,6 +203,7 @@ impl Overlay {
         let mut overlay = Self {
             preview,
             data: Snapshot::loading(),
+            artwork: Artwork::default(),
             data_generation: 0,
             data_refreshing: false,
             last_data_refresh: Instant::now(),
@@ -192,11 +232,16 @@ impl Overlay {
         let mut tasks = Vec::new();
         if !preview {
             tasks.push(overlay.refresh());
+        } else {
+            tasks.push(Task::perform(
+                async { data::load_preview_artwork() },
+                |artwork| Message::ArtworkLoaded(0, artwork),
+            ));
         }
         if overlay.screenshot.is_some() {
             tasks.push(Task::perform(
                 async {
-                    std::thread::sleep(Duration::from_millis(2500));
+                    std::thread::sleep(Duration::from_millis(5000));
                 },
                 |()| Message::ScreenshotReady,
             ));
@@ -212,9 +257,19 @@ impl Overlay {
             }
             Message::DataLoaded(generation, snapshot) => {
                 if generation == self.data_generation {
+                    let artwork_input = snapshot.clone();
                     self.data = snapshot;
                     self.data_refreshing = false;
                     self.last_data_refresh = Instant::now();
+                    return Task::perform(
+                        async move { data::load_artwork(&artwork_input) },
+                        move |artwork| Message::ArtworkLoaded(generation, artwork),
+                    );
+                }
+            }
+            Message::ArtworkLoaded(generation, artwork) => {
+                if generation == self.data_generation {
+                    self.artwork = Artwork::from_bytes(artwork);
                 }
             }
             Message::Compositor(kwin::Command::Toggle) => {
@@ -397,6 +452,9 @@ impl Overlay {
                 }
                 let fraction = fraction.clamp(0.0, 1.0);
                 match id {
+                    SliderId::PanelOpacity => {
+                        self.settings.appearance.opacity = round_to(0.5 + fraction * 0.5, 100.0)
+                    }
                     SliderId::ToastX => self.settings.toast.x = round_to(fraction, 100.0),
                     SliderId::ToastY => self.settings.toast.y = round_to(fraction, 100.0),
                     SliderId::CornerRadius => {
@@ -473,10 +531,6 @@ impl Overlay {
     pub fn view(&self) -> Element<'_, Message> {
         let (scale, offset_x, offset_y) = self.geometry();
         let mut layers: Vec<Element<'_, Message>> = Vec::new();
-
-        if self.screenshot.is_some() {
-            layers.push(self.backdrop());
-        }
 
         for id in &self.order {
             if self.settings.open(*id) {
@@ -572,13 +626,15 @@ impl Overlay {
             return Space::new().into();
         };
 
-        let animation = if self.settings.appearance.animations {
+        let reveal = if self.settings.appearance.animations {
             let elapsed = self.opened_at.get(&id).map_or(MIN_SHOW, |at| at.elapsed());
             let progress: f32 = (elapsed.as_secs_f32() / 0.30).clamp(0.0, 1.0);
-            (1.0 - (1.0 - progress).powi(3)) * 12.0
+            1.0 - (1.0 - progress).powi(3)
         } else {
-            0.0
+            1.0
         };
+
+        let animation = (1.0 - reveal) * 12.0;
 
         let x = offset_x + panel.x * scale;
         let y = offset_y + panel.y * scale + (12.0 - animation);
@@ -604,7 +660,7 @@ impl Overlay {
                 .into()
         };
 
-        let frame = panel_frame(&self.settings.appearance, active, inner);
+        let frame = panel_frame(&self.settings.appearance, active, reveal, inner);
 
         container(
             container(frame)
@@ -650,62 +706,6 @@ impl Overlay {
             })
             .padding(16.0)
             .into()
-    }
-
-    fn backdrop(&self) -> Element<'_, Message> {
-        let base = container(Space::new())
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .style(|_theme| container::Style {
-                background: Some(iced::Background::Color(Color::from_rgb(
-                    0.047, 0.047, 0.055,
-                ))),
-                ..container::Style::default()
-            });
-
-        let street = container(Space::new())
-            .width(Length::Fill)
-            .height(Length::Fixed(300.0))
-            .style(|_theme| container::Style {
-                background: Some(iced::Background::Color(Color::from_rgba(
-                    0.20, 0.16, 0.11, 0.75,
-                ))),
-                ..container::Style::default()
-            });
-
-        let glow = container(Space::new())
-            .width(Length::Fixed(420.0))
-            .height(Length::Fixed(220.0))
-            .style(|_theme| container::Style {
-                background: Some(iced::Background::Color(Color::from_rgba(
-                    0.30, 0.25, 0.18, 0.55,
-                ))),
-                border: iced::Border {
-                    color: Color::TRANSPARENT,
-                    width: 0.0,
-                    radius: 120.0.into(),
-                },
-                ..container::Style::default()
-            });
-
-        stack![
-            base,
-            container(street)
-                .width(Length::Fill)
-                .height(Length::Fill)
-                .align_y(Alignment::End),
-            container(glow)
-                .width(Length::Fill)
-                .height(Length::Fill)
-                .align_y(Alignment::End)
-                .padding(Padding {
-                    top: 0.0,
-                    right: 0.0,
-                    bottom: 180.0,
-                    left: 560.0,
-                }),
-        ]
-        .into()
     }
 
     fn geometry(&self) -> (f32, f32, f32) {

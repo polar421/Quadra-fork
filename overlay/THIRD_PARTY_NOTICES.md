@@ -51,8 +51,17 @@ API requests and shows only Roblox and Quadra data; no RoValra data is bundled.
 - Used for the overlay's HTTPS requests to Roblox's public and authenticated
   APIs. It is a Rust library dependency, not a bundled service.
 
+## image
+
+- Project: https://github.com/image-rs/image
+- License: MIT OR Apache-2.0
+- Used to decode PNG and JPEG thumbnails returned by Roblox's thumbnail
+  endpoints. It is a Rust library dependency, not a bundled service.
+
 ## Roblox
 
 Roblox and the Roblox logo are trademarks of Roblox Corporation. This project
-is not affiliated with Roblox Corporation. No Roblox game assets are bundled;
-the colored letter tiles are placeholders generated from names, not game art.
+is not affiliated with Roblox Corporation. No Roblox game assets are bundled.
+Avatars, badge icons and experience thumbnails are fetched at runtime from
+Roblox's thumbnail endpoints and kept only in memory for the current process;
+they are not redistributed with Quadra.

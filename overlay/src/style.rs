@@ -1,6 +1,7 @@
 use iced::font::Weight;
+use iced::gradient::Linear;
 use iced::widget::{button, container, text_editor, text_input};
-use iced::{Background, Border, Color, Font, Shadow, Theme, Vector, color};
+use iced::{Background, Border, Color, Font, Radians, Shadow, Theme, Vector, color};
 
 use crate::settings::Appearance;
 
@@ -16,15 +17,14 @@ pub const WARNING: Color = color!(0xF0B357);
 pub const SUCCESS: Color = color!(0x7DD3A0);
 pub const DANGER: Color = color!(0xF07A7A);
 
-pub const PANEL_BACKGROUND: Color = Color::from_rgba(0.047, 0.047, 0.055, 1.0);
-pub const CARD_BACKGROUND: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.035);
-pub const CARD_BACKGROUND_STRONG: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.06);
-pub const BORDER: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.075);
-pub const BORDER_STRONG: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.14);
+pub const PANEL_BACKGROUND: Color = Color::from_rgba(0.09, 0.091, 0.105, 1.0);
+pub const CARD_BACKGROUND: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.05);
+pub const CARD_BACKGROUND_STRONG: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.085);
+pub const BORDER: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.085);
+pub const BORDER_STRONG: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.16);
 pub const HOVER: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.07);
 pub const PRESSED: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.11);
-pub const DOCK_BACKGROUND: Color = Color::from_rgba(0.063, 0.063, 0.075, 1.0);
-pub const DIALOG_BACKGROUND: Color = Color::from_rgba(0.055, 0.055, 0.067, 1.0);
+pub const DIALOG_BACKGROUND: Color = Color::from_rgba(0.075, 0.076, 0.09, 1.0);
 
 pub const CAPTION: f32 = 11.0;
 pub const MICRO: f32 = 10.0;
@@ -50,24 +50,38 @@ pub fn panel_radius(appearance: &Appearance) -> f32 {
 pub fn panel_surface(
     appearance: &Appearance,
     active: bool,
+    reveal: f32,
 ) -> impl Fn(&Theme) -> container::Style + use<> {
-    let opacity = appearance.opacity;
+    let opacity = (appearance.opacity * reveal.clamp(0.0, 1.0)).clamp(0.0, 1.0);
     let radius = panel_radius(appearance);
     let animations = appearance.animations;
+    let acrylic = appearance.acrylic;
     move |_theme| container::Style {
-        background: Some(Background::Color(Color {
-            a: opacity,
-            ..PANEL_BACKGROUND
-        })),
+        background: Some(if acrylic {
+            Background::Gradient(iced::Gradient::Linear(
+                Linear::new(Radians(std::f32::consts::FRAC_PI_2))
+                    .add_stop(
+                        0.0,
+                        Color::from_rgba(0.105, 0.108, 0.125, (opacity + 0.035).min(1.0)),
+                    )
+                    .add_stop(0.52, Color::from_rgba(0.060, 0.062, 0.074, opacity))
+                    .add_stop(1.0, Color::from_rgba(0.040, 0.042, 0.052, opacity)),
+            ))
+        } else {
+            Background::Color(Color {
+                a: opacity,
+                ..PANEL_BACKGROUND
+            })
+        }),
         border: Border {
             color: if active { BORDER_STRONG } else { BORDER },
             width: 1.0,
             radius: radius.into(),
         },
         shadow: Shadow {
-            color: Color::from_rgba(0.0, 0.0, 0.0, if animations { 0.5 } else { 0.42 }),
-            offset: Vector::new(0.0, 4.0),
-            blur_radius: 24.0,
+            color: Color::from_rgba(0.0, 0.0, 0.0, if animations { 0.58 } else { 0.46 }),
+            offset: Vector::new(0.0, 8.0),
+            blur_radius: 30.0,
         },
         ..container::Style::default()
     }
@@ -75,7 +89,11 @@ pub fn panel_surface(
 
 pub fn title_bar_style() -> impl Fn(&Theme) -> container::Style {
     |_theme| container::Style {
-        background: Some(Background::Color(Color::from_rgba(1.0, 1.0, 1.0, 0.022))),
+        background: Some(Background::Gradient(iced::Gradient::Linear(
+            Linear::new(Radians(std::f32::consts::FRAC_PI_2))
+                .add_stop(0.0, Color::from_rgba(1.0, 1.0, 1.0, 0.035))
+                .add_stop(1.0, Color::from_rgba(1.0, 1.0, 1.0, 0.008)),
+        ))),
         border: Border {
             color: Color::TRANSPARENT,
             width: 0.0,
@@ -87,7 +105,11 @@ pub fn title_bar_style() -> impl Fn(&Theme) -> container::Style {
 
 pub fn card_style(radius: f32) -> impl Fn(&Theme) -> container::Style {
     move |_theme| container::Style {
-        background: Some(Background::Color(CARD_BACKGROUND)),
+        background: Some(Background::Gradient(iced::Gradient::Linear(
+            Linear::new(Radians(std::f32::consts::FRAC_PI_2))
+                .add_stop(0.0, Color::from_rgba(1.0, 1.0, 1.0, 0.065))
+                .add_stop(1.0, CARD_BACKGROUND),
+        ))),
         border: Border {
             color: BORDER,
             width: 1.0,

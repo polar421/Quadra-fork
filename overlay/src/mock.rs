@@ -14,6 +14,7 @@ pub struct ServerCard {
 }
 
 pub struct Badge {
+    pub id: u64,
     pub name: &'static str,
     pub description: &'static str,
     pub rarity: &'static str,
@@ -34,7 +35,7 @@ pub struct GameTile {
 pub const PLAYER_NAME: &str = "Xaurchark";
 pub const PLAYER_HANDLE: &str = "@Xaurchark";
 pub const PLACE_NAME: &str = "Ajujutsu Shenanigans";
-pub const PLACE_INITIAL: &str = "G";
+pub const PLACE_ID: u64 = 9_391_468_976;
 pub const SESSION_TIME: &str = "4:56";
 pub const SERVER_TIME: &str = "7:14";
 pub const PRIVATE_SERVER_REGION: &str = "São Paulo, Brazil";
@@ -234,6 +235,7 @@ pub const SERVERS: [ServerCard; 4] = [
 
 pub const BADGES: [Badge; 4] = [
     Badge {
+        id: 2_896_779_257_883_034,
         name: "Trophy Shenanigans",
         description: "Earned by completing the Meda-TI' combat quest'",
         rarity: "0.00%",
@@ -243,6 +245,7 @@ pub const BADGES: [Badge; 4] = [
         color: 0xB98A3C,
     },
     Badge {
+        id: 1_191_883_690_827_120,
         name: "Bouquet Shenanigans",
         description: "Earned by completing the Meda-TI' world quest'",
         rarity: "0.00%",
@@ -252,6 +255,7 @@ pub const BADGES: [Badge; 4] = [
         color: 0x7A5AB8,
     },
     Badge {
+        id: 330_081_940_778_952,
         name: "Your First Kill",
         description: "Get your first kill in Ajujutsu Shenanigans",
         rarity: "2.0%",
@@ -261,6 +265,7 @@ pub const BADGES: [Badge; 4] = [
         color: 0x2F7D9E,
     },
     Badge {
+        id: 3_237_869_400_632_590,
         name: "FILE 0 DELETED",
         description: "Now, we have reached the absolute. There is nothing left for us here.",
         rarity: "0.00%",
@@ -277,70 +282,70 @@ pub const GAMES: [GameTile; 10] = [
         playing: "25 playing",
         color: 0x8A6A2F,
         favorite: false,
-        id: 1,
+        id: 0,
     },
     GameTile {
         name: "Overworld",
         playing: "104 playing",
         color: 0x2F6C46,
         favorite: true,
-        id: 2,
+        id: 119_364_915_719_874,
     },
     GameTile {
         name: "The Weight of Brass",
         playing: "3 playing",
         color: 0x6E5A2E,
         favorite: false,
-        id: 3,
+        id: 137_745_692_838_061,
     },
     GameTile {
         name: "[В7] Five Nights at Freddy's",
         playing: "1 playing",
         color: 0x4A2A2E,
         favorite: false,
-        id: 4,
+        id: 15_599_445_904,
     },
     GameTile {
         name: "[СН] Broken Delta",
         playing: "0 playing",
         color: 0x2C3D2E,
         favorite: false,
-        id: 5,
+        id: 0,
     },
     GameTile {
         name: "[NEW MAP] Ajujutsu VR",
         playing: "27 playing",
         color: 0x9AA0A6,
         favorite: true,
-        id: 6,
+        id: 9_391_468_976,
     },
     GameTile {
         name: "VOXEL DESTRUCT 2",
         playing: "1290 playing",
         color: 0x2B2B33,
         favorite: false,
-        id: 7,
+        id: 17_070_462_969,
     },
     GameTile {
         name: "zzzzzzzzzzzzzzzzzzz",
         playing: "354 playing",
         color: 0x71804A,
         favorite: false,
-        id: 8,
+        id: 0,
     },
     GameTile {
         name: "[ADCEX] A Block's Journey",
         playing: "22 playing",
         color: 0x5A6FA8,
         favorite: false,
-        id: 9,
+        id: 110_541_442_509_291,
     },
     GameTile {
         name: "Chainsoul",
         playing: "12 playing",
         color: 0x6B3D33,
         favorite: false,
-        id: 10,
+        id: 139_215_273_714_191,
     },
 ];
 

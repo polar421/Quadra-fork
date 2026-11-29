@@ -47,6 +47,8 @@ fn main() -> iced::Result {
         resizable: cli::windowed(),
         decorations: false,
         transparent: true,
+        blur: true,
+        level: window::Level::AlwaysOnTop,
         exit_on_close_request: false,
         platform_specific: window::settings::PlatformSpecific {
             application_id: "org.quadrahq.QuadraOverlay".to_owned(),

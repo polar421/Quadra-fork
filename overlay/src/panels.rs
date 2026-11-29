@@ -255,15 +255,32 @@ fn server_card_preview<'a>(app: &Overlay, server: &'a mock::ServerCard) -> Eleme
     .spacing(sized(3.0, s));
 
     mouse_area(
-        container(column![avatar_rows, players, meta].spacing(sized(6.0, s)))
-            .width(Length::Fill)
-            .padding(Padding {
-                top: sized(9.0, s),
-                right: sized(10.0, s),
-                bottom: sized(9.0, s),
-                left: sized(10.0, s),
-            })
-            .style(style::card_style(sized(8.0, s))),
+        container(
+            column![
+                avatar_rows,
+                players,
+                capacity_bar(
+                    server.players,
+                    server.max_players,
+                    if server.players >= server.max_players {
+                        style::WARNING
+                    } else {
+                        style::ACCENT
+                    },
+                    s
+                ),
+                meta,
+            ]
+            .spacing(sized(6.0, s)),
+        )
+        .width(Length::Fill)
+        .padding(Padding {
+            top: sized(9.0, s),
+            right: sized(10.0, s),
+            bottom: sized(9.0, s),
+            left: sized(10.0, s),
+        })
+        .style(style::card_style(sized(8.0, s))),
     )
     .on_press(Message::PreviewAction(
         "Joining from the overlay isn't implemented yet",
@@ -441,26 +458,21 @@ fn badges_preview<'a>(app: &'a Overlay) -> Element<'a, Message> {
 
     let mut list = column![].spacing(sized(6.0, s));
     for badge in mock::BADGES.iter() {
-        let icon_tile = container(icon(Icon::Badges, sized(17.0, s), colorful(badge.color)))
-            .width(Length::Fixed(sized(34.0, s)))
-            .height(Length::Fixed(sized(28.0, s)))
-            .center_x(Length::Fixed(sized(34.0, s)))
-            .center_y(Length::Fixed(sized(34.0, s)))
-            .style(move |_theme| container::Style {
-                background: Some(Background::Color(Color {
-                    a: 0.16,
-                    ..colorful(badge.color)
-                })),
-                border: Border {
-                    color: Color {
-                        a: 0.4,
-                        ..colorful(badge.color)
-                    },
-                    width: 1.0,
-                    radius: 6.0.into(),
-                },
-                ..container::Style::default()
-            });
+        let icon_tile = match app.artwork.badge(badge.id) {
+            Some(handle) => picture(
+                handle.clone(),
+                sized(34.0, s),
+                sized(34.0, s),
+                sized(6.0, s),
+            ),
+            None => fallback_art(
+                Icon::Badges,
+                colorful(badge.color),
+                sized(34.0, s),
+                sized(34.0, s),
+                sized(6.0, s),
+            ),
+        };
 
         let status = match badge.earned_on {
             Some(date) => status_chip(format!("Earned {date}"), style::SUCCESS, s),
@@ -622,30 +634,29 @@ fn games_preview<'a>(app: &'a Overlay) -> Element<'a, Message> {
 fn game_tile_preview<'a>(app: &Overlay, game: &'a mock::GameTile) -> Element<'a, Message> {
     let s = app.scale;
     let favorite = app.games.favorites.contains(&game.id);
-    let thumbnail = container(
-        text(game.name.chars().next().unwrap_or('?').to_string())
-            .font(style::semibold())
-            .size(sized(20.0, s))
-            .color(Color::from_rgba(1.0, 1.0, 1.0, 0.75)),
-    )
-    .width(Length::Fill)
-    .height(Length::Fixed(sized(64.0, s)))
-    .center_x(Length::Fill)
-    .center_y(Length::Fixed(sized(64.0, s)))
-    .style(move |_theme| container::Style {
-        background: Some(Background::Color(colorful(game.color))),
-        border: Border {
-            color: Color::from_rgba(1.0, 1.0, 1.0, 0.08),
-            width: 1.0,
-            radius: 4.0.into(),
-        },
-        ..container::Style::default()
-    });
+    let thumbnail = match app.artwork.place(game.id) {
+        Some(handle) => picture(
+            handle.clone(),
+            sized(88.0, s),
+            sized(64.0, s),
+            sized(5.0, s),
+        ),
+        None => fallback_art(
+            Icon::Games,
+            colorful(game.color),
+            sized(88.0, s),
+            sized(64.0, s),
+            sized(5.0, s),
+        ),
+    };
 
-    let title = text(shorten(game.name, 22))
+    let title = text(shorten(game.name, 26))
         .font(style::FONT)
         .size(sized(9.0, s))
-        .color(TEXT_SECONDARY);
+        .color(TEXT_SECONDARY)
+        .width(Length::Fixed(sized(88.0, s)))
+        .height(Length::Fixed(sized(22.0, s)))
+        .wrapping(iced::widget::text::Wrapping::Word);
     let playing = text(game.playing)
         .font(style::FONT)
         .size(sized(8.5, s))
@@ -671,7 +682,7 @@ fn game_tile_preview<'a>(app: &Overlay, game: &'a mock::GameTile) -> Element<'a,
 }
 
 fn stacked_thumbnail<'a>(
-    thumbnail: iced::widget::Container<'a, Message>,
+    thumbnail: Element<'a, Message>,
     badge: Element<'a, Message>,
 ) -> Element<'a, Message> {
     use iced::widget::stack;
@@ -764,19 +775,49 @@ fn empty_state<'a>(
     data_state(Icon::Servers, title, detail, retry, s)
 }
 
-fn initial_of(name: &str) -> String {
-    name.chars()
-        .find(|character| character.is_alphanumeric())
-        .map(|character| character.to_uppercase().to_string())
-        .unwrap_or_else(|| "?".to_owned())
-}
-
 fn color_for_name(name: &str) -> u32 {
     const COLORS: [u32; 6] = [0x4C6EF5, 0xE8590C, 0x2F9E44, 0x9C36B5, 0xC2255C, 0x1098AD];
     let hash = name.bytes().fold(0u32, |hash, byte| {
         hash.wrapping_mul(31).wrapping_add(u32::from(byte))
     });
     COLORS[hash as usize % COLORS.len()]
+}
+
+fn capacity_bar(playing: u32, max_players: u32, color: Color, s: f32) -> Element<'static, Message> {
+    let fraction = if max_players == 0 {
+        0.0
+    } else {
+        (playing as f32 / max_players as f32).clamp(0.0, 1.0)
+    };
+    let filled = ((fraction * 100.0).round() as u16).clamp(1, 99);
+    let rest = 100 - filled;
+    container(row![
+        container(Space::new())
+            .width(Length::FillPortion(filled))
+            .height(Length::Fixed(sized(3.0, s)))
+            .style(move |_theme| container::Style {
+                background: Some(Background::Color(color)),
+                ..container::Style::default()
+            }),
+        container(Space::new())
+            .width(Length::FillPortion(rest))
+            .height(Length::Fixed(sized(3.0, s)))
+            .style(|_theme| container::Style {
+                background: Some(Background::Color(Color::from_rgba(1.0, 1.0, 1.0, 0.08))),
+                ..container::Style::default()
+            }),
+    ])
+    .width(Length::Fill)
+    .height(Length::Fixed(sized(3.0, s)))
+    .clip(true)
+    .style(|_theme| container::Style {
+        border: Border {
+            radius: 2.0.into(),
+            ..Border::default()
+        },
+        ..container::Style::default()
+    })
+    .into()
 }
 
 fn servers_live<'a>(app: &'a Overlay) -> Element<'a, Message> {
@@ -965,6 +1006,12 @@ fn server_card_live<'a>(server: &'a Server, s: f32) -> Element<'a, Message> {
                     .color(TEXT),
             ]
             .align_y(Alignment::Center),
+            capacity_bar(
+                server.playing,
+                server.max_players,
+                if full { style::WARNING } else { style::ACCENT },
+                s
+            ),
             row![
                 icon(Icon::Signal, sized(10.0, s), TEXT_TERTIARY),
                 text(fps)
@@ -1118,15 +1165,25 @@ fn recent_servers_live<'a>(app: &'a Overlay) -> Element<'a, Message> {
             .session
             .as_ref()
             .is_some_and(|session| session.place_id == game.place_id);
+        let art = match app.artwork.place(game.place_id) {
+            Some(handle) => picture(
+                handle.clone(),
+                sized(26.0, s),
+                sized(26.0, s),
+                sized(5.0, s),
+            ),
+            None => fallback_art(
+                Icon::Games,
+                colorful(color_for_name(&game.name)),
+                sized(26.0, s),
+                sized(26.0, s),
+                sized(5.0, s),
+            ),
+        };
         rows = rows.push(
             container(
                 row![
-                    avatar(
-                        initial_of(&game.name),
-                        color_for_name(&game.name),
-                        sized(26.0, s),
-                        None,
-                    ),
+                    art,
                     column![
                         text(game.name.clone())
                             .font(style::medium())
@@ -1225,26 +1282,21 @@ fn badges_live<'a>(app: &'a Overlay) -> Element<'a, Message> {
 
 fn badge_row_live<'a>(app: &'a Overlay, badge: &'a Badge, s: f32) -> Element<'a, Message> {
     let color = color_for_name(&badge.name);
-    let icon_tile = container(icon(Icon::Badges, sized(17.0, s), colorful(color)))
-        .width(Length::Fixed(sized(34.0, s)))
-        .height(Length::Fixed(sized(28.0, s)))
-        .center_x(Length::Fixed(sized(34.0, s)))
-        .center_y(Length::Fixed(sized(34.0, s)))
-        .style(move |_theme| container::Style {
-            background: Some(Background::Color(Color {
-                a: 0.16,
-                ..colorful(color)
-            })),
-            border: Border {
-                color: Color {
-                    a: 0.4,
-                    ..colorful(color)
-                },
-                width: 1.0,
-                radius: 6.0.into(),
-            },
-            ..container::Style::default()
-        });
+    let icon_tile = match app.artwork.badge(badge.id) {
+        Some(handle) => picture(
+            handle.clone(),
+            sized(34.0, s),
+            sized(34.0, s),
+            sized(6.0, s),
+        ),
+        None => fallback_art(
+            Icon::Badges,
+            colorful(color),
+            sized(34.0, s),
+            sized(34.0, s),
+            sized(6.0, s),
+        ),
+    };
 
     let status = match (&badge.awarded_at, app.data.auth.user().is_some()) {
         (Some(date), _) => status_chip(
@@ -1389,10 +1441,10 @@ fn games_live<'a>(app: &'a Overlay) -> Element<'a, Message> {
     }
 
     let mut grid = column![].spacing(sized(7.0, s));
-    for chunk in filtered.chunks(4) {
+    for chunk in filtered.chunks(5) {
         let mut line = row![].spacing(sized(7.0, s));
         for game in chunk {
-            line = line.push(game_tile_live(game, s));
+            line = line.push(game_tile_live(app, game, s));
         }
         grid = grid.push(line);
     }
@@ -1402,53 +1454,54 @@ fn games_live<'a>(app: &'a Overlay) -> Element<'a, Message> {
         .into()
 }
 
-fn game_tile_live<'a>(game: &'a Game, s: f32) -> Element<'a, Message> {
-    let thumbnail = container(
-        text(initial_of(&game.name))
-            .font(style::semibold())
-            .size(sized(20.0, s))
-            .color(Color::from_rgba(1.0, 1.0, 1.0, 0.75)),
-    )
-    .width(Length::Fill)
-    .height(Length::Fixed(sized(64.0, s)))
-    .center_x(Length::Fill)
-    .center_y(Length::Fixed(sized(64.0, s)))
-    .style(move |_theme| container::Style {
-        background: Some(Background::Color(colorful(color_for_name(&game.name)))),
-        border: Border {
-            color: Color::from_rgba(1.0, 1.0, 1.0, 0.08),
-            width: 1.0,
-            radius: 4.0.into(),
-        },
-        ..container::Style::default()
-    });
+fn game_tile_live<'a>(app: &'a Overlay, game: &'a Game, s: f32) -> Element<'a, Message> {
+    let color = color_for_name(&game.name);
+    let thumbnail = match app.artwork.place(game.place_id) {
+        Some(handle) => picture(
+            handle.clone(),
+            sized(88.0, s),
+            sized(64.0, s),
+            sized(5.0, s),
+        ),
+        None => fallback_art(
+            Icon::Games,
+            colorful(color),
+            sized(88.0, s),
+            sized(64.0, s),
+            sized(5.0, s),
+        ),
+    };
 
     let playing = game
         .playing
         .map(|playing| format!("{} playing", data::format_count(playing)))
         .unwrap_or_else(|| "Recently played".to_owned());
-    let title = text(shorten(&game.name, 14))
+    let title = text(shorten(&game.name, 26))
         .font(style::FONT)
         .size(sized(9.0, s))
-        .color(TEXT_SECONDARY);
+        .color(TEXT_SECONDARY)
+        .width(Length::Fixed(sized(88.0, s)))
+        .height(Length::Fixed(sized(22.0, s)))
+        .wrapping(iced::widget::text::Wrapping::Word);
     let subtitle = text(playing)
         .font(style::FONT)
         .size(sized(8.5, s))
         .color(TEXT_TERTIARY);
 
-    let mut art = column![thumbnail].width(Length::Fill);
-    if game.favorited {
-        art = art.push(
+    let art = if game.favorited {
+        stacked_thumbnail(
+            thumbnail,
             container(icon(Icon::Spark, sized(9.0, s), style::WARNING))
-                .width(Length::Fill)
-                .align_x(Alignment::End)
-                .padding(Padding::from(3.0)),
-        );
-    }
+                .padding(Padding::from(3.0))
+                .into(),
+        )
+    } else {
+        thumbnail
+    };
 
     column![art, title, subtitle]
         .spacing(sized(3.0, s))
-        .width(Length::Fixed(sized(108.0, s)))
+        .width(Length::Fixed(sized(88.0, s)))
         .into()
 }
 
@@ -1468,6 +1521,21 @@ fn history_live<'a>(app: &'a Overlay) -> Element<'a, Message> {
     let mut content = column![header].spacing(sized(6.0, s));
     if let Some(session) = &app.data.session {
         let name = app.data.game_name().unwrap_or("Unknown game");
+        let art = match app.artwork.place(session.place_id) {
+            Some(handle) => picture(
+                handle.clone(),
+                sized(32.0, s),
+                sized(32.0, s),
+                sized(6.0, s),
+            ),
+            None => fallback_art(
+                Icon::Games,
+                colorful(color_for_name(name)),
+                sized(32.0, s),
+                sized(32.0, s),
+                sized(6.0, s),
+            ),
+        };
         let duration = session
             .started_at
             .map(data::session_duration)
@@ -1485,7 +1553,7 @@ fn history_live<'a>(app: &'a Overlay) -> Element<'a, Message> {
         content = content.push(
             container(
                 row![
-                    avatar(initial_of(name), color_for_name(name), sized(30.0, s), None,),
+                    art,
                     column![
                         text(name.to_owned())
                             .font(style::medium())
@@ -1531,23 +1599,43 @@ fn history_live<'a>(app: &'a Overlay) -> Element<'a, Message> {
     } else {
         let mut rows = column![].spacing(sized(5.0, s));
         for game in previous {
+            let art = match app.artwork.place(game.place_id) {
+                Some(handle) => picture(
+                    handle.clone(),
+                    sized(22.0, s),
+                    sized(22.0, s),
+                    sized(4.0, s),
+                ),
+                None => fallback_art(
+                    Icon::Games,
+                    colorful(color_for_name(&game.name)),
+                    sized(22.0, s),
+                    sized(22.0, s),
+                    sized(4.0, s),
+                ),
+            };
             rows = rows.push(
-                column![
-                    text(shorten(&game.name, 36))
+                row![
+                    art,
+                    column![
+                        text(shorten(&game.name, 36))
+                            .font(style::FONT)
+                            .size(sized(10.0, s))
+                            .color(TEXT_SECONDARY),
+                        text(format!(
+                            "{} · {} server{}",
+                            data::format_relative(game.last_played_at),
+                            game.server_count,
+                            if game.server_count == 1 { "" } else { "s" }
+                        ))
                         .font(style::FONT)
-                        .size(sized(10.0, s))
-                        .color(TEXT_SECONDARY),
-                    text(format!(
-                        "{} · {} server{}",
-                        data::format_relative(game.last_played_at),
-                        game.server_count,
-                        if game.server_count == 1 { "" } else { "s" }
-                    ))
-                    .font(style::FONT)
-                    .size(sized(8.5, s))
-                    .color(TEXT_TERTIARY),
+                        .size(sized(8.5, s))
+                        .color(TEXT_TERTIARY),
+                    ]
+                    .spacing(sized(1.0, s)),
                 ]
-                .spacing(sized(1.0, s)),
+                .spacing(sized(6.0, s))
+                .align_y(Alignment::Center),
             );
         }
         content = content.push(rows);
@@ -1630,7 +1718,21 @@ fn history_preview<'a>(app: &'a Overlay) -> Element<'a, Message> {
 
     let current = container(
         row![
-            avatar(mock::PLACE_INITIAL, 0x8C6B32, sized(30.0, s), None),
+            match app.artwork.place(mock::PLACE_ID) {
+                Some(handle) => picture(
+                    handle.clone(),
+                    sized(32.0, s),
+                    sized(32.0, s),
+                    sized(6.0, s),
+                ),
+                None => fallback_art(
+                    Icon::Games,
+                    colorful(0x8C6B32),
+                    sized(32.0, s),
+                    sized(32.0, s),
+                    sized(6.0, s),
+                ),
+            },
             column![
                 text(mock::PLACE_NAME)
                     .font(style::medium())
@@ -1745,6 +1847,19 @@ fn settings<'a>(app: &'a Overlay) -> Element<'a, Message> {
         })
         .style(style::card_style(sized(7.0, s))),
     );
+
+    content = content.push(section_title("Appearance", s));
+    content = content.push(slider_row(
+        SliderId::PanelOpacity,
+        "Panel opacity",
+        format!("{}%", (settings.appearance.opacity * 100.0).round() as u32),
+        (settings.appearance.opacity - 0.5) / 0.5,
+        app,
+    ));
+    content = content.push(caption(
+        "Lower values reveal more of the game. Background blur depends on the compositor.",
+        s,
+    ));
 
     content = content.push(section_title("Notifications", s));
     content = content.push(notification_preview(app));
