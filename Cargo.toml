@@ -37,4 +37,4 @@ lto = "fat"
 codegen-units = 1
 
 [workspace]
-members = ["web-window"]
+members = ["web-window", "overlay"]

@@ -3,7 +3,7 @@
 </p>
 
 <h1 align="center">
- Quadra, by QuadraHQ.
+ Quadra
 </h1>
 
  <p align="center">
@@ -16,7 +16,33 @@
   A bootstrapper for the macOS Roblox Player & Studio client, running on Linux through <a href="https://github.com/microlift/rosemary">Rosemary</a>.
 </p>
 
+> **This repository is a personal fork of
+> [QuadraHQ/Quadra](https://github.com/QuadraHQ/Quadra), not an official
+> Quadra release.** The active branch is `iced-ui`, which replaces the GTK4
+> interface with iced and adds the native overlay in [`overlay/`](overlay/).
+
+## What this fork adds
+
+- **iced user interface** — the GTK4 interface is replaced by a native Rust/
+  iced UI with the existing launcher, settings, accounts, mods and VR paths.
+- **Native in-game overlay** — a Fishstrap-style overlay with Servers, Badges,
+  Games, Notes, History, Settings and a bottom dock. It runs as the
+  `quadra-overlay` workspace crate and uses KWin for keep-above and the global
+  shortcut.
+- **Live Roblox data** — the overlay reads Quadra's existing authenticated
+  session and Roblox/Quadra data for public and private servers, badges and
+  earned dates, favorites, and local game history. Servers and badges appear
+  only for a confirmed game join.
+- **Preview mode** — `--preview` keeps the original sample dataset for visual
+  work; the normal build shows loading, empty and error states from live data.
+
+See [`overlay/README.md`](overlay/README.md) for overlay status, privacy notes,
+known limitations and build details.
+
 ## Install
+
+The one-line installer installs upstream Quadra, not this fork. To try this
+fork, build it from source with the instructions below.
 
 ```
 curl -fsSL https://quadrahq.org/install.sh | bash
@@ -55,6 +81,18 @@ git clone https://github.com/QuadraHQ/quadra && cd quadra
 ```
 cargo build
 ```
+
+### Build and run the overlay
+
+```sh
+cargo build -p quadra-overlay
+cargo run -p quadra-overlay
+cargo run -p quadra-overlay -- --preview   # sample data for visual work
+```
+
+The overlay expects a KDE Plasma Wayland session for its keep-above and global
+shortcut integration. It is launched separately from Quadra and does not join
+servers yet; use Quadra's existing join flow.
 
 **Build Flatpak:**
 

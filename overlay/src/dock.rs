@@ -1,0 +1,355 @@
+use iced::widget::{Space, column, container, mouse_area, row, text};
+use iced::{Alignment, Background, Border, Color, Element, Length, Padding};
+
+use crate::app::{Message, Overlay};
+use crate::data::{self, Auth};
+use crate::icons::{Icon, icon};
+use crate::mock;
+use crate::settings::PanelId;
+use crate::style::{self, TEXT, TEXT_SECONDARY, TEXT_TERTIARY};
+use crate::widgets::{avatar, icon_button, sized};
+
+pub fn view<'a>(app: &'a Overlay) -> Element<'a, Message> {
+    let s = app.scale;
+    let divider = || {
+        container(Space::new())
+            .width(Length::Fixed(1.0))
+            .height(Length::Fixed(sized(24.0, s)))
+            .style(|_theme| container::Style {
+                background: Some(Background::Color(style::BORDER_STRONG)),
+                ..container::Style::default()
+            })
+    };
+
+    let (player, place, actions) = if app.preview {
+        preview_parts(app, s)
+    } else {
+        live_parts(app, s)
+    };
+
+    let content = row![player, divider(), place, divider(), actions]
+        .spacing(sized(11.0, s))
+        .align_y(Alignment::Center);
+
+    container(content)
+        .padding(Padding {
+            top: sized(9.0, s),
+            right: sized(13.0, s),
+            bottom: sized(9.0, s),
+            left: sized(12.0, s),
+        })
+        .style(move |_theme| container::Style {
+            background: Some(Background::Color(Color {
+                a: (app.settings.appearance.opacity + 0.06).min(1.0),
+                ..style::DOCK_BACKGROUND
+            })),
+            border: Border {
+                color: style::BORDER_STRONG,
+                width: 1.0,
+                radius: 999.0.into(),
+            },
+            shadow: iced::Shadow {
+                color: Color::from_rgba(0.0, 0.0, 0.0, 0.55),
+                offset: iced::Vector::new(0.0, 6.0),
+                blur_radius: 26.0,
+            },
+            ..container::Style::default()
+        })
+        .into()
+}
+
+fn preview_parts<'a>(
+    app: &'a Overlay,
+    s: f32,
+) -> (
+    Element<'a, Message>,
+    Element<'a, Message>,
+    Element<'a, Message>,
+) {
+    let player = row![
+        avatar(
+            mock::PLAYER_NAME.chars().take(2).collect::<String>(),
+            0x6C5CE7,
+            sized(28.0, s),
+            Some(Color::from_rgba(1.0, 1.0, 1.0, 0.16)),
+        ),
+        column![
+            text(mock::PLAYER_NAME)
+                .font(style::medium())
+                .size(sized(11.0, s))
+                .color(TEXT),
+            text(mock::PLAYER_HANDLE)
+                .font(style::FONT)
+                .size(sized(9.0, s))
+                .color(TEXT_TERTIARY),
+        ]
+        .spacing(sized(1.0, s)),
+    ]
+    .spacing(sized(8.0, s))
+    .align_y(Alignment::Center)
+    .into();
+
+    let place = row![
+        place_tile(mock::PLACE_INITIAL, 0x8A6A2F, s),
+        column![
+            text(mock::PLACE_NAME)
+                .font(style::medium())
+                .size(sized(10.5, s))
+                .color(TEXT),
+            text(format!(
+                "Session {} · Server {}",
+                mock::SESSION_TIME,
+                mock::SERVER_TIME
+            ))
+            .font(style::FONT)
+            .size(sized(8.5, s))
+            .color(TEXT_SECONDARY),
+        ]
+        .spacing(sized(1.0, s)),
+    ]
+    .spacing(sized(7.0, s))
+    .align_y(Alignment::Center)
+    .into();
+
+    let mut friends = row![].spacing(sized(3.0, s));
+    for avatar_data in mock::SERVER_AVATARS.iter().take(6) {
+        friends = friends.push(avatar(
+            avatar_data.initials,
+            avatar_data.color,
+            sized(22.0, s),
+            Some(Color::from_rgba(1.0, 1.0, 1.0, 0.22)),
+        ));
+    }
+
+    let plus = mouse_area(
+        container(icon(Icon::Plus, sized(10.0, s), TEXT_SECONDARY))
+            .width(Length::Fixed(sized(20.0, s)))
+            .height(Length::Fixed(sized(20.0, s)))
+            .center_x(Length::Fixed(sized(20.0, s)))
+            .center_y(Length::Fixed(sized(20.0, s)))
+            .style(|_theme| container::Style {
+                background: Some(Background::Color(Color::from_rgba(1.0, 1.0, 1.0, 0.10))),
+                border: Border {
+                    color: Color::TRANSPARENT,
+                    width: 0.0,
+                    radius: 999.0.into(),
+                },
+                ..container::Style::default()
+            }),
+    )
+    .on_press(Message::PreviewAction(
+        "Friend invites arrive with the Roblox social backend",
+    ));
+
+    let actions = row![
+        icon_button(
+            Icon::Dots,
+            sized(11.0, s),
+            TEXT_SECONDARY,
+            false,
+            Message::PreviewAction("More overlay actions aren't implemented yet"),
+        ),
+        friends,
+        plus,
+        privacy_button(app, s),
+        close_button(s),
+    ]
+    .spacing(sized(6.0, s))
+    .align_y(Alignment::Center)
+    .into();
+
+    (player, place, actions)
+}
+
+fn live_parts<'a>(
+    app: &'a Overlay,
+    s: f32,
+) -> (
+    Element<'a, Message>,
+    Element<'a, Message>,
+    Element<'a, Message>,
+) {
+    let (name, handle, initials, color) = match &app.data.auth {
+        Auth::SignedIn(user) => (
+            user.display_name.clone(),
+            format!("@{}", user.name),
+            initials_of(&user.display_name),
+            0x6C5CE7,
+        ),
+        Auth::SignedOut => (
+            "Not signed in".to_owned(),
+            "Open Roblox through Quadra".to_owned(),
+            "?".to_owned(),
+            0x3B3B44,
+        ),
+        Auth::Failed(_) => (
+            "Account unavailable".to_owned(),
+            "Check your Roblox session".to_owned(),
+            "!".to_owned(),
+            0x6B3A3A,
+        ),
+    };
+
+    let player = row![
+        avatar(
+            initials,
+            color,
+            sized(28.0, s),
+            Some(Color::from_rgba(1.0, 1.0, 1.0, 0.16)),
+        ),
+        column![
+            text(name)
+                .font(style::medium())
+                .size(sized(11.0, s))
+                .color(TEXT),
+            text(handle)
+                .font(style::FONT)
+                .size(sized(9.0, s))
+                .color(TEXT_TERTIARY),
+        ]
+        .spacing(sized(1.0, s)),
+    ]
+    .spacing(sized(8.0, s))
+    .align_y(Alignment::Center)
+    .into();
+
+    let game_name = app.data.game_name().unwrap_or("No active game");
+    let session = app.data.session.as_ref();
+    let detail = match session {
+        Some(session) => {
+            let duration = session
+                .started_at
+                .map(data::session_duration)
+                .unwrap_or_else(|| "now".to_owned());
+            match app.data.current_server() {
+                Some(server) => format!(
+                    "Session {duration} · Ping {} ms · {}/{}",
+                    server.ping, server.playing, server.max_players
+                ),
+                None => match session.job_id.as_deref() {
+                    Some(job_id) => {
+                        format!("Session {duration} · Server {}", data::short_id(job_id))
+                    }
+                    None => format!("Session {duration}"),
+                },
+            }
+        }
+        None => "No active Roblox session".to_owned(),
+    };
+
+    let place = row![
+        place_tile(&initials_of(game_name), color_for(game_name), s),
+        column![
+            text(game_name)
+                .font(style::medium())
+                .size(sized(10.5, s))
+                .color(TEXT),
+            text(detail)
+                .font(style::FONT)
+                .size(sized(8.5, s))
+                .color(TEXT_SECONDARY),
+        ]
+        .spacing(sized(1.0, s)),
+    ]
+    .spacing(sized(7.0, s))
+    .align_y(Alignment::Center)
+    .into();
+
+    let players: Element<'a, Message> = match app.data.current_server() {
+        Some(server) => row![
+            icon(Icon::Users, sized(11.0, s), TEXT_SECONDARY),
+            text(format!("{}/{}", server.playing, server.max_players))
+                .font(style::FONT)
+                .size(sized(9.5, s))
+                .color(TEXT_SECONDARY),
+        ]
+        .spacing(sized(4.0, s))
+        .align_y(Alignment::Center)
+        .into(),
+        None => row![
+            icon(Icon::Users, sized(11.0, s), TEXT_TERTIARY),
+            text("No server data")
+                .font(style::FONT)
+                .size(sized(9.0, s))
+                .color(TEXT_TERTIARY),
+        ]
+        .spacing(sized(4.0, s))
+        .align_y(Alignment::Center)
+        .into(),
+    };
+
+    let actions = row![players, privacy_button(app, s), close_button(s)]
+        .spacing(sized(7.0, s))
+        .align_y(Alignment::Center)
+        .into();
+
+    (player, place, actions)
+}
+
+fn place_tile<'a>(initial: &str, color: u32, s: f32) -> Element<'a, Message> {
+    container(
+        text(initial.to_owned())
+            .font(style::semibold())
+            .size(sized(12.0, s))
+            .color(Color::from_rgba(1.0, 1.0, 1.0, 0.92)),
+    )
+    .width(Length::Fixed(sized(24.0, s)))
+    .height(Length::Fixed(sized(24.0, s)))
+    .center_x(Length::Fixed(sized(24.0, s)))
+    .center_y(Length::Fixed(sized(24.0, s)))
+    .style(move |_theme| container::Style {
+        background: Some(Background::Color(Color::from_rgb8(
+            ((color >> 16) & 0xFF) as u8,
+            ((color >> 8) & 0xFF) as u8,
+            (color & 0xFF) as u8,
+        ))),
+        border: Border {
+            color: Color::from_rgba(1.0, 1.0, 1.0, 0.14),
+            width: 1.0,
+            radius: 4.0.into(),
+        },
+        ..container::Style::default()
+    })
+    .into()
+}
+
+fn privacy_button<'a>(app: &Overlay, s: f32) -> Element<'a, Message> {
+    icon_button(
+        Icon::Eye,
+        sized(11.0, s),
+        TEXT_SECONDARY,
+        app.settings.open(PanelId::Privacy),
+        Message::TogglePanel(PanelId::Privacy),
+    )
+}
+
+fn close_button(s: f32) -> Element<'static, Message> {
+    icon_button(
+        Icon::Close,
+        sized(11.0, s),
+        TEXT_SECONDARY,
+        false,
+        Message::CloseOverlay,
+    )
+}
+
+fn initials_of(name: &str) -> String {
+    let mut initials = name
+        .chars()
+        .filter(|character| character.is_alphanumeric())
+        .take(2)
+        .flat_map(char::to_uppercase)
+        .collect::<String>();
+    if initials.is_empty() {
+        initials.push('?');
+    }
+    initials
+}
+
+fn color_for(name: &str) -> u32 {
+    const COLORS: [u32; 6] = [0x4C6EF5, 0xE8590C, 0x2F9E44, 0x9C36B5, 0xC2255C, 0x1098AD];
+    let hash = name.bytes().fold(0u32, |hash, byte| {
+        hash.wrapping_mul(31).wrapping_add(u32::from(byte))
+    });
+    COLORS[hash as usize % COLORS.len()]
+}
