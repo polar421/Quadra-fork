@@ -2,8 +2,8 @@ use super::bound_rows::{choice_row, choice_row_when, switch_row, switch_row_when
 use super::controller_access::controller_access_row;
 use super::mangohud::mangohud_row;
 use super::{Settings, SettingsMessage};
-use crate::components::preferences::{preference_group, preference_row};
 use crate::backend;
+use crate::components::preferences::{preference_group, preference_row};
 use crate::components::style::{self, Look};
 use crate::quadra::Message;
 use crate::state::{AppState, CommandKey, Renderer, USE_MONITOR_REFRESH_RATE};

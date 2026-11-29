@@ -167,6 +167,10 @@ impl Default for Appearance {
 pub struct OverlaySettings {
     pub schema: u32,
     pub shortcut: String,
+    #[serde(default)]
+    pub favorites: Vec<u64>,
+    #[serde(default)]
+    pub hidden_history: Vec<u64>,
     pub appearance: Appearance,
     pub toast: ToastSettings,
     pub panels: Vec<PanelState>,
@@ -176,8 +180,10 @@ pub struct OverlaySettings {
 impl Default for OverlaySettings {
     fn default() -> Self {
         Self {
-            schema: 2,
+            schema: 4,
             shortcut: DEFAULT_SHORTCUT.to_owned(),
+            favorites: Vec::new(),
+            hidden_history: Vec::new(),
             appearance: Appearance::default(),
             toast: ToastSettings::default(),
             panels: vec![
@@ -241,7 +247,12 @@ impl OverlaySettings {
             Ok(mut settings) => {
                 if settings.schema < 2 {
                     settings.appearance.opacity = settings.appearance.opacity.min(0.86);
-                    settings.schema = 2;
+                }
+                if settings.schema < 3 {
+                    settings.schema = 3;
+                }
+                if settings.schema < 4 {
+                    settings.schema = 4;
                 }
                 settings.clamp();
                 settings
@@ -278,6 +289,12 @@ impl OverlaySettings {
         self.toast.x = self.toast.x.clamp(0.0, 1.0);
         self.toast.y = self.toast.y.clamp(0.0, 1.0);
         self.toast.duration_seconds = self.toast.duration_seconds.clamp(3, 15);
+        self.favorites.truncate(200);
+        self.favorites.sort_unstable();
+        self.favorites.dedup();
+        self.hidden_history.truncate(500);
+        self.hidden_history.sort_unstable();
+        self.hidden_history.dedup();
         for panel in self.panels.iter_mut() {
             panel.x = panel.x.clamp(-400.0, DESIGN_WIDTH);
             panel.y = panel.y.clamp(-200.0, DESIGN_HEIGHT);
@@ -407,5 +424,20 @@ mod tests {
         assert!(Shortcut::parse("Ctrl+Alt+L").unwrap().is_safe());
         assert!(!Shortcut::parse("L").unwrap().is_safe());
         assert!(Shortcut::parse("Ctrl+Alt+L").is_some());
+    }
+
+    #[test]
+    fn local_favorites_round_trip_and_are_optional_in_old_settings() {
+        let mut settings = OverlaySettings::default();
+        settings.favorites = vec![42, 7];
+        let text = toml::to_string_pretty(&settings).unwrap();
+        let read: OverlaySettings = toml::from_str(&text).unwrap();
+        assert_eq!(read.favorites, vec![42, 7]);
+
+        let start = text.find("favorites = [").unwrap();
+        let end = start + text[start..].find(']').unwrap();
+        let without_favorites = format!("{}{}", &text[..start], &text[end + 1..]);
+        let read: OverlaySettings = toml::from_str(&without_favorites).unwrap();
+        assert!(read.favorites.is_empty());
     }
 }

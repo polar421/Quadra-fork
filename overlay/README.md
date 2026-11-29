@@ -12,8 +12,8 @@ WPF UI code runs on Linux.
 
 ## Status
 
-This is the **visual shell milestone plus working window plumbing**. It is not
-yet a complete Roblox integration, and it does not claim to be one.
+This is a working native overlay with live Roblox server, badge, game, history
+and online-friend data. The limits below are documented rather than hidden.
 
 | Area | State |
 | --- | --- |
@@ -26,12 +26,13 @@ yet a complete Roblox integration, and it does not claim to be one.
 | KWin keep-above / maximize and global shortcut via DBus | Working, opt-in script |
 | Roblox public servers | **Live** from `games.roblox.com` for the game detected in Quadra's log |
 | Roblox badges | **Live** metadata and earned dates from `badges.roblox.com` |
-| Roblox games / favorites | **Live** favorites from `games.roblox.com`, plus games recorded by Quadra |
+| Roblox games / favorites | **Live** experience search plus favorites from `games.roblox.com`; local favorites are persisted |
 | Game history | **Live** from Quadra's local `server-history.json` |
-| Roblox artwork | **Live** user headshots, badge icons and experience thumbnails, cached per run |
-| Friend data / presence | **Not implemented**; the dock shows real server occupancy instead |
-| Embedded browser panel | **Not implemented**; opens the system browser |
-| Private servers | **Live** names and occupancy; access codes are never read or shown |
+| Roblox artwork | **Live** user and friend headshots, badge icons and experience thumbnails, bounded TTL cache |
+| Join actions | Public servers, private servers and history rows launch Roblox deep links |
+| Friend data / presence | **Live** online friends and presence from the authenticated session |
+| Embedded browser panel | **Fallback** address bar plus system-browser opening; no embedded WebKit |
+| Private servers | **Live** names and occupancy; joins use the authenticated access code without displaying it |
 
 The server, badge, game and history panels use Roblox and Quadra data in the
 normal build. They show loading, empty and error states instead of inventing
@@ -43,15 +44,16 @@ work, but only when the process is started with `--preview`.
 Avatars, badge icons and experience thumbnails are fetched asynchronously from
 Roblox's public thumbnail endpoints when the matching ID is known. Responses
 are limited to 2 MiB each and checked against trusted Roblox image hosts before
-they are decoded. Images stay in memory for the current process and are not
-written to disk. While a request is in flight the panel shows a gradient
+they are decoded. A global in-memory cache keeps up to 24 MiB for ten minutes
+and evicts least-recently-used entries. Images are not written to disk. While a
+request is in flight the panel shows a gradient
 fallback; entries without a known public ID keep a deterministic fallback tile.
 Preview mode uses real public place and badge IDs where available, so a preview
 capture can show genuine artwork without pretending the data is live.
 
-The signed-in account avatar is available to the dock. The public server API
-does not expose the identities of players in a server, so live server cards do
-not populate player avatar stacks.
+The signed-in account avatar and online friend headshots are available to the
+dock. The public server API does not expose the identities of players in a
+server, so live server cards do not populate player avatar stacks.
 
 ## Live data and the Roblox session
 
@@ -63,8 +65,10 @@ authenticated request:
 - Public servers and game metadata: no authentication.
 - Badge metadata: no authentication.
 - Badge earned dates and favorites: the existing Roblox session.
-- Private servers: the existing Roblox session; the overlay discards access
-  codes and private-server join tokens.
+- Private servers: the existing Roblox session. Access codes stay in memory and
+  are only placed into the local `roblox://` launch URI. They are absent from
+  logs, settings, panel text and debug output.
+- Online friends and presence: the existing Roblox session.
 
 The cookie is sent only to `*.roblox.com` over HTTPS, is never logged, and is
 never written to the overlay settings or notes. The overlay treats a rejected
@@ -79,8 +83,8 @@ supply a missing session start time, but it never creates a live session. If
 Roblox is open without an active match, Servers and Badges show the honest
 no-active-game state instead of the last history entry. Data is fetched on
 launch, when a data panel is opened after it gets stale, when the overlay is
-shown again, and when a panel's Refresh button is pressed. There is no
-background polling loop.
+shown again, when a panel's Refresh button is pressed, and every 30 seconds
+while the overlay is visible. Polling stops while the overlay is hidden.
 
 ## Running
 
@@ -108,6 +112,10 @@ Optional environment variables:
 
 `--preview` uses the original Fishstrap-style sample dataset and labels it
 **Preview data**. Without it, the panes use the live sources above.
+
+The AppImage recipe builds and deploys both `quadra` and `quadra-overlay` into
+the same AppDir, with the overlay's own graphics dependencies resolved by
+linuxdeploy. Building locally does not overwrite an installed Quadra AppImage.
 
 ### Toggle the overlay
 
@@ -151,7 +159,9 @@ created while Quadra's overlay process is running.
   the previous successful save and `overlay-notes.saved-at` for the timestamp.
 - Writes are atomic (temporary file + `fsync` + rename).
 - This build stores no Roblox cookies, does not log request headers, and does
-  not retain private-server tokens or access codes.
+  not store private-server access codes in settings, notes or logs.
+- Hiding history entries is local to the overlay (`overlay.toml`); it does not
+  edit or delete Quadra's `server-history.json`.
 - External links use `xdg-open`; no URL from an untrusted source is opened.
 
 ## Visual comparison
@@ -192,17 +202,17 @@ bottom) matches measurements from the reference image.
 - Live Servers and Badges require a confirmed join in Quadra's log. Opening
   Roblox without joining a game leaves them in the no-active-game state; there
   is no PID/window matching for the overlay itself yet.
-- Presence and friend lists are not implemented. The dock shows the signed-in
-  account and the current server's real occupancy instead.
+- Friend presence depends on Roblox's online-friends endpoint, which can be
+  intermittent. The overlay shows only what that endpoint returns; it does not
+  invent friends, presence or join targets.
 - Public server cards show Roblox's player count, ping, server FPS and a short
   job id. The API returns no player identities, so avatar stacks are not shown.
 - Artwork is fetched when an ID is known. Preview entries without a public ID
   keep the fallback tile; live server cards cannot show player avatars because
   the public API returns no player identities.
-- Private-server access codes and join tokens are deliberately discarded, so
-  the panel lists private servers without a join action.
-- Joining a server from the overlay is not implemented; use Quadra's existing
-  server and join flows.
+- Private-server join is offered only when the authenticated listing includes a
+  valid access code. A live private join was not exercised on the capture host
+  because no Roblox match was running.
 - Server regions are not available from the public server API, so the region
   chip is omitted in the live build.
 - Fullscreen coexistence depends on KWin's keep-above handling; direct scanout
@@ -211,8 +221,9 @@ bottom) matches measurements from the reference image.
   overlay on that output; independent per-display placement is not implemented.
 - `--screenshot` delegates to Spectacle's active-window capture. If focus moves
   during the five-second settle delay, the capture can be a different window.
-- The browser panel does not embed WebKit; it explains the limitation and can
-  open roblox.com in the system browser.
+- The browser panel does not embed WebKit; its address bar opens an http(s)
+  address in the system browser. Embedded navigation and history controls are
+  deliberately not presented as working.
 - Wayland does not let the client place itself; panel positions are logical
   coordinates inside the overlay window, not independent native surfaces.
 - The window requests compositor blur (`window::Settings.blur`, forwarded by

@@ -764,9 +764,7 @@ impl AppState {
             .notify_server_location
             .replace(settings.notify_server_location);
         properties.cpu_core_limit.replace(settings.cpu_core_limit);
-        properties
-            .video_memory_mb
-            .replace(settings.video_memory_mb);
+        properties.video_memory_mb.replace(settings.video_memory_mb);
         properties.block_telemetry.replace(settings.block_telemetry);
         properties.web_window.replace(settings.web_window);
         properties

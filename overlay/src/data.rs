@@ -4,8 +4,8 @@ use std::collections::HashMap;
 use std::fs;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::sync::LazyLock;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::sync::{Arc, LazyLock, Mutex};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const USER_AGENT: &str = "QuadraOverlay/0.1 (+https://quadrahq.org)";
 const API_TIMEOUT: Duration = Duration::from_secs(12);
@@ -14,6 +14,9 @@ const LOG_TAIL_BYTES: u64 = 512 * 1024;
 const MAX_COOKIE_BYTES: u64 = 1024 * 1024;
 const MAX_ARTWORK_BYTES: u64 = 2 * 1024 * 1024;
 const MAX_ARTWORK_ITEMS: usize = 32;
+const MAX_ARTWORK_CACHE_BYTES: usize = 24 * 1024 * 1024;
+const ARTWORK_CACHE_TTL: Duration = Duration::from_secs(10 * 60);
+const SEARCH_LIMIT: usize = 24;
 const COOKIE_NAME: &str = "ROBLOSECURITY";
 const SESSION_COOKIE: &str = ".ROBLOSECURITY";
 
@@ -27,6 +30,67 @@ static API_AGENT: LazyLock<ureq::Agent> = LazyLock::new(|| {
             .build(),
     )
 });
+
+#[derive(Default)]
+struct ArtworkCache {
+    entries: HashMap<String, CachedArtwork>,
+    bytes: usize,
+}
+
+struct CachedArtwork {
+    bytes: Arc<[u8]>,
+    fetched: Instant,
+    used: Instant,
+}
+
+impl ArtworkCache {
+    fn get(&mut self, url: &str) -> Option<Arc<[u8]>> {
+        let now = Instant::now();
+        let entry = self.entries.get_mut(url)?;
+        if now.duration_since(entry.fetched) >= ARTWORK_CACHE_TTL {
+            let entry = self.entries.remove(url)?;
+            self.bytes = self.bytes.saturating_sub(entry.bytes.len());
+            return None;
+        }
+        entry.used = now;
+        Some(Arc::clone(&entry.bytes))
+    }
+
+    fn insert(&mut self, url: String, bytes: Vec<u8>) {
+        if bytes.is_empty() || bytes.len() > MAX_ARTWORK_CACHE_BYTES {
+            return;
+        }
+        if let Some(previous) = self.entries.remove(&url) {
+            self.bytes = self.bytes.saturating_sub(previous.bytes.len());
+        }
+        while self.bytes + bytes.len() > MAX_ARTWORK_CACHE_BYTES {
+            let Some(oldest) = self
+                .entries
+                .iter()
+                .min_by_key(|(_, entry)| entry.used)
+                .map(|(url, _)| url.clone())
+            else {
+                break;
+            };
+            if let Some(entry) = self.entries.remove(&oldest) {
+                self.bytes = self.bytes.saturating_sub(entry.bytes.len());
+            }
+        }
+        let now = Instant::now();
+        self.bytes += bytes.len();
+        self.entries.insert(
+            url,
+            CachedArtwork {
+                bytes: Arc::from(bytes),
+                fetched: now,
+                used: now,
+            },
+        );
+    }
+}
+
+static ARTWORK_CACHE: LazyLock<Mutex<ArtworkCache>> =
+    LazyLock::new(|| Mutex::new(ArtworkCache::default()));
 
 #[derive(Debug, Clone)]
 pub enum Load<T> {
@@ -58,7 +122,7 @@ pub struct User {
     pub display_name: String,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Session {
     pub place_id: u64,
     pub job_id: Option<String>,
@@ -86,15 +150,31 @@ pub struct Server {
 #[derive(Debug, Clone)]
 pub struct ServerPage {
     pub servers: Vec<Server>,
-    pub has_more: bool,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct PrivateServer {
     pub name: String,
     pub playing: u32,
     pub max_players: u32,
     pub ping: u32,
+    pub access_code: Option<String>,
+}
+
+impl std::fmt::Debug for PrivateServer {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("PrivateServer")
+            .field("name", &self.name)
+            .field("playing", &self.playing)
+            .field("max_players", &self.max_players)
+            .field("ping", &self.ping)
+            .field(
+                "access_code",
+                &self.access_code.as_ref().map(|_| "[redacted]"),
+            )
+            .finish()
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -113,6 +193,18 @@ pub struct HistoryGame {
     pub name: String,
     pub last_played_at: i64,
     pub server_count: usize,
+    pub last_job_id: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Friend {
+    pub id: u64,
+    pub name: String,
+    pub display_name: String,
+    pub presence: String,
+    pub location: Option<String>,
+    pub place_id: Option<u64>,
+    pub job_id: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -127,6 +219,7 @@ pub struct Snapshot {
     pub games: Load<Vec<Game>>,
     pub games_error: Option<String>,
     pub history: Load<Vec<HistoryGame>>,
+    pub friends: Load<Vec<Friend>>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -134,6 +227,7 @@ pub struct ArtworkBytes {
     pub avatar: Option<Vec<u8>>,
     pub badges: HashMap<u64, Vec<u8>>,
     pub places: HashMap<u64, Vec<u8>>,
+    pub friends: HashMap<u64, Vec<u8>>,
 }
 
 impl Snapshot {
@@ -149,6 +243,7 @@ impl Snapshot {
             games: Load::Loading,
             games_error: None,
             history: Load::Loading,
+            friends: Load::Loading,
         }
     }
 
@@ -239,7 +334,6 @@ pub fn load() -> Snapshot {
         None => (
             Load::Ready(ServerPage {
                 servers: Vec::new(),
-                has_more: false,
             }),
             Load::Ready(Vec::new()),
             Load::Ready(Vec::new()),
@@ -261,6 +355,7 @@ pub fn load() -> Snapshot {
     });
 
     let (games, games_error) = games_of(history_games, cookie.as_deref(), &auth);
+    let friends = friends_of(cookie.as_deref(), &auth);
 
     Snapshot {
         auth,
@@ -273,7 +368,13 @@ pub fn load() -> Snapshot {
         games,
         games_error,
         history: history.map_or_else(Load::Failed, Load::Ready),
+        friends,
     }
+}
+
+pub fn live_session() -> Option<Session> {
+    let history = read_history().ok();
+    detect_session(history.as_deref())
 }
 
 pub fn load_artwork(snapshot: &Snapshot) -> ArtworkBytes {
@@ -327,6 +428,28 @@ pub fn load_artwork(snapshot: &Snapshot) -> ArtworkBytes {
         }
     }
     artwork.places = load_place_images(&place_ids);
+    if let Load::Ready(friends) = &snapshot.friends {
+        let friend_ids = friends
+            .iter()
+            .take(MAX_ARTWORK_ITEMS)
+            .map(|friend| friend.id)
+            .collect::<Vec<_>>();
+        if !friend_ids.is_empty() {
+            let url = format!(
+                "https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds={}&size=48x48&format=Png&isCircular=true",
+                friend_ids
+                    .iter()
+                    .map(u64::to_string)
+                    .collect::<Vec<_>>()
+                    .join(",")
+            );
+            for (id, image) in thumbnail_urls(&url) {
+                if let Some(bytes) = fetch_artwork(&image) {
+                    artwork.friends.insert(id, bytes);
+                }
+            }
+        }
+    }
     artwork
 }
 
@@ -345,7 +468,256 @@ pub fn load_preview_artwork() -> ArtworkBytes {
         avatar: None,
         badges: load_badge_images(&badge_ids),
         places: load_place_images(&place_ids),
+        friends: HashMap::new(),
     }
+}
+
+pub fn load_place_artwork(place_ids: &[u64]) -> HashMap<u64, Vec<u8>> {
+    let mut ids = Vec::new();
+    for place_id in place_ids.iter().take(MAX_ARTWORK_ITEMS) {
+        push_artwork_id(&mut ids, *place_id);
+    }
+    load_place_images(&ids)
+}
+
+pub fn search_games(query: &str) -> Result<Vec<Game>, ApiError> {
+    let query = query.trim();
+    if query.is_empty() {
+        return Ok(Vec::new());
+    }
+    #[derive(Deserialize)]
+    struct SearchResponse {
+        #[serde(default, rename = "searchResults")]
+        search_results: Vec<SearchGroup>,
+    }
+
+    #[derive(Deserialize)]
+    struct SearchGroup {
+        #[serde(default)]
+        contents: Vec<SearchContent>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct SearchContent {
+        #[serde(default)]
+        universe_id: u64,
+        #[serde(default)]
+        name: String,
+        #[serde(default)]
+        player_count: u64,
+        #[serde(default)]
+        root_place_id: u64,
+        #[serde(default)]
+        content_type: String,
+    }
+
+    let url = format!(
+        "https://apis.roblox.com/search-api/omni-search?searchQuery={}&pageToken=&sessionId=quadra-overlay&pageType=all",
+        encode_query(query)
+    );
+    let response: SearchResponse = api_get(&url, None)?;
+    let mut seen = std::collections::HashSet::new();
+    let games = response
+        .search_results
+        .into_iter()
+        .flat_map(|group| group.contents)
+        .filter(|content| content.content_type == "Game" || content.content_type.is_empty())
+        .filter(|content| content.root_place_id > 0 && content.universe_id > 0)
+        .filter(|content| seen.insert(content.root_place_id))
+        .take(SEARCH_LIMIT)
+        .map(|content| Game {
+            place_id: content.root_place_id,
+            universe_id: Some(content.universe_id),
+            name: content.name,
+            playing: Some(content.player_count),
+            favorited: false,
+        })
+        .collect();
+    Ok(games)
+}
+
+impl Friend {
+    pub fn in_game(&self) -> bool {
+        self.presence.eq_ignore_ascii_case("InGame")
+    }
+
+    pub fn detail(&self) -> String {
+        if self.in_game() {
+            return match self.location.as_deref().filter(|value| !value.is_empty()) {
+                Some(location) => format!("Playing {location}"),
+                None => "Playing Roblox".to_owned(),
+            };
+        }
+        match self.presence.as_str() {
+            "InStudio" => "In Studio".to_owned(),
+            "Online" => "Online".to_owned(),
+            "Offline" => "Offline".to_owned(),
+            _ => "Online".to_owned(),
+        }
+    }
+}
+
+fn friends_of(cookie: Option<&str>, auth: &Auth) -> Load<Vec<Friend>> {
+    let Some(user) = auth.user() else {
+        return Load::Ready(Vec::new());
+    };
+    let Some(cookie) = cookie else {
+        return Load::Ready(Vec::new());
+    };
+    match fetch_online_friends(user.id, cookie) {
+        Ok(friends) => Load::Ready(friends),
+        Err(error) => Load::Failed(error),
+    }
+}
+
+fn fetch_online_friends(user_id: u64, cookie: &str) -> Result<Vec<Friend>, String> {
+    #[derive(Deserialize)]
+    struct FriendListing {
+        #[serde(default)]
+        data: Vec<FriendData>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct FriendData {
+        id: u64,
+        #[serde(default)]
+        name: Option<String>,
+        #[serde(default)]
+        display_name: Option<String>,
+        #[serde(default)]
+        user_presence: Option<serde_json::Value>,
+    }
+
+    let listing: FriendListing = api_get(
+        &format!("https://friends.roblox.com/v1/users/{user_id}/friends/online"),
+        Some(cookie),
+    )
+    .map_err(|error| error.to_string())?;
+    let mut friends = listing
+        .data
+        .into_iter()
+        .map(|entry| {
+            let presence = entry.user_presence.as_ref();
+            let presence_name = presence
+                .and_then(|value| {
+                    value
+                        .get("UserPresenceType")
+                        .or_else(|| value.get("userPresenceType"))
+                })
+                .map(presence_name)
+                .unwrap_or_else(|| "Online".to_owned());
+            let in_game = presence_name.eq_ignore_ascii_case("InGame");
+            let location = presence
+                .and_then(|value| value.get("lastLocation"))
+                .and_then(serde_json::Value::as_str)
+                .filter(|value| !value.is_empty())
+                .map(str::to_owned);
+            let place_id = in_game
+                .then(|| {
+                    presence
+                        .and_then(|value| value.get("rootPlaceId").or_else(|| value.get("placeId")))
+                        .and_then(serde_json::Value::as_u64)
+                })
+                .flatten();
+            let job_id = in_game
+                .then(|| {
+                    presence
+                        .and_then(|value| value.get("gameInstanceId"))
+                        .and_then(serde_json::Value::as_str)
+                        .map(str::to_owned)
+                })
+                .flatten();
+            Friend {
+                id: entry.id,
+                name: entry.name.unwrap_or_default(),
+                display_name: entry.display_name.unwrap_or_default(),
+                presence: presence_name,
+                location,
+                place_id,
+                job_id,
+            }
+        })
+        .collect::<Vec<_>>();
+    let ids = friends.iter().map(|friend| friend.id).collect::<Vec<_>>();
+    if !ids.is_empty() {
+        #[derive(Deserialize)]
+        struct UserListing {
+            #[serde(default)]
+            data: Vec<UserData>,
+        }
+
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct UserData {
+            id: u64,
+            name: String,
+            #[serde(default)]
+            display_name: String,
+        }
+
+        let body = serde_json::json!({"userIds": ids, "excludeBannedUsers": false});
+        if let Ok(listing) =
+            api_post::<UserListing>("https://users.roblox.com/v1/users", &body, Some(cookie))
+        {
+            let profiles = listing
+                .data
+                .into_iter()
+                .map(|user| {
+                    (
+                        user.id,
+                        (
+                            if user.display_name.trim().is_empty() {
+                                user.name.clone()
+                            } else {
+                                user.display_name
+                            },
+                            user.name,
+                        ),
+                    )
+                })
+                .collect::<HashMap<_, _>>();
+            for friend in &mut friends {
+                if let Some((display_name, name)) = profiles.get(&friend.id) {
+                    friend.display_name = display_name.clone();
+                    friend.name = name.clone();
+                } else if friend.name.is_empty() {
+                    friend.name = friend.id.to_string();
+                    friend.display_name = friend.name.clone();
+                }
+            }
+        }
+    }
+    friends.sort_by_key(|friend| (!friend.in_game(), friend.display_name.to_lowercase()));
+    friends.truncate(8);
+    Ok(friends)
+}
+
+fn presence_name(value: &serde_json::Value) -> String {
+    if let Some(name) = value.as_str() {
+        return name.to_owned();
+    }
+    match value.as_u64() {
+        Some(1) => "Online".to_owned(),
+        Some(2) => "InGame".to_owned(),
+        Some(3) => "InStudio".to_owned(),
+        _ => "Offline".to_owned(),
+    }
+}
+
+fn encode_query(query: &str) -> String {
+    let mut encoded = String::with_capacity(query.len());
+    for byte in query.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~') {
+            encoded.push(char::from(byte));
+        } else if byte == b' ' {
+            encoded.push('+');
+        } else {
+            encoded.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    encoded
 }
 
 fn load_badge_images(ids: &[u64]) -> HashMap<u64, Vec<u8>> {
@@ -429,6 +801,13 @@ fn fetch_artwork(url: &str) -> Option<Vec<u8>> {
     {
         return None;
     }
+    if let Some(bytes) = ARTWORK_CACHE
+        .lock()
+        .ok()
+        .and_then(|mut cache| cache.get(url))
+    {
+        return Some(bytes.to_vec());
+    }
     let mut response = API_AGENT.get(url).call().ok()?;
     let bytes = response
         .body_mut()
@@ -436,7 +815,13 @@ fn fetch_artwork(url: &str) -> Option<Vec<u8>> {
         .limit(MAX_ARTWORK_BYTES)
         .read_to_vec()
         .ok()?;
-    (!bytes.is_empty()).then_some(bytes)
+    if bytes.is_empty() {
+        return None;
+    }
+    if let Ok(mut cache) = ARTWORK_CACHE.lock() {
+        cache.insert(url.to_owned(), bytes.clone());
+    }
+    Some(bytes)
 }
 
 fn servers_of(place_id: u64) -> Load<ServerPage> {
@@ -610,7 +995,6 @@ fn fetch_servers(place_id: u64) -> Result<ServerPage, ApiError> {
     struct ServerListing {
         #[serde(default)]
         data: Vec<ServerData>,
-        next_page_cursor: Option<String>,
     }
 
     #[derive(Deserialize)]
@@ -627,26 +1011,43 @@ fn fetch_servers(place_id: u64) -> Result<ServerPage, ApiError> {
         fps: f32,
     }
 
-    let listing: ServerListing = api_get(
-        &format!(
-            "https://games.roblox.com/v1/games/{place_id}/servers/Public?sortOrder=Desc&limit=100"
-        ),
-        None,
-    )?;
-    Ok(ServerPage {
-        servers: listing
-            .data
-            .into_iter()
-            .map(|server| Server {
-                id: server.id,
-                playing: server.playing,
-                max_players: server.max_players,
-                ping: server.ping,
-                fps: server.fps,
-            })
-            .collect(),
-        has_more: listing.next_page_cursor.is_some(),
-    })
+    let mut servers = HashMap::new();
+    let mut error = None;
+    for order in ["Asc", "Desc"] {
+        let listing: Result<ServerListing, ApiError> = api_get(
+            &format!(
+                "https://games.roblox.com/v1/games/{place_id}/servers/Public?sortOrder={order}&limit=100"
+            ),
+            None,
+        );
+        match listing {
+            Ok(listing) => {
+                for server in listing.data {
+                    servers.insert(
+                        server.id.clone(),
+                        Server {
+                            id: server.id,
+                            playing: server.playing,
+                            max_players: server.max_players,
+                            ping: server.ping,
+                            fps: server.fps,
+                        },
+                    );
+                }
+            }
+            Err(failure) => {
+                error.get_or_insert(failure);
+            }
+        }
+    }
+    if servers.is_empty()
+        && let Some(error) = error
+    {
+        return Err(error);
+    }
+    let mut servers = servers.into_values().collect::<Vec<_>>();
+    servers.sort_by_key(|server| server.playing);
+    Ok(ServerPage { servers })
 }
 
 fn fetch_private_servers(place_id: u64, cookie: &str) -> Result<Vec<PrivateServer>, ApiError> {
@@ -667,6 +1068,8 @@ fn fetch_private_servers(place_id: u64, cookie: &str) -> Result<Vec<PrivateServe
         max_players: u32,
         #[serde(default)]
         ping: u32,
+        #[serde(default)]
+        access_code: Option<String>,
     }
 
     let listing: PrivateListing = api_get(
@@ -686,8 +1089,17 @@ fn fetch_private_servers(place_id: u64, cookie: &str) -> Result<Vec<PrivateServe
             playing: server.playing,
             max_players: server.max_players,
             ping: server.ping,
+            access_code: server.access_code.filter(|code| is_safe_private_code(code)),
         })
         .collect())
+}
+
+fn is_safe_private_code(code: &str) -> bool {
+    !code.is_empty()
+        && code.len() <= 80
+        && code
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_'))
 }
 
 fn fetch_badges(universe_id: u64) -> Result<Vec<Badge>, ApiError> {
@@ -901,6 +1313,25 @@ fn api_get<T: DeserializeOwned>(url: &str, cookie: Option<&str>) -> Result<T, Ap
     }
 }
 
+fn api_post<T: DeserializeOwned>(
+    url: &str,
+    body: &serde_json::Value,
+    cookie: Option<&str>,
+) -> Result<T, ApiError> {
+    let mut request = API_AGENT.post(url);
+    if let Some(cookie) = cookie {
+        request = request.header("Cookie", format!("{SESSION_COOKIE}={cookie}"));
+    }
+    match request.send_json(body) {
+        Ok(mut response) => response
+            .body_mut()
+            .read_json()
+            .map_err(|error| ApiError::network(error.to_string())),
+        Err(ureq::Error::StatusCode(status)) => Err(ApiError::status(status)),
+        Err(error) => Err(ApiError::network(error.to_string())),
+    }
+}
+
 fn read_cookie() -> Option<String> {
     let mut candidates = Vec::new();
     for prefix in prefix_directories() {
@@ -1048,6 +1479,8 @@ struct HistoryEntry {
 #[derive(Deserialize)]
 struct HistoryServer {
     #[serde(default)]
+    job_id: Option<String>,
+    #[serde(default)]
     joined_at: i64,
 }
 
@@ -1057,11 +1490,9 @@ fn history_from(contents: &str) -> Result<Vec<HistoryGame>, String> {
         .0
         .into_iter()
         .map(|game| {
-            let last_played_at = game
-                .servers
-                .iter()
+            let latest_server = game.servers.iter().max_by_key(|server| server.joined_at);
+            let last_played_at = latest_server
                 .map(|server| server.joined_at)
-                .max()
                 .unwrap_or_default();
             HistoryGame {
                 place_id: game.place_id,
@@ -1072,6 +1503,9 @@ fn history_from(contents: &str) -> Result<Vec<HistoryGame>, String> {
                 },
                 last_played_at,
                 server_count: game.servers.len(),
+                last_job_id: latest_server
+                    .and_then(|server| server.job_id.clone())
+                    .filter(|job_id| !job_id.trim().is_empty()),
             }
         })
         .collect();
@@ -1319,6 +1753,7 @@ mod tests {
             name: "Last played game".to_owned(),
             last_played_at: 1_700_000_000,
             server_count: 3,
+            last_job_id: None,
         }];
 
         assert!(session_from_join(None, Some(&history)).is_none());
@@ -1393,6 +1828,7 @@ mod tests {
         assert_eq!(history[0].place_id, 2);
         assert_eq!(history[0].name, "Place 2");
         assert_eq!(history[0].server_count, 2);
+        assert_eq!(history[0].last_job_id.as_deref(), Some("b"));
         assert_eq!(history[1].last_played_at, 100);
     }
 
@@ -1404,5 +1840,63 @@ mod tests {
         assert_eq!(format_duration(296), "4:56");
         assert_eq!(format_duration(3_723), "1:02:03");
         assert_eq!(short_id("4997693c-c28b-45c7"), "4997693c");
+    }
+
+    #[test]
+    fn artwork_cache_reuses_entries_and_expires_them() {
+        let mut cache = ArtworkCache::default();
+        cache.insert("https://example.invalid/image".to_owned(), vec![1, 2, 3]);
+        assert_eq!(
+            cache
+                .get("https://example.invalid/image")
+                .map(|bytes| bytes.to_vec()),
+            Some(vec![1, 2, 3])
+        );
+        assert_eq!(cache.bytes, 3);
+
+        if let Some(entry) = cache.entries.get_mut("https://example.invalid/image") {
+            entry.fetched = Instant::now()
+                .checked_sub(ARTWORK_CACHE_TTL + Duration::from_secs(1))
+                .unwrap();
+        }
+        assert!(cache.get("https://example.invalid/image").is_none());
+        assert_eq!(cache.bytes, 0);
+    }
+
+    #[test]
+    fn search_queries_are_url_encoded() {
+        assert_eq!(encode_query("natural disaster 2"), "natural+disaster+2");
+        assert_eq!(encode_query("café"), "caf%C3%A9");
+        assert_eq!(encode_query("a&b"), "a%26b");
+    }
+
+    #[test]
+    fn presence_types_accept_strings_and_numbers() {
+        assert_eq!(presence_name(&serde_json::json!("InGame")), "InGame");
+        assert_eq!(presence_name(&serde_json::json!(2)), "InGame");
+        assert_eq!(presence_name(&serde_json::json!(1)), "Online");
+        assert_eq!(presence_name(&serde_json::json!(null)), "Offline");
+    }
+
+    #[test]
+    fn private_access_codes_are_restricted_to_safe_characters() {
+        assert!(is_safe_private_code("abc-123_DEF"));
+        assert!(!is_safe_private_code(""));
+        assert!(!is_safe_private_code("abc&code=leak"));
+        assert!(!is_safe_private_code("abc code"));
+    }
+
+    #[test]
+    fn private_server_debug_output_redacts_access_codes() {
+        let server = PrivateServer {
+            name: "Test server".to_owned(),
+            playing: 1,
+            max_players: 10,
+            ping: 20,
+            access_code: Some("secret-code".to_owned()),
+        };
+        let debug = format!("{server:?}");
+        assert!(!debug.contains("secret-code"));
+        assert!(debug.contains("[redacted]"));
     }
 }

@@ -77,9 +77,7 @@ impl Servers {
         let region_row = if backend::ROVALRA_IS_ENABLED {
             region_row
         } else {
-            region_row
-                .subtitle("Unavailable for now")
-                .enabled(false)
+            region_row.subtitle("Unavailable for now").enabled(false)
         };
         let joining_group = joining_group.push(region_row).push(join_by_link_row(
             &self.link,

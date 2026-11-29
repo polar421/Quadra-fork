@@ -31,8 +31,9 @@
   shortcut.
 - **Live Roblox data** — the overlay reads Quadra's existing authenticated
   session and Roblox/Quadra data for public and private servers, badges and
-  earned dates, favorites, and local game history. Servers and badges appear
-  only for a confirmed game join.
+  earned dates, experience search, online friends, persisted favorites and
+  local game history. Server and badge lists appear only for a confirmed game
+  join.
 - **Preview mode** — `--preview` keeps the original sample dataset for visual
   work; the normal build shows loading, empty and error states from live data.
 

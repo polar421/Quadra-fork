@@ -192,6 +192,7 @@ pub struct Quadra {
     pulse: Pulse,
     tray_icon: Option<TrayIcon>,
     launched_directly: bool,
+    pending_relaunch: Option<String>,
     quits_once_roblox_exits: bool,
     grabbed_window: Option<window::Id>,
     loaded_fonts: HashSet<String>,
@@ -251,6 +252,7 @@ impl Quadra {
             pulse: Pulse::default(),
             tray_icon: None,
             launched_directly: false,
+            pending_relaunch: None,
             quits_once_roblox_exits: false,
             grabbed_window: None,
             loaded_fonts: HashSet::new(),
@@ -287,6 +289,16 @@ impl Quadra {
             return Task::none();
         }
         if self.state.running() || self.state.busy() {
+            if !self.state.busy()
+                && self.state.running_client() == Client::Player
+                && let LaunchRequest::Roblox { link: Some(link) } = &request
+            {
+                self.pending_relaunch = Some(link.clone());
+                self.launched_directly = true;
+                self.state.set_selected_client(Client::Player);
+                backend::stop(&self.state);
+                return Task::none();
+            }
             return self.show(Page::Home);
         }
 
@@ -483,7 +495,22 @@ impl Quadra {
                     self.dialogs.push(Dialog::alert(error_dialog(&message)));
                     self.present_main_window()
                 }
-                Reaction::RunningChanged => self.adjust_window_to_running_roblox(),
+                Reaction::RunningChanged => {
+                    let adjusted = self.adjust_window_to_running_roblox();
+                    if !self.state.running()
+                        && let Some(link) = self.pending_relaunch.take()
+                    {
+                        backend::launch(&self.state, LaunchRequest::Roblox { link: Some(link) });
+                        let launch = if self.state.busy() {
+                            self.open_launch_window()
+                        } else {
+                            Task::none()
+                        };
+                        Task::batch([adjusted, launch])
+                    } else {
+                        adjusted
+                    }
+                }
                 Reaction::StayingOpenMayHaveChanged => self.quit_if_nothing_keeps_it_open(),
                 Reaction::TrayIconMayBeWanted => {
                     self.show_tray_icon_when_wanted();

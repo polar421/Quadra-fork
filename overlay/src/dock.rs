@@ -2,7 +2,7 @@ use iced::gradient::Linear;
 use iced::widget::{Space, column, container, mouse_area, row, text};
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding, Radians};
 
-use crate::app::{Message, Overlay};
+use crate::app::{LaunchTarget, Message, Overlay};
 use crate::data::{self, Auth};
 use crate::icons::{Icon, icon};
 use crate::mock;
@@ -298,9 +298,71 @@ fn live_parts<'a>(
         .into(),
     };
 
-    let actions = row![players, privacy_button(app, s), close_button(s)]
-        .spacing(sized(7.0, s))
-        .align_y(Alignment::Center)
+    let online_friends: Vec<&data::Friend> = match &app.data.friends {
+        data::Load::Ready(friends) => friends.iter().take(5).collect(),
+        _ => Vec::new(),
+    };
+    let mut actions = row![].spacing(sized(7.0, s)).align_y(Alignment::Center);
+    if !online_friends.is_empty() {
+        let mut strip = row![].spacing(sized(3.0, s));
+        for friend in online_friends {
+            let friend_avatar: Element<'a, Message> = match app.artwork.friend(friend.id) {
+                Some(handle) => avatar_picture(
+                    handle.clone(),
+                    sized(21.0, s),
+                    Some(Color::from_rgba(1.0, 1.0, 1.0, 0.18)),
+                ),
+                None => avatar(
+                    initials_of(if friend.display_name.is_empty() {
+                        &friend.name
+                    } else {
+                        &friend.display_name
+                    }),
+                    color_for(&friend.name),
+                    sized(21.0, s),
+                    Some(Color::from_rgba(1.0, 1.0, 1.0, 0.18)),
+                ),
+            };
+            let target = friend.place_id.map(|place_id| LaunchTarget {
+                place_id,
+                job_id: friend.job_id.clone(),
+                access_code: None,
+            });
+            let friend_avatar: Element<'a, Message> = iced::widget::tooltip(
+                friend_avatar,
+                column![
+                    text(if friend.display_name.is_empty() {
+                        friend.name.clone()
+                    } else {
+                        friend.display_name.clone()
+                    })
+                    .font(style::medium())
+                    .size(sized(9.0, s))
+                    .color(TEXT),
+                    text(format!("@{} · {}", friend.name, friend.detail()))
+                        .font(style::FONT)
+                        .size(sized(8.0, s))
+                        .color(TEXT_TERTIARY),
+                ]
+                .spacing(sized(1.0, s)),
+                iced::widget::tooltip::Position::Top,
+            )
+            .into();
+            let friend_avatar: Element<'a, Message> = match target {
+                Some(target) => mouse_area(friend_avatar)
+                    .on_press(Message::Launch(target))
+                    .interaction(iced::mouse::Interaction::Pointer)
+                    .into(),
+                None => friend_avatar,
+            };
+            strip = strip.push(friend_avatar);
+        }
+        actions = actions.push(strip);
+    }
+    let actions = actions
+        .push(players)
+        .push(privacy_button(app, s))
+        .push(close_button(s))
         .into();
 
     (player, place, actions)

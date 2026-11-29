@@ -3,7 +3,7 @@ use iced::widget::{
 };
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding};
 
-use crate::app::{Message, Overlay, ServersTab, SliderId};
+use crate::app::{LaunchTarget, Message, Overlay, ServersTab, SliderId};
 use crate::data::{self, Auth, Badge, Game, HistoryGame, Load, Server};
 use crate::icons::{Icon, icon};
 use crate::mock;
@@ -903,11 +903,7 @@ fn server_grid_live<'a>(app: &'a Overlay, page: &'a data::ServerPage) -> Element
         visible.reverse();
     }
 
-    let count = if page.has_more {
-        format!("{} of 100+ servers", page.servers.len())
-    } else {
-        format!("{} servers", page.servers.len())
-    };
+    let count = format!("{} live servers", page.servers.len());
 
     let filters = row![
         text("Sort by players")
@@ -957,7 +953,15 @@ fn server_grid_live<'a>(app: &'a Overlay, page: &'a data::ServerPage) -> Element
     for trio in visible.chunks(3) {
         let mut line = row![].spacing(sized(7.0, s));
         for server in trio {
-            line = line.push(server_card_live(server, s));
+            line = line.push(server_card_live(
+                server,
+                app.data
+                    .session
+                    .as_ref()
+                    .map(|session| session.place_id)
+                    .unwrap_or_default(),
+                s,
+            ));
         }
         cards = cards.push(line);
     }
@@ -977,7 +981,7 @@ fn server_grid_live<'a>(app: &'a Overlay, page: &'a data::ServerPage) -> Element
     .into()
 }
 
-fn server_card_live<'a>(server: &'a Server, s: f32) -> Element<'a, Message> {
+fn server_card_live<'a>(server: &'a Server, place_id: u64, s: f32) -> Element<'a, Message> {
     let full = server.playing >= server.max_players;
     let status = if full {
         status_chip("Full", style::WARNING, s)
@@ -995,10 +999,11 @@ fn server_card_live<'a>(server: &'a Server, s: f32) -> Element<'a, Message> {
         "Ping unavailable".to_owned()
     };
 
-    container(
+    let card = container(
         column![
             row![
                 status,
+                icon(Icon::Play, sized(9.0, s), TEXT_TERTIARY),
                 Space::new().width(Length::Fill),
                 text(format!("{}/{} players", server.playing, server.max_players))
                     .font(style::semibold())
@@ -1022,7 +1027,7 @@ fn server_card_live<'a>(server: &'a Server, s: f32) -> Element<'a, Message> {
             .spacing(sized(4.0, s))
             .align_y(Alignment::Center),
             row![
-                icon(Icon::History, sized(10.0, s), TEXT_TERTIARY),
+                icon(Icon::Signal, sized(10.0, s), TEXT_TERTIARY),
                 text(ping)
                     .font(style::FONT)
                     .size(sized(9.5, s))
@@ -1049,8 +1054,15 @@ fn server_card_live<'a>(server: &'a Server, s: f32) -> Element<'a, Message> {
         bottom: sized(9.0, s),
         left: sized(10.0, s),
     })
-    .style(style::card_style(sized(8.0, s)))
-    .into()
+    .style(style::card_style(sized(8.0, s)));
+    mouse_area(card)
+        .on_press(Message::Launch(LaunchTarget {
+            place_id,
+            job_id: Some(server.id.clone()),
+            access_code: None,
+        }))
+        .interaction(iced::mouse::Interaction::Pointer)
+        .into()
 }
 
 fn private_server_live<'a>(app: &'a Overlay) -> Element<'a, Message> {
@@ -1088,7 +1100,15 @@ fn private_server_live<'a>(app: &'a Overlay) -> Element<'a, Message> {
         Load::Ready(servers) => {
             let mut rows = column![].spacing(sized(6.0, s));
             for server in servers {
-                rows = rows.push(private_server_row(server, s));
+                rows = rows.push(private_server_row(
+                    server,
+                    app.data
+                        .session
+                        .as_ref()
+                        .map(|session| session.place_id)
+                        .unwrap_or_default(),
+                    s,
+                ));
             }
             scrollable(
                 column![
@@ -1096,7 +1116,7 @@ fn private_server_live<'a>(app: &'a Overlay) -> Element<'a, Message> {
                     rows,
                     vertical_spacer(sized(6.0, s)),
                     caption(
-                        "Access codes are never read or displayed by the overlay.",
+                        "Roblox access codes stay in memory and are never displayed by the overlay.",
                         s
                     ),
                 ]
@@ -1109,37 +1129,54 @@ fn private_server_live<'a>(app: &'a Overlay) -> Element<'a, Message> {
     }
 }
 
-fn private_server_row<'a>(server: &'a data::PrivateServer, s: f32) -> Element<'a, Message> {
-    container(
-        row![
-            icon(Icon::Lock, sized(15.0, s), style::WARNING),
-            column![
-                text(server.name.clone())
-                    .font(style::medium())
-                    .size(sized(11.0, s))
-                    .color(TEXT),
-                text(format!(
-                    "{}/{} players · {} ms",
-                    server.playing, server.max_players, server.ping
-                ))
-                .font(style::FONT)
-                .size(sized(9.0, s))
-                .color(TEXT_TERTIARY),
-            ]
-            .spacing(sized(2.0, s))
-            .width(Length::Fill),
+fn private_server_row<'a>(
+    server: &'a data::PrivateServer,
+    place_id: u64,
+    s: f32,
+) -> Element<'a, Message> {
+    let mut row = row![
+        icon(Icon::Lock, sized(15.0, s), style::WARNING),
+        column![
+            text(server.name.clone())
+                .font(style::medium())
+                .size(sized(11.0, s))
+                .color(TEXT),
+            text(format!(
+                "{}/{} players · {} ms",
+                server.playing, server.max_players, server.ping
+            ))
+            .font(style::FONT)
+            .size(sized(9.0, s))
+            .color(TEXT_TERTIARY),
         ]
-        .spacing(sized(9.0, s))
-        .align_y(Alignment::Center),
-    )
-    .padding(Padding {
-        top: sized(7.0, s),
-        right: sized(9.0, s),
-        bottom: sized(7.0, s),
-        left: sized(9.0, s),
-    })
-    .style(style::card_style(sized(7.0, s)))
-    .into()
+        .spacing(sized(2.0, s))
+        .width(Length::Fill),
+    ]
+    .spacing(sized(9.0, s))
+    .align_y(Alignment::Center);
+    if let Some(access_code) = &server.access_code {
+        row = row.push(action_button(
+            "Join",
+            Message::Launch(LaunchTarget {
+                place_id,
+                job_id: None,
+                access_code: Some(access_code.clone()),
+            }),
+            s,
+            true,
+        ));
+    } else {
+        row = row.push(status_chip("No join link", TEXT_TERTIARY, s));
+    }
+    container(row)
+        .padding(Padding {
+            top: sized(7.0, s),
+            right: sized(9.0, s),
+            bottom: sized(7.0, s),
+            left: sized(9.0, s),
+        })
+        .style(style::card_style(sized(7.0, s)))
+        .into()
 }
 
 fn recent_servers_live<'a>(app: &'a Overlay) -> Element<'a, Message> {
@@ -1180,44 +1217,54 @@ fn recent_servers_live<'a>(app: &'a Overlay) -> Element<'a, Message> {
                 sized(5.0, s),
             ),
         };
-        rows = rows.push(
-            container(
-                row![
-                    art,
-                    column![
-                        text(game.name.clone())
-                            .font(style::medium())
-                            .size(sized(11.5, s))
-                            .color(TEXT),
-                        text(format!(
-                            "{} · {} server{}",
-                            data::format_relative(game.last_played_at),
-                            game.server_count,
-                            if game.server_count == 1 { "" } else { "s" }
-                        ))
-                        .font(style::FONT)
-                        .size(sized(9.5, s))
-                        .color(TEXT_TERTIARY),
-                    ]
-                    .spacing(sized(2.0, s))
-                    .width(Length::Fill),
-                    if now {
-                        status_chip("Now playing", style::SUCCESS, s)
-                    } else {
-                        status_chip("Recent", TEXT_SECONDARY, s)
-                    },
+        let card: Element<'a, Message> = container(
+            row![
+                art,
+                column![
+                    text(game.name.clone())
+                        .font(style::medium())
+                        .size(sized(11.5, s))
+                        .color(TEXT),
+                    text(format!(
+                        "{} · {} server{}",
+                        data::format_relative(game.last_played_at),
+                        game.server_count,
+                        if game.server_count == 1 { "" } else { "s" }
+                    ))
+                    .font(style::FONT)
+                    .size(sized(9.5, s))
+                    .color(TEXT_TERTIARY),
                 ]
-                .spacing(sized(9.0, s))
-                .align_y(Alignment::Center),
-            )
-            .padding(Padding {
-                top: sized(7.0, s),
-                right: sized(9.0, s),
-                bottom: sized(7.0, s),
-                left: sized(9.0, s),
-            })
-            .style(style::card_style(sized(7.0, s))),
-        );
+                .spacing(sized(2.0, s))
+                .width(Length::Fill),
+                if now {
+                    status_chip("Now playing", style::SUCCESS, s)
+                } else {
+                    status_chip("Recent", TEXT_SECONDARY, s)
+                },
+            ]
+            .spacing(sized(9.0, s))
+            .align_y(Alignment::Center),
+        )
+        .padding(Padding {
+            top: sized(7.0, s),
+            right: sized(9.0, s),
+            bottom: sized(7.0, s),
+            left: sized(9.0, s),
+        })
+        .style(style::card_style(sized(7.0, s)))
+        .into();
+        rows = rows.push(match game.last_job_id.as_ref() {
+            Some(job_id) => mouse_area(card)
+                .on_press(Message::Launch(LaunchTarget {
+                    place_id: game.place_id,
+                    job_id: Some(job_id.clone()),
+                    access_code: None,
+                }))
+                .interaction(iced::mouse::Interaction::Pointer)
+                .into(),
+            None => card,
+        });
     }
     rows.into()
 }
@@ -1407,29 +1454,59 @@ fn games_live<'a>(app: &'a Overlay) -> Element<'a, Message> {
         .spacing(sized(8.0, s))
         .align_y(Alignment::Center);
 
-    let games = match &app.data.games {
-        Load::Loading => return loading_state("Fetching your games…", s),
-        Load::Failed(error) => return error_state(error, Message::RefreshServers, s),
-        Load::Ready(games) => games,
+    let query = app.games.query.trim().to_lowercase();
+    let searching = query.chars().count() >= 2;
+    let source: &[Game] = if searching {
+        match &app.games.search {
+            Load::Loading => {
+                return column![
+                    header,
+                    vertical_spacer(sized(8.0, s)),
+                    loading_state("Searching Roblox experiences…", s),
+                ]
+                .height(Length::Fill)
+                .into();
+            }
+            Load::Failed(error) => {
+                return column![
+                    header,
+                    vertical_spacer(sized(8.0, s)),
+                    error_state(error, Message::RefreshServers, s),
+                ]
+                .height(Length::Fill)
+                .into();
+            }
+            Load::Ready(games) => games,
+        }
+    } else {
+        match &app.data.games {
+            Load::Loading => return loading_state("Fetching your games…", s),
+            Load::Failed(error) => return error_state(error, Message::RefreshServers, s),
+            Load::Ready(games) => games,
+        }
     };
 
-    let query = app.games.query.to_lowercase();
-    let filtered: Vec<&Game> = games
+    let filtered: Vec<&Game> = source
         .iter()
-        .filter(|game| !app.games.favorites_only || game.favorited)
-        .filter(|game| query.is_empty() || game.name.to_lowercase().contains(&query))
+        .filter(|game| !app.games.favorites_only || app.games.favorites.contains(&game.place_id))
+        .filter(|game| searching || query.is_empty() || game.name.to_lowercase().contains(&query))
         .collect();
 
     let mut content = column![header].spacing(sized(7.0, s));
+    if searching {
+        content = content.push(caption("Results from Roblox experience search.", s));
+    }
     if let Some(note) = &app.data.games_error {
         content = content.push(caption(note.clone(), s));
     }
     if filtered.is_empty() {
-        let (title, detail) = if app.games.favorites_only {
+        let (title, detail) = if searching {
             (
-                "No favorite games",
-                "Favorite a game on Roblox and it will show up here.",
+                "No search results",
+                "Roblox returned no experiences for this search.",
             )
+        } else if app.games.favorites_only {
+            ("No favorite games", "Star an experience to save it here.")
         } else {
             (
                 "No games yet",
@@ -1456,6 +1533,7 @@ fn games_live<'a>(app: &'a Overlay) -> Element<'a, Message> {
 
 fn game_tile_live<'a>(app: &'a Overlay, game: &'a Game, s: f32) -> Element<'a, Message> {
     let color = color_for_name(&game.name);
+    let favorite = app.games.favorites.contains(&game.place_id);
     let thumbnail = match app.artwork.place(game.place_id) {
         Some(handle) => picture(
             handle.clone(),
@@ -1488,7 +1566,7 @@ fn game_tile_live<'a>(app: &'a Overlay, game: &'a Game, s: f32) -> Element<'a, M
         .size(sized(8.5, s))
         .color(TEXT_TERTIARY);
 
-    let art = if game.favorited {
+    let art = if favorite {
         stacked_thumbnail(
             thumbnail,
             container(icon(Icon::Spark, sized(9.0, s), style::WARNING))
@@ -1499,18 +1577,22 @@ fn game_tile_live<'a>(app: &'a Overlay, game: &'a Game, s: f32) -> Element<'a, M
         thumbnail
     };
 
-    column![art, title, subtitle]
+    let tile = column![art, title, subtitle]
         .spacing(sized(3.0, s))
-        .width(Length::Fixed(sized(88.0, s)))
+        .width(Length::Fixed(sized(88.0, s)));
+    mouse_area(tile)
+        .on_press(Message::Launch(LaunchTarget {
+            place_id: game.place_id,
+            job_id: None,
+            access_code: None,
+        }))
+        .interaction(iced::mouse::Interaction::Pointer)
         .into()
 }
 
 fn history_live<'a>(app: &'a Overlay) -> Element<'a, Message> {
     let s = app.scale;
-    let header = caption(
-        "Games Quadra has recorded locally. This history stays on your computer and is never uploaded.",
-        s,
-    );
+    let header = caption("Local session history from Quadra.", s);
 
     let history = match &app.data.history {
         Load::Loading => return loading_state("Reading Quadra's game history…", s),
@@ -1518,7 +1600,36 @@ fn history_live<'a>(app: &'a Overlay) -> Element<'a, Message> {
         Load::Ready(history) => history,
     };
 
-    let mut content = column![header].spacing(sized(6.0, s));
+    let mut header_row = row![header, Space::new().width(Length::Fill),]
+        .spacing(sized(6.0, s))
+        .align_y(Alignment::Center);
+    if !history.is_empty() {
+        header_row = header_row.push(iced::widget::tooltip(
+            icon_button(
+                Icon::Trash,
+                sized(11.0, s),
+                TEXT_TERTIARY,
+                false,
+                Message::ClearHistory,
+            ),
+            text("Hide history").size(sized(9.0, s)),
+            iced::widget::tooltip::Position::Top,
+        ));
+    }
+    if !app.settings.hidden_history.is_empty() {
+        header_row = header_row.push(iced::widget::tooltip(
+            icon_button(
+                Icon::Eye,
+                sized(11.0, s),
+                TEXT_TERTIARY,
+                false,
+                Message::RestoreHistory,
+            ),
+            text("Show hidden history").size(sized(9.0, s)),
+            iced::widget::tooltip::Position::Top,
+        ));
+    }
+    let mut content = column![header_row].spacing(sized(6.0, s));
     if let Some(session) = &app.data.session {
         let name = app.data.game_name().unwrap_or("Unknown game");
         let art = match app.artwork.place(session.place_id) {
@@ -1550,52 +1661,77 @@ fn history_live<'a>(app: &'a Overlay) -> Element<'a, Message> {
                 None => format!("Session {duration}"),
             },
         };
+        let mut current_row = row![
+            art,
+            column![
+                text(name.to_owned())
+                    .font(style::medium())
+                    .size(sized(11.0, s))
+                    .color(TEXT),
+                text(detail)
+                    .font(style::FONT)
+                    .size(sized(9.0, s))
+                    .color(TEXT_TERTIARY),
+            ]
+            .spacing(sized(2.0, s)),
+        ]
+        .spacing(sized(9.0, s))
+        .align_y(Alignment::Center);
+        if let Some(job_id) = session.job_id.as_ref() {
+            current_row = current_row.push(quiet_icon_action(
+                Icon::Play,
+                "Rejoin",
+                Message::Launch(LaunchTarget {
+                    place_id: session.place_id,
+                    job_id: Some(job_id.clone()),
+                    access_code: None,
+                }),
+                s,
+            ));
+        }
         content = content.push(
-            container(
-                row![
-                    art,
-                    column![
-                        text(name.to_owned())
-                            .font(style::medium())
-                            .size(sized(11.0, s))
-                            .color(TEXT),
-                        text(detail)
-                            .font(style::FONT)
-                            .size(sized(9.0, s))
-                            .color(TEXT_TERTIARY),
-                    ]
-                    .spacing(sized(2.0, s)),
-                ]
-                .spacing(sized(9.0, s))
-                .align_y(Alignment::Center),
-            )
-            .padding(Padding {
-                top: sized(7.0, s),
-                right: sized(8.0, s),
-                bottom: sized(7.0, s),
-                left: sized(8.0, s),
-            })
-            .style(style::card_style(sized(7.0, s))),
+            container(current_row)
+                .padding(Padding {
+                    top: sized(7.0, s),
+                    right: sized(8.0, s),
+                    bottom: sized(7.0, s),
+                    left: sized(8.0, s),
+                })
+                .style(style::card_style(sized(7.0, s))),
         );
     }
 
     let current_place = app.data.session.as_ref().map(|session| session.place_id);
-    let previous: Vec<&HistoryGame> = history
+    let visible: Vec<&HistoryGame> = history
         .iter()
+        .filter(|game| !app.settings.hidden_history.contains(&game.place_id))
+        .collect();
+    let previous: Vec<&HistoryGame> = visible
+        .iter()
+        .copied()
         .filter(|game| Some(game.place_id) != current_place)
         .take(3)
         .collect();
     if previous.is_empty() {
-        content = content.push(empty_state(
-            if current_place.is_some() {
-                "No earlier games"
-            } else {
-                "No games recorded yet"
-            },
-            "Play a game through Quadra and it will appear here.",
-            None,
-            s,
-        ));
+        if visible.is_empty() && !history.is_empty() {
+            content = content.push(empty_state(
+                "History hidden",
+                "Entries are hidden from the overlay. Quadra's history file is unchanged.",
+                Some(Message::RestoreHistory),
+                s,
+            ));
+        } else {
+            content = content.push(empty_state(
+                if current_place.is_some() {
+                    "No earlier games"
+                } else {
+                    "No games recorded yet"
+                },
+                "Play a game through Quadra and it will appear here.",
+                None,
+                s,
+            ));
+        }
     } else {
         let mut rows = column![].spacing(sized(5.0, s));
         for game in previous {
@@ -1614,29 +1750,49 @@ fn history_live<'a>(app: &'a Overlay) -> Element<'a, Message> {
                     sized(4.0, s),
                 ),
             };
-            rows = rows.push(
-                row![
-                    art,
-                    column![
-                        text(shorten(&game.name, 36))
-                            .font(style::FONT)
-                            .size(sized(10.0, s))
-                            .color(TEXT_SECONDARY),
-                        text(format!(
-                            "{} · {} server{}",
-                            data::format_relative(game.last_played_at),
-                            game.server_count,
-                            if game.server_count == 1 { "" } else { "s" }
-                        ))
+            let mut line = row![
+                art,
+                column![
+                    text(shorten(&game.name, 36))
                         .font(style::FONT)
-                        .size(sized(8.5, s))
-                        .color(TEXT_TERTIARY),
-                    ]
-                    .spacing(sized(1.0, s)),
+                        .size(sized(10.0, s))
+                        .color(TEXT_SECONDARY),
+                    text(format!(
+                        "{} · {} server{}",
+                        data::format_relative(game.last_played_at),
+                        game.server_count,
+                        if game.server_count == 1 { "" } else { "s" }
+                    ))
+                    .font(style::FONT)
+                    .size(sized(8.5, s))
+                    .color(TEXT_TERTIARY),
                 ]
-                .spacing(sized(6.0, s))
-                .align_y(Alignment::Center),
-            );
+                .spacing(sized(1.0, s)),
+            ]
+            .spacing(sized(6.0, s))
+            .align_y(Alignment::Center);
+            if let Some(job_id) = game.last_job_id.as_ref() {
+                line = line.push(quiet_icon_action(
+                    Icon::Play,
+                    "Rejoin",
+                    Message::Launch(LaunchTarget {
+                        place_id: game.place_id,
+                        job_id: Some(job_id.clone()),
+                        access_code: None,
+                    }),
+                    s,
+                ));
+            } else {
+                line = line.push(status_chip("No rejoin", TEXT_TERTIARY, s));
+            }
+            line = line.push(icon_button(
+                Icon::Close,
+                sized(10.0, s),
+                TEXT_TERTIARY,
+                false,
+                Message::HideHistory(game.place_id),
+            ));
+            rows = rows.push(line);
         }
         content = content.push(rows);
     }
@@ -2346,15 +2502,18 @@ fn browser<'a>(app: &'a Overlay) -> Element<'a, Message> {
             false,
             Message::PreviewAction("Reload arrives with the embedded browser")
         ),
-        field(
-            text("https://www.roblox.com")
-                .font(style::FONT)
+        container(field(
+            text_input("https://www.roblox.com", &app.browser.address)
+                .on_input(Message::BrowserAddress)
+                .padding(Padding::from(0.0))
                 .size(sized(10.0, s))
-                .color(TEXT_SECONDARY)
+                .font(style::FONT)
+                .style(style::text_field_style)
                 .into(),
             &app.settings.appearance,
-        ),
-        action_button("Open", Message::OpenRobloxWebsite, s, false),
+        ))
+        .width(Length::Fill),
+        action_button("Open", Message::OpenBrowser, s, false),
     ]
     .spacing(sized(5.0, s))
     .align_y(Alignment::Center);
@@ -2366,11 +2525,11 @@ fn browser<'a>(app: &'a Overlay) -> Element<'a, Message> {
             column![
                 icon(Icon::Browser, sized(30.0, s), TEXT_TERTIARY),
                 vertical_spacer(sized(8.0, s)),
-                text("The embedded browser ships with Quadra's web-window integration.")
+                text("External browser fallback")
                     .font(style::FONT)
                     .size(sized(10.0, s))
                     .color(TEXT_TERTIARY),
-                text("Pages open in your default browser for now.")
+                text("The overlay cannot host Quadra's WebKit window without breaking its own surface. Addresses open in your default browser.")
                     .font(style::FONT)
                     .size(sized(9.0, s))
                     .color(TEXT_TERTIARY),

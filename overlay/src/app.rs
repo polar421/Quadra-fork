@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use crate::data::{self, Snapshot};
+use crate::data::{self, Load, Snapshot};
 use crate::dock;
 use crate::icons::Icon;
 use crate::kwin;
@@ -64,11 +64,59 @@ impl Default for ServersState {
     }
 }
 
-#[derive(Default)]
 pub struct GamesState {
     pub query: String,
     pub favorites_only: bool,
     pub favorites: HashSet<u64>,
+    pub search: Load<Vec<data::Game>>,
+    pub search_generation: u64,
+    pub favorites_seeded: bool,
+}
+
+impl Default for GamesState {
+    fn default() -> Self {
+        Self {
+            query: String::new(),
+            favorites_only: false,
+            favorites: HashSet::new(),
+            search: Load::Ready(Vec::new()),
+            search_generation: 0,
+            favorites_seeded: false,
+        }
+    }
+}
+
+#[derive(Clone)]
+pub struct LaunchTarget {
+    pub place_id: u64,
+    pub job_id: Option<String>,
+    pub access_code: Option<String>,
+}
+
+impl std::fmt::Debug for LaunchTarget {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("LaunchTarget")
+            .field("place_id", &self.place_id)
+            .field("job_id", &self.job_id)
+            .field(
+                "access_code",
+                &self.access_code.as_ref().map(|_| "[redacted]"),
+            )
+            .finish()
+    }
+}
+
+pub struct BrowserState {
+    pub address: String,
+}
+
+impl Default for BrowserState {
+    fn default() -> Self {
+        Self {
+            address: "https://www.roblox.com".to_owned(),
+        }
+    }
 }
 
 pub struct Drag {
@@ -82,6 +130,9 @@ pub enum Message {
     Tick,
     DataLoaded(u64, Snapshot),
     ArtworkLoaded(u64, data::ArtworkBytes),
+    SearchArtworkLoaded(u64, HashMap<u64, Vec<u8>>),
+    SearchLoaded(u64, Result<Vec<data::Game>, String>),
+    Launch(LaunchTarget),
     Compositor(kwin::Command),
     Escape,
     Resized(window::Id, Size),
@@ -116,7 +167,12 @@ pub enum Message {
     KWinInstalled(Result<PathBuf, String>),
     ResetLayout,
     OpenPrivacySettings,
-    OpenRobloxWebsite,
+    BrowserAddress(String),
+    OpenBrowser,
+    HideHistory(u64),
+    ClearHistory,
+    RestoreHistory,
+    Poll,
 }
 
 pub struct Overlay {
@@ -135,6 +191,7 @@ pub struct Overlay {
     pub shown: bool,
     pub servers: ServersState,
     pub games: GamesState,
+    pub browser: BrowserState,
     pub drag: Option<Drag>,
     pub order: Vec<PanelId>,
     pub focused: Option<PanelId>,
@@ -146,6 +203,7 @@ pub struct Overlay {
     pub animating_until: Instant,
     pub screenshot: Option<PathBuf>,
     pub window: Option<window::Id>,
+    pub data_loaded_once: bool,
 }
 
 #[derive(Default)]
@@ -153,6 +211,7 @@ pub struct Artwork {
     avatar: Option<image::Handle>,
     badges: HashMap<u64, image::Handle>,
     places: HashMap<u64, image::Handle>,
+    friends: HashMap<u64, image::Handle>,
 }
 
 impl Artwork {
@@ -166,6 +225,11 @@ impl Artwork {
                 .collect(),
             places: bytes
                 .places
+                .into_iter()
+                .map(|(id, bytes)| (id, image::Handle::from_bytes(bytes)))
+                .collect(),
+            friends: bytes
+                .friends
                 .into_iter()
                 .map(|(id, bytes)| (id, image::Handle::from_bytes(bytes)))
                 .collect(),
@@ -183,6 +247,18 @@ impl Artwork {
     pub fn place(&self, id: u64) -> Option<&image::Handle> {
         self.places.get(&id)
     }
+
+    pub fn friend(&self, id: u64) -> Option<&image::Handle> {
+        self.friends.get(&id)
+    }
+
+    fn insert_places(&mut self, places: HashMap<u64, Vec<u8>>) {
+        self.places.extend(
+            places
+                .into_iter()
+                .map(|(id, bytes)| (id, image::Handle::from_bytes(bytes))),
+        );
+    }
 }
 
 impl Overlay {
@@ -192,6 +268,7 @@ impl Overlay {
         let editor = iced::widget::text_editor::Content::with_text(&notes.text);
         let order = settings.panels.iter().map(|panel| panel.id).collect();
         let mut games = GamesState::default();
+        games.favorites = settings.favorites.iter().copied().collect();
         let preview = crate::cli::preview();
         if preview {
             for game in mock::GAMES.iter().filter(|game| game.favorite) {
@@ -216,6 +293,7 @@ impl Overlay {
             shown: true,
             servers: ServersState::default(),
             games,
+            browser: BrowserState::default(),
             drag: None,
             order,
             focused: None,
@@ -227,6 +305,7 @@ impl Overlay {
             animating_until: Instant::now() + MIN_SHOW,
             screenshot,
             window: None,
+            data_loaded_once: false,
         };
 
         let mut tasks = Vec::new();
@@ -255,12 +334,108 @@ impl Overlay {
             Message::Tick => {
                 self.toasts.retain(|toast| !toast.is_done());
             }
-            Message::DataLoaded(generation, snapshot) => {
+            Message::DataLoaded(generation, mut snapshot) => {
                 if generation == self.data_generation {
+                    if snapshot.session != data::live_session() {
+                        self.data_refreshing = false;
+                        self.last_data_refresh = Instant::now();
+                        return Task::none();
+                    }
+                    let previous_session = self.data.session.clone();
+                    let previous_game = self.data.game_name().map(str::to_owned);
+                    let previous_friends = self.data.friends.clone();
+                    if matches!(snapshot.friends, data::Load::Failed(_))
+                        && matches!(previous_friends, data::Load::Ready(_))
+                    {
+                        snapshot.friends = previous_friends;
+                    }
+                    let previous_auth_failed = matches!(self.data.auth, data::Auth::Failed(_));
+                    let previous_friend_ids: HashSet<u64> = match &self.data.friends {
+                        data::Load::Ready(friends) => {
+                            friends.iter().map(|friend| friend.id).collect()
+                        }
+                        _ => HashSet::new(),
+                    };
+                    let next_session = snapshot.session.clone();
+                    let next_game = snapshot.game_name().map(str::to_owned);
+                    let next_auth_failed = matches!(snapshot.auth, data::Auth::Failed(_));
+                    let auth_error = match &snapshot.auth {
+                        data::Auth::Failed(error) => Some(error.clone()),
+                        _ => None,
+                    };
+                    let first_load = !self.data_loaded_once;
                     let artwork_input = snapshot.clone();
                     self.data = snapshot;
                     self.data_refreshing = false;
                     self.last_data_refresh = Instant::now();
+                    self.data_loaded_once = true;
+                    if !self.games.favorites_seeded
+                        && matches!(&self.data.auth, data::Auth::SignedIn(_))
+                    {
+                        if let data::Load::Ready(games) = &self.data.games {
+                            let before = self.games.favorites.len();
+                            for game in games.iter().filter(|game| game.favorited) {
+                                self.games.favorites.insert(game.place_id);
+                            }
+                            self.games.favorites_seeded = true;
+                            if self.games.favorites.len() != before {
+                                self.settings.favorites =
+                                    self.games.favorites.iter().copied().collect();
+                                self.settings.favorites.sort_unstable();
+                                self.save();
+                            }
+                        }
+                    }
+                    if !first_load {
+                        match (&previous_session, &next_session) {
+                            (None, Some(_)) => self.notify(
+                                "Server joined",
+                                next_game.as_deref().unwrap_or("Roblox session started"),
+                                ToastKind::Server,
+                            ),
+                            (Some(_), None) => self.notify(
+                                "Server left",
+                                previous_game.as_deref().unwrap_or("Roblox session ended"),
+                                ToastKind::Hint,
+                            ),
+                            (Some(previous), Some(next))
+                                if previous.place_id != next.place_id
+                                    || previous.job_id != next.job_id =>
+                            {
+                                self.notify(
+                                    "Server joined",
+                                    next_game.as_deref().unwrap_or("Roblox session changed"),
+                                    ToastKind::Server,
+                                )
+                            }
+                            _ => {}
+                        }
+                    }
+                    if !first_load && !previous_auth_failed && next_auth_failed {
+                        if let Some(error) = auth_error {
+                            self.notify("Roblox session", &error, ToastKind::General);
+                        }
+                    }
+                    if !first_load {
+                        let new_friend = match &self.data.friends {
+                            data::Load::Ready(friends) => friends
+                                .iter()
+                                .find(|friend| !previous_friend_ids.contains(&friend.id)),
+                            _ => None,
+                        };
+                        if let Some(friend) = new_friend {
+                            let name = if friend.display_name.is_empty() {
+                                &friend.name
+                            } else {
+                                &friend.display_name
+                            };
+                            self.notify(
+                                "Friend online",
+                                &format!("{name} · {}", friend.detail()),
+                                ToastKind::Hint,
+                            );
+                        }
+                    }
                     return Task::perform(
                         async move { data::load_artwork(&artwork_input) },
                         move |artwork| Message::ArtworkLoaded(generation, artwork),
@@ -272,6 +447,28 @@ impl Overlay {
                     self.artwork = Artwork::from_bytes(artwork);
                 }
             }
+            Message::SearchLoaded(generation, result) => {
+                if generation == self.games.search_generation {
+                    match result {
+                        Ok(games) => {
+                            let place_ids =
+                                games.iter().map(|game| game.place_id).collect::<Vec<_>>();
+                            self.games.search = Load::Ready(games);
+                            return Task::perform(
+                                async move { data::load_place_artwork(&place_ids) },
+                                move |places| Message::SearchArtworkLoaded(generation, places),
+                            );
+                        }
+                        Err(error) => self.games.search = Load::Failed(error),
+                    }
+                }
+            }
+            Message::SearchArtworkLoaded(generation, places) => {
+                if generation == self.games.search_generation {
+                    self.artwork.insert_places(places);
+                }
+            }
+            Message::Launch(target) => return self.launch(target),
             Message::Compositor(kwin::Command::Toggle) => {
                 if self.shown {
                     return self.hide();
@@ -383,14 +580,31 @@ impl Overlay {
             Message::CycleServerSort => self.servers.most_players = !self.servers.most_players,
             Message::ToggleHideFull => self.servers.hide_full = !self.servers.hide_full,
             Message::RefreshServers | Message::RefreshBadges => return self.refresh(),
-            Message::GameSearch(query) => self.games.query = query,
+            Message::GameSearch(query) => {
+                self.games.query = query.clone();
+                self.games.search_generation = self.games.search_generation.wrapping_add(1);
+                let generation = self.games.search_generation;
+                if self.preview || query.trim().chars().count() < 2 {
+                    self.games.search = Load::Ready(Vec::new());
+                } else {
+                    self.games.search = Load::Loading;
+                    return Task::perform(
+                        async move {
+                            std::thread::sleep(Duration::from_millis(320));
+                            data::search_games(&query).map_err(|error| error.to_string())
+                        },
+                        move |result| Message::SearchLoaded(generation, result),
+                    );
+                }
+            }
             Message::ToggleFavoritesOnly => self.games.favorites_only = !self.games.favorites_only,
             Message::ToggleFavorite(id) => {
-                if self.preview {
-                    if !self.games.favorites.remove(&id) {
-                        self.games.favorites.insert(id);
-                    }
+                if !self.games.favorites.remove(&id) {
+                    self.games.favorites.insert(id);
                 }
+                self.settings.favorites = self.games.favorites.iter().copied().collect();
+                self.settings.favorites.sort_unstable();
+                self.save();
             }
             Message::NotesAction(action) => {
                 self.editor.perform(action);
@@ -515,12 +729,47 @@ impl Overlay {
                     self.notify("Privacy", &error.to_string(), ToastKind::General);
                 }
             }
-            Message::OpenRobloxWebsite => {
-                if let Err(error) = std::process::Command::new("xdg-open")
-                    .arg("https://www.roblox.com")
-                    .spawn()
+            Message::BrowserAddress(address) => self.browser.address = address,
+            Message::OpenBrowser => return self.open_external_browser(),
+            Message::HideHistory(place_id) => {
+                self.settings.hidden_history.push(place_id);
+                self.settings.hidden_history.sort_unstable();
+                self.settings.hidden_history.dedup();
+                self.save();
+                self.notify(
+                    "History hidden",
+                    "This game's history is hidden from the overlay. Quadra's history file is unchanged.",
+                    ToastKind::Hint,
+                );
+            }
+            Message::ClearHistory => {
+                if let data::Load::Ready(history) = &self.data.history {
+                    self.settings
+                        .hidden_history
+                        .extend(history.iter().map(|game| game.place_id));
+                    self.settings.hidden_history.sort_unstable();
+                    self.settings.hidden_history.dedup();
+                    self.save();
+                    self.notify(
+                        "History hidden",
+                        "All current entries are hidden from the overlay. Quadra's history file is unchanged.",
+                        ToastKind::Hint,
+                    );
+                }
+            }
+            Message::RestoreHistory => {
+                self.settings.hidden_history.clear();
+                self.save();
+            }
+            Message::Poll => {
+                if !self.preview {
+                    self.sync_session(self.data_loaded_once);
+                }
+                if self.shown
+                    && !self.preview
+                    && self.last_data_refresh.elapsed() >= Duration::from_secs(30)
                 {
-                    self.notify("Browser", &error.to_string(), ToastKind::General);
+                    return self.refresh();
                 }
             }
         }
@@ -584,6 +833,10 @@ impl Overlay {
                 _ => None,
             }),
         ];
+
+        if self.shown && !self.preview {
+            subscriptions.push(Subscription::run(poll_stream).map(|()| Message::Poll));
+        }
 
         if self.drag.is_some() {
             subscriptions.push(iced::event::listen_with(
@@ -745,7 +998,7 @@ impl Overlay {
     }
 
     fn refresh(&mut self) -> Task<Message> {
-        if self.preview {
+        if self.preview || self.data_refreshing {
             return Task::none();
         }
         self.data_generation = self.data_generation.wrapping_add(1);
@@ -754,6 +1007,116 @@ impl Overlay {
         Task::perform(async { data::load() }, move |snapshot| {
             Message::DataLoaded(generation, snapshot)
         })
+    }
+
+    fn sync_session(&mut self, notify: bool) {
+        let next = data::live_session();
+        let previous = self.data.session.clone();
+        if previous == next {
+            return;
+        }
+        let previous_game = self.game_title(previous.as_ref());
+        let next_game = self.game_title(next.as_ref());
+        if previous.as_ref().map(|session| session.place_id)
+            != next.as_ref().map(|session| session.place_id)
+        {
+            self.data.game = None;
+        }
+        self.data.session = next.clone();
+        if !notify {
+            return;
+        }
+        match (&previous, &next) {
+            (None, Some(_)) => self.notify(
+                "Server joined",
+                next_game.as_deref().unwrap_or("Roblox session started"),
+                ToastKind::Server,
+            ),
+            (Some(_), None) => self.notify(
+                "Server left",
+                previous_game.as_deref().unwrap_or("Roblox session ended"),
+                ToastKind::Hint,
+            ),
+            (Some(previous), Some(next))
+                if previous.place_id != next.place_id || previous.job_id != next.job_id =>
+            {
+                self.notify(
+                    "Server joined",
+                    next_game.as_deref().unwrap_or("Roblox session changed"),
+                    ToastKind::Server,
+                )
+            }
+            _ => {}
+        }
+    }
+
+    fn game_title(&self, session: Option<&data::Session>) -> Option<String> {
+        let place_id = session?.place_id;
+        if let Some(game) = &self.data.game
+            && game.place_id == place_id
+        {
+            return Some(game.name.clone());
+        }
+        match &self.data.history {
+            data::Load::Ready(history) => history
+                .iter()
+                .find(|game| game.place_id == place_id)
+                .map(|game| game.name.clone()),
+            _ => None,
+        }
+    }
+
+    fn launch(&mut self, target: LaunchTarget) -> Task<Message> {
+        if target.place_id == 0 {
+            self.notify(
+                "Roblox",
+                "This experience has no launchable place id.",
+                ToastKind::General,
+            );
+            return Task::none();
+        }
+        if self.preview {
+            self.notify(
+                "Preview",
+                "Launching is disabled while preview data is shown.",
+                ToastKind::Hint,
+            );
+            return Task::none();
+        }
+        let Some(uri) = launch_uri(&target) else {
+            self.notify(
+                "Roblox",
+                "This launch target is not valid.",
+                ToastKind::General,
+            );
+            return Task::none();
+        };
+        match std::process::Command::new("xdg-open").arg(&uri).spawn() {
+            Ok(_) => self.notify(
+                "Roblox",
+                "Opening the experience through Quadra's Roblox handler.",
+                ToastKind::Server,
+            ),
+            Err(error) => self.notify("Roblox", &error.to_string(), ToastKind::General),
+        }
+        Task::none()
+    }
+
+    fn open_external_browser(&mut self) -> Task<Message> {
+        let address = self.browser.address.trim();
+        if !(address.starts_with("https://") || address.starts_with("http://")) {
+            self.notify(
+                "Browser",
+                "Enter an http:// or https:// address.",
+                ToastKind::General,
+            );
+            return Task::none();
+        }
+        match std::process::Command::new("xdg-open").arg(address).spawn() {
+            Ok(_) => {}
+            Err(error) => self.notify("Browser", &error.to_string(), ToastKind::General),
+        }
+        Task::none()
     }
 
     fn notify(&mut self, title: &str, message: &str, kind: ToastKind) {
@@ -804,6 +1167,101 @@ fn tick_stream() -> impl iced::futures::Stream<Item = ()> + use<> {
         }
     });
     receiver
+}
+
+fn poll_stream() -> impl iced::futures::Stream<Item = ()> + use<> {
+    let (sender, receiver) = async_channel::bounded(1);
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(Duration::from_secs(30));
+            if sender.send_blocking(()).is_err() {
+                break;
+            }
+        }
+    });
+    receiver
+}
+
+fn is_safe_job_id(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 80
+        && value
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_'))
+}
+
+fn launch_uri(target: &LaunchTarget) -> Option<String> {
+    if target.place_id == 0 {
+        return None;
+    }
+    let mut uri = format!("roblox://experiences/start?placeId={}", target.place_id);
+    if let Some(access_code) = target
+        .access_code
+        .as_deref()
+        .filter(|code| is_safe_job_id(code))
+    {
+        uri.push_str("&accessCode=");
+        uri.push_str(access_code);
+    } else if let Some(job_id) = target
+        .job_id
+        .as_deref()
+        .filter(|job_id| is_safe_job_id(job_id))
+    {
+        uri.push_str("&gameInstanceId=");
+        uri.push_str(job_id);
+    }
+    Some(uri)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn private_launches_use_access_code_and_redact_debug_output() {
+        let target = LaunchTarget {
+            place_id: 42,
+            job_id: None,
+            access_code: Some("abc-123".to_owned()),
+        };
+        assert_eq!(
+            launch_uri(&target).as_deref(),
+            Some("roblox://experiences/start?placeId=42&accessCode=abc-123")
+        );
+        let debug = format!("{target:?}");
+        assert!(!debug.contains("abc-123"));
+        assert!(debug.contains("[redacted]"));
+    }
+
+    #[test]
+    fn public_and_invalid_launch_targets_are_handled() {
+        let target = LaunchTarget {
+            place_id: 42,
+            job_id: Some("job-1".to_owned()),
+            access_code: None,
+        };
+        assert_eq!(
+            launch_uri(&target).as_deref(),
+            Some("roblox://experiences/start?placeId=42&gameInstanceId=job-1")
+        );
+        let unsafe_target = LaunchTarget {
+            place_id: 42,
+            job_id: Some("bad&code".to_owned()),
+            access_code: None,
+        };
+        assert_eq!(
+            launch_uri(&unsafe_target).as_deref(),
+            Some("roblox://experiences/start?placeId=42")
+        );
+        assert!(
+            launch_uri(&LaunchTarget {
+                place_id: 0,
+                job_id: None,
+                access_code: None,
+            })
+            .is_none()
+        );
+    }
 }
 
 fn round_to(value: f32, steps: f32) -> f32 {

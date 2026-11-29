@@ -21,7 +21,8 @@ download_tool linuxdeploy-x86_64.AppImage \
 download_tool linuxdeploy-plugin-gtk.sh \
     https://raw.githubusercontent.com/linuxdeploy/linuxdeploy-plugin-gtk/master/linuxdeploy-plugin-gtk.sh
 
-cargo build --release --locked --manifest-path ../../Cargo.toml
+cargo build --release --locked --manifest-path ../../Cargo.toml \
+    -p quadra -p quadra-overlay
 
 export PATH="$tools:$PATH"
 export DEPLOY_GTK_VERSION=4
@@ -32,9 +33,12 @@ for icon in ../../data/icons/hicolor/*/apps/org.quadrahq.Quadra.png; do
 done
 
 rm -rf "$appdir"
+install -Dm755 ../../target/release/quadra-overlay \
+    "$appdir/usr/bin/quadra-overlay"
 linuxdeploy-x86_64.AppImage \
     --appdir "$appdir" \
     --executable ../../target/release/quadra \
+    --deploy-deps-only "$appdir/usr/bin/quadra-overlay" \
     --desktop-file ../../data/org.quadrahq.Quadra.desktop \
     "${icon_files[@]}" \
     --plugin gtk

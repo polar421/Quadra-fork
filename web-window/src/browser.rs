@@ -4,7 +4,7 @@ use crate::page::{Decisions, Page, Settings};
 use crate::protocol::Request;
 use adw::prelude::*;
 use anyhow::Context;
-use gtk::glib;
+use gtk::{gio, glib};
 use serde_json::json;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -12,6 +12,7 @@ use std::fs::DirBuilder;
 use std::os::unix::fs::DirBuilderExt;
 use std::path::Path;
 use std::rc::Rc;
+use std::time::Duration;
 use webkit::NetworkSession;
 use webkit::prelude::*;
 
@@ -19,6 +20,9 @@ const OWNER_ONLY: u32 = 0o700;
 const WINDOW_TITLE: &str = "Roblox";
 const DEFAULT_WIDTH: i32 = 1100;
 const DEFAULT_HEIGHT: i32 = 800;
+const LAY_OUT_DELAYS: [Duration; 2] = [Duration::from_millis(400), Duration::from_millis(1500)];
+const LAY_OUT_RESTORE: Duration = Duration::from_millis(150);
+const PAGE_SIZE: &str = "JSON.stringify({\"width\":window.innerWidth,\"height\":window.innerHeight,\"dpr\":window.devicePixelRatio,\"scale\":window.visualViewport?window.visualViewport.scale:null,\"body\":document.body?Math.round(document.body.getBoundingClientRect().width):null})";
 
 #[derive(Clone)]
 pub struct Browser(Rc<Inner>);
@@ -36,6 +40,7 @@ struct State {
     pages: HashMap<u64, Page>,
     on_screen: Vec<u64>,
     dismissed: HashSet<u64>,
+    laid_out: bool,
 }
 
 struct Window {
@@ -223,6 +228,13 @@ impl Browser {
                 if !self.0.window.window.is_visible() {
                     self.0.window.window.present();
                     view.grab_focus();
+                    let first_show = {
+                        let mut state = self.0.state.borrow_mut();
+                        !std::mem::replace(&mut state.laid_out, true)
+                    };
+                    if first_show {
+                        lay_out_after_showing(&view);
+                    }
                 }
             }
             None => self.0.window.window.set_visible(false),
@@ -349,6 +361,41 @@ impl Window {
             stack,
         }
     }
+}
+
+fn lay_out_after_showing(view: &webkit::WebView) {
+    for delay in LAY_OUT_DELAYS {
+        let view = view.clone();
+        glib::timeout_add_local_once(delay, move || nudge_layout(&view));
+    }
+}
+
+fn nudge_layout(view: &webkit::WebView) {
+    report_page_size(view, "before");
+    view.set_margin_top(1);
+    let view = view.clone();
+    glib::timeout_add_local_once(LAY_OUT_RESTORE, move || {
+        view.set_margin_top(0);
+        report_page_size(&view, "after");
+    });
+}
+
+fn report_page_size(view: &webkit::WebView, when: &'static str) {
+    let (width, height) = (view.width(), view.height());
+    view.evaluate_javascript(
+        PAGE_SIZE,
+        None,
+        None,
+        gio::Cancellable::NONE,
+        move |result| {
+            let size = result
+                .ok()
+                .and_then(|value| value.to_json(0))
+                .map(|json| json.to_string())
+                .unwrap_or_else(|| "unknown".to_owned());
+            eprintln!("quadra-web-window: page {when} {size} view {width}x{height}");
+        },
+    );
 }
 
 fn header_button(icon: &str, tooltip: &str) -> gtk::Button {
