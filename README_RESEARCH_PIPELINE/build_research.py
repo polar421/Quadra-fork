@@ -243,8 +243,10 @@ def purpose(r):
         return d[:110]
     f = clean_brief(str(r.get('first_para') or ''))
     if len(f) >= 24:
-        return f[:110]
-    return opening(r)[:110]
+        p = f[:110]
+    else:
+        p = opening(r)[:110]
+    return 'Purpose not stated in the repository description or opening paragraph' if p == opening(r)[:110] else p
 
 def readme_signature(r):
     s = ' '.join(str(r.get(k) or '') for k in ('title','description','first_para'))[:220]
