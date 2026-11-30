@@ -291,7 +291,7 @@ def compact(r, cat):
       'shots': r.get('screenshots'), 'inst': bool((r.get('sections') or {}).get('install')),
       'use': bool((r.get('sections') or {}).get('usage')), 'feat': bool((r.get('sections') or {}).get('features')),
       'lic': bool((r.get('sections') or {}).get('license') or r.get('license_mention')), 'toc': bool(r.get('toc')),
-      'ex': (r.get('excerpt') or '')[:120], 'title': (r.get('title') or '')[:80], 'purp': purpose(r)[:110],
+      'ex': (r.get('excerpt') or '')[:80], 'title': (r.get('title') or '')[:80],
     }
 
 def relevant(c, r):
