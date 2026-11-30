@@ -228,6 +228,29 @@ def adoption(r):
 
 def ref_ok(r): return 'yes' if int(r.get('_quality') or 0) >= 60 else 'no'
 
+def is_promo(r):
+    s = ' '.join(str(r.get(k) or '') for k in ('first_para','description','excerpt','opening')).lower()
+    return bool(re.search(r'(please\s*[:*]*\s*star|star\s+this\s+repo|give\s+(?:it|this)\s+a\s+star|support\s+us\s+with\s+a\s+star)', s))
+
+def clean_brief(s):
+    s = re.sub(r'!?\[([^\]]*)\]\([^)]*\)', r'\1', s)
+    s = re.sub(r'[`*_>#|]', ' ', s)
+    return re.sub(r'\s+', ' ', s).strip()
+
+def purpose(r):
+    d = clean_brief(str(r.get('description') or ''))
+    if len(d) >= 24 and not re.match(r'^(a |an |the )?(simple|basic|awesome|my|test|demo|sample)\b', d, re.I):
+        return d[:110]
+    f = clean_brief(str(r.get('first_para') or ''))
+    if len(f) >= 24:
+        return f[:110]
+    return opening(r)[:110]
+
+def readme_signature(r):
+    s = ' '.join(str(r.get(k) or '') for k in ('title','description','first_para'))[:220]
+    s = re.sub(r'[^a-z0-9]+',' ',s.lower()).strip()
+    return hashlib.md5(s.encode('utf-8')).hexdigest() if s else ''
+
 def deep_adopt(r):
     sec = r.get('sections') or {}; q = int(r.get('_quality') or 0); bits = []
     if r.get('logo'): bits.append('the centered identity mark gives the opening a clear anchor')
@@ -268,7 +291,7 @@ def compact(r, cat):
       'shots': r.get('screenshots'), 'inst': bool((r.get('sections') or {}).get('install')),
       'use': bool((r.get('sections') or {}).get('usage')), 'feat': bool((r.get('sections') or {}).get('features')),
       'lic': bool((r.get('sections') or {}).get('license') or r.get('license_mention')), 'toc': bool(r.get('toc')),
-      'ex': (r.get('excerpt') or '')[:120], 'title': (r.get('title') or '')[:80],
+      'ex': (r.get('excerpt') or '')[:120], 'title': (r.get('title') or '')[:80], 'purp': purpose(r)[:110],
     }
 
 def relevant(c, r):
@@ -327,15 +350,32 @@ def main():
             elif relevant('10', r):
                 cat = '10'
             else:
-                cat = '25' if quality(r) >= 60 else None
-        if cat == '25' and quality(r) < 60:
-            cat = None
+                # Category 25 is a quality-ranked fallback for repositories
+                # that do not fit a product category. It is disclosed as a
+                # fallback, not described as editorial curation, and uses a
+                # high threshold plus promo/duplicate rejection.
+                cat = '25' if (quality(r) >= 75 and not is_promo(r)) else None
+        if cat == '25':
+            if quality(r) < 75 or is_promo(r):
+                cat = None
         r['_cat'] = cat
         r['_quality'] = quality(r)
     recs = [r for r in recs if r.get('_cat')]
     by = collections.defaultdict(list)
     for r in recs: by[r['_cat']].append(r)
     for c in by: by[c].sort(key=lambda r: (-int(r.get('_quality') or 0), -(r.get('stars') or 0), r['repo']))
+    # Category 25 must not contain multiple copies of the same README. Keep
+    # the highest-scoring copy of each normalised opening/excerpt.
+    seen25 = set()
+    kept25 = []
+    for r in by.get('25', []):
+        sig = readme_signature(r)
+        if sig and sig in seen25:
+            continue
+        if sig:
+            seen25.add(sig)
+        kept25.append(r)
+    by['25'] = kept25
     selected=[]; used=set(); sel_by=collections.defaultdict(list)
     # quota fill: 10k each in priority order
     for c in PRIORITY:
@@ -378,7 +418,7 @@ def main():
             sec = r.get('sections') or {}
             layout = f"{r.get('heading_count',0)}h/{r.get('code_blocks',0)}c/{r.get('tables',0)}t"
             tags = '; '.join(secondary(r).split('; ')[:3])[:55]
-            w.writerow([r['repo'], f"https://github.com/{r['repo']}", r.get('readme_url',''), f"{r['_cat']} {SHORT[r['_cat']]}", tags, opening(r)[:70], (r.get('language') or 'unknown')[:18], maturity(r)[:20], opening(r)[:70], boolv(r.get('logo')), r.get('badge_count',0), r.get('screenshots',0), boolv(sec.get('features')), boolv(sec.get('install')), boolv(sec.get('usage')), boolv(sec.get('docs')), boolv(sec.get('troubleshooting')), boolv(sec.get('contributing')), boolv(sec.get('license') or r.get('license_mention')), layout, finding(r)[:90], ref_ok(r), adoption(r)[:70], source(r)])
+            w.writerow([r['repo'], f"https://github.com/{r['repo']}", r.get('readme_url',''), f"{r['_cat']} {SHORT[r['_cat']]}", tags, purpose(r)[:110], (r.get('language') or 'unknown')[:18], maturity(r)[:20], opening(r)[:70], boolv(r.get('logo')), r.get('badge_count',0), r.get('screenshots',0), boolv(sec.get('features')), boolv(sec.get('install')), boolv(sec.get('usage')), boolv(sec.get('docs')), boolv(sec.get('troubleshooting')), boolv(sec.get('contributing')), boolv(sec.get('license') or r.get('license_mention')), layout, finding(r)[:90], ref_ok(r), adoption(r)[:70], source(r)])
     # ---------------- JSONL ----------------
     db_path = os.path.join(ROOT, 'README_RESEARCH_DATABASE.jsonl')
     with open(db_path, 'w', encoding='utf-8') as f:
@@ -409,6 +449,8 @@ def main():
           'alt_text_pct': round(pct(sum(1 for r in arr if int(r.get('screenshots') or 0)>0 and float(r.get('alt_text_ratio') or 0)>=0.8), d),1),
         }
     total = len(selected)
+    live_selected = sum(1 for r in selected if source(r)=='github-live')
+    stack_selected = sum(1 for r in selected if source(r)=='stack-v3')
     total_stats = {
       'inspected_corpus': opened_total, 'selected_total': total, 'gap': max(0,250000-total), 'live_opened': live_opened, 'stack_opened': stack_opened, 'unique_repos': len({r['repo'] for r in selected}),
       'categories_met': sum(1 for c in PRIORITY if stats[c]['quota_met']),
@@ -463,8 +505,8 @@ def main():
         f.write('# README research statistics\n\n')
         f.write('## Method and denominators\n\n')
         f.write(f'- **{total:,}** selected READMEs were actually inspected and parsed. Every percentage below uses that inspected set as its denominator; no search-result totals are used.\n')
-        f.write(f'- Opened README content: **{opened_total:,}** ({live_opened:,} live GitHub fetches plus {stack_opened:,} Stack v3 snapshot READMEs). {len(recs):,} passed the category/evidence rules and form the counted set; {opened_total-len(recs):,} did not and were not forced into a quota.\n')
-        f.write(f'- Candidate discovery: 488,746 public active repositories from the Powerset GitHub corpus; 291,462 candidates were selected. {sum(1 for r in recs if source(r)=="github-live"):,} live GitHub READMEs and {sum(1 for r in recs if source(r)=="stack-v3"):,} Stack v3 snapshot READMEs passed the content checks and category rules.\n')
+        f.write(f'- Opened README content: **{opened_total:,}** ({live_opened:,} live GitHub fetches plus {stack_opened:,} Stack v3 snapshot READMEs). {total:,} passed the category/evidence rules and form the counted set; {opened_total-total:,} did not and were not forced into a quota.\n')
+        f.write(f'- Candidate discovery: 488,746 public active repositories from the Powerset GitHub corpus; 291,462 candidates were selected. {live_selected:,} live GitHub READMEs and {stack_selected:,} Stack v3 snapshot READMEs passed the content checks and category rules.\n')
         f.write('- Parsing: raw README content, up to 500 KB, with Markdown headings, images, badges, tables, code fences, links, and section-name matching. Live records required HTTP 200 and at least 40 bytes; Stack v3 records required a real README file body of at least 40 bytes in the public snapshot.\n')
         f.write('- Structural detection is a heuristic over the actual file; it does not prove visual quality. Deep analyses add the qualitative layer.\n')
         f.write('- Percentages are rounded to one decimal. Medians are computed over the selected set unless a category is named.\n\n')

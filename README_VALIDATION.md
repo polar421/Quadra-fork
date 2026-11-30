@@ -8,7 +8,7 @@ Validation date: 2026-11-30 UTC. Scope: the root `README.md`, its six local imag
 |---|---|
 | Markdown lint (GitHub-compatible rules; line length, inline HTML, emphasis headings, and logo-first first line intentionally allowed) | **Pass, 0 issues** |
 | `cmark` parse | **Pass, exit 0** |
-| GitHub Markdown API (`POST /markdown`, GFM) | **HTTP 200**, 22,984-byte HTML |
+| GitHub Markdown API (`POST /markdown`, GFM) | **HTTP 200**, 23,052-byte HTML |
 | Rendered tables | **2** |
 | Rendered images | **11** (6 local images, 5 badges) |
 | GitHub alert block | **1** rendered alert block (3 matching alert classes) |
@@ -37,7 +37,7 @@ The README uses relative paths for its own images, so they render in the reposit
 | `docs/readme/quadra-icon.png` | 512×512 | 106,170 | Header app icon |
 | `docs/readme/home.png` | 1275×975 | 95,504 | Home screenshot |
 | `docs/readme/settings.png` | 1275×975 | 151,577 | Settings screenshot |
-| `docs/readme/servers.jpg` | 760×534 | 64,912 | Readable Servers crop in preview mode |
+| `docs/readme/servers.jpg` | 485×330 | 42,600 | Panel-focused Servers crop in preview mode; links to the full capture |
 | `docs/readme/overlay-preview.jpg` | 1400×534 | 118,590 | Full overlay capture, explicitly labelled preview data and shown in a collapsible block |
 | `docs/readme/themes.jpg` | 1400×893 | 232,086 | Eight-palette preview comparison |
 
@@ -61,7 +61,7 @@ The fork is private. Anonymous `github.com/polar421/Quadra-fork/...` requests re
 
 ## Rendering review
 
-The README was rendered through GitHub's Markdown API and inspected in a local page at 1,280 px and 390 px. At 1,280 px the document is 1,265 px wide, so there is no horizontal scrollbar. At 390 px the document is 375 px wide; the Servers crop is 347×244 rather than the 347×132 five-panel thumbnail, so its panel text is readable. Both tables fit at 347 px with internal scrolling enabled, the full-overlay block is collapsed, and the contents block is collapsed by default. The five badges wrap naturally rather than forcing the page wider.
+The README was rendered through GitHub's Markdown API and inspected in a local page at 1,280 px and 390 px. At 1,280 px the document is 1,265 px wide, so there is no horizontal scrollbar. At 390 px the document is 375 px wide; the Servers crop is 347×236 rather than the 347×132 five-panel thumbnail, so the panel labels are larger and the image links to the full capture. Both tables fit at 347 px with internal scrolling enabled, the full-overlay block is collapsed, and the contents block is collapsed by default. The five badges wrap naturally rather than forcing the page wider.
 
 This is a browser rendering of GitHub's Markdown output with repository-relative image paths, not a screenshot of the private GitHub page or the GitHub mobile app. That distinction is deliberate: the live GitHub page requires authentication.
 
@@ -79,11 +79,11 @@ This is a browser rendering of GitHub's Markdown output with repository-relative
 The research output is generated from parsed README content, not from search listings. The final cross-check found:
 
 - **255,988** actual READMEs opened and parsed (42,844 live GitHub fetches plus 213,144 Stack v3 snapshot files).
-- **99,647** READMEs passed the category/evidence rules and form the counted inventory.
-- **99,647 CSV rows**, **99,647 unique repository URLs**, and **99,647 database records** with matching unique repository identities.
+- **98,609** READMEs passed the category/evidence rules and form the counted inventory.
+- **98,609 CSV rows**, **98,609 unique repository URLs**, and **98,609 database records** with matching unique repository identities.
 - **0** missing README URLs, **0** missing primary categories, **0** invalid category codes, and **0** category-total mismatches against the coverage JSON.
-- **25** category sections and **99,647** repository bullets in the human-readable inventory.
+- **25** category sections and **98,609** repository bullets in the human-readable inventory.
 - **1,250** deep-analysis sections (50 per category).
-- **2/25** categories reached 10,000; **23/25** are explicit shortfalls. Category 25 is restricted to 1,232 quality-gated examples, not a fallback bucket. The total counted inventory is 99,647 against the 250,000 requirement, a 150,353 gap. The 255,988 opened READMEs are not presented as 255,988 quota-qualified repositories.
+- **2/25** categories reached 10,000; **23/25** are explicit shortfalls. Category 25 is restricted to **194** quality-gated examples (score >= 75, promotional/duplicate READMEs rejected) and is disclosed as a quality-ranked fallback, not editorial curation. The total counted inventory is 98,609 against the 250,000 requirement, a 151,391 gap. The 255,988 opened READMEs are not presented as 255,988 quota-qualified repositories.
 
 The authoritative quota table and machine-readable counts are `README_RESEARCH_COVERAGE.md` and `README_RESEARCH_COVERAGE.json`. The open continuation leads are in `README_RESEARCH_LEADS.jsonl`.
