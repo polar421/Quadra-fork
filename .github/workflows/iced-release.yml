@@ -156,7 +156,7 @@ jobs:
           gh release create "$TAG" \
             --draft \
             --verify-tag \
-            --title "Quadra $VERSION — iced overlay fork build" \
+            --title "Quadra $VERSION" \
             --generate-notes
 
       - name: Upload the AppImage and SHA256SUMS
@@ -177,7 +177,4 @@ jobs:
           fi
 
       - name: Publish the release
-        run: |
-          if [ "$(gh release view "$TAG" --json isDraft --jq '.isDraft')" = "true" ]; then
-            gh release edit "$TAG" --draft=false
-          fi
+        run: gh release edit "$TAG" --draft=false
