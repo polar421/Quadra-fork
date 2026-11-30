@@ -18,7 +18,7 @@ Validation date: 2026-11-30 UTC. Scope: the root `README.md`, its six local imag
 | External non-fork links | **9/9 HTTP 200** |
 | Fork links from an unauthenticated browser | **HTTP 404** because the fork is private; every referenced Git ref/path was verified on the SSH remote instead |
 | Broken links | **0** |
-| Desktop layout (1,280 px) | No horizontal overflow: document 1,265 px, primary images 1,012 px (overlay crop 760 px), tables 788/1,012 px |
+| Desktop layout (1,280 px) | No horizontal overflow: document 1,265 px, primary images 1,012 px (Servers crop 485 px), tables 788/1,012 px |
 | Narrow layout (390 px) | No horizontal overflow: document 375 px, images 347 px, tables 347 px; contents collapsed by default |
 | `cargo fmt --all -- --check` | **Pass** |
 | `cargo test -p quadra-overlay --quiet` | **Pass, 46 tests** |
