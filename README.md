@@ -2,7 +2,7 @@
   <img src="docs/readme/quadra-icon.png" alt="Quadra app icon" width="112">
 </p>
 
-<h1 align="center">Quadra <sub>personal fork</sub></h1>
+<h1 align="center">Quadra personal fork</sub></h1>
 
 <p align="center">
   A native Linux bootstrapper for the macOS Roblox Player and Roblox Studio clients,<br>
