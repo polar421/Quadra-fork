@@ -1,6 +1,6 @@
 # README research coverage
 
-**255,988 actual READMEs were opened and parsed** (42,844 live GitHub fetches plus 213,144 README files from the public Stack v3 snapshot). **134,319** of those passed the category relevance and evidence rules and form the counted inventory. Only actual README content is counted; search listings, descriptions, and summaries are not.
+**255,988 actual READMEs were opened and parsed** (42,844 live GitHub fetches plus 213,144 README files from the public Stack v3 snapshot). **99,647** of those passed the category relevance and evidence rules and form the counted inventory. Only actual README content is counted; search listings, descriptions, and summaries are not.
 
 | Research category | Required | Actually inspected | Remaining | Status |
 |---|---:|---:|---:|---|
@@ -28,13 +28,13 @@
 | 22 — Mobile applications and cross-platform mobile software | 10,000 | 3,942 | 6,058 | **shortfall** |
 | 23 — AI, machine learning, local AI, and assistant applications | 10,000 | 3,402 | 6,598 | **shortfall** |
 | 24 — Self-hosted applications, server management, and infrastructure tools | 10,000 | 2,415 | 7,585 | **shortfall** |
-| 25 — Exceptional README examples, documentation projects, and open-source presentation | 10,000 | 35,904 | 0 | met |
-| **Total unique repositories** | **250,000** | **134,319** | **115,681** | **shortfall** |
+| 25 — Exceptional README examples, documentation projects, and open-source presentation | 10,000 | 1,232 | 8,768 | **shortfall** |
+| **Total unique repositories** | **250,000** | **99,647** | **150,353** | **shortfall** |
 
-- Categories meeting 10,000: **3 / 25**.
-- Categories below 10,000: **22 / 25**. The gaps are ecosystem/discovery limits, not estimated or padded counts.
+- Categories meeting 10,000: **2 / 25**.
+- Categories below 10,000: **23 / 25**. The gaps are ecosystem/discovery limits, not estimated or padded counts.
 - Deep analyses completed: **1,250** (target 1,250; 50 strongest per category where available).
-- Source snapshot and parsing limitations: 255,988 READMEs opened; 134,319 passed relevance/evidence rules. 404s, private/deleted repositories, branch failures, non-text responses, and READMEs with no defensible category were excluded rather than padded into a quota.
+- Source snapshot and parsing limitations: 255,988 READMEs opened; 99,647 passed relevance/evidence rules. 404s, private/deleted repositories, branch failures, non-text responses, and READMEs with no defensible category were excluded rather than padded into a quota.
 
 ## Shortfalls and what remains
 
@@ -60,6 +60,7 @@
 - **22 Mobile applications and cross-platform mobile software**: 3,942 / 10,000; 6,058 remaining. The public active-repository corpus and GitHub topic/search caps did not yield enough genuinely related, accessible READMEs in this pass. Do not treat the category as complete.
 - **23 AI, machine learning, local AI, and assistant applications**: 3,402 / 10,000; 6,598 remaining. The public active-repository corpus and GitHub topic/search caps did not yield enough genuinely related, accessible READMEs in this pass. Do not treat the category as complete.
 - **24 Self-hosted applications, server management, and infrastructure tools**: 2,415 / 10,000; 7,585 remaining. The public active-repository corpus and GitHub topic/search caps did not yield enough genuinely related, accessible READMEs in this pass. Do not treat the category as complete.
+- **25 Exceptional README examples, documentation projects, and open-source presentation**: 1,232 / 10,000; 8,768 remaining. The public active-repository corpus and GitHub topic/search caps did not yield enough genuinely related, accessible READMEs in this pass. Do not treat the category as complete.
 
 ## Machine-readable file
 

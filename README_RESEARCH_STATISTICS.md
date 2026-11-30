@@ -2,9 +2,9 @@
 
 ## Method and denominators
 
-- **134,319** selected READMEs were actually inspected and parsed. Every percentage below uses that inspected set as its denominator; no search-result totals are used.
-- Opened README content: **255,988** (42,844 live GitHub fetches plus 213,144 Stack v3 snapshot READMEs). 134,319 passed the category/evidence rules and form the counted set; 121,669 did not and were not forced into a quota.
-- Candidate discovery: 488,746 public active repositories from the Powerset GitHub corpus; 291,462 candidates were selected. 42,024 live GitHub READMEs and 92,295 Stack v3 snapshot READMEs passed the content checks and category rules.
+- **99,647** selected READMEs were actually inspected and parsed. Every percentage below uses that inspected set as its denominator; no search-result totals are used.
+- Opened README content: **255,988** (42,844 live GitHub fetches plus 213,144 Stack v3 snapshot READMEs). 99,647 passed the category/evidence rules and form the counted set; 156,341 did not and were not forced into a quota.
+- Candidate discovery: 488,746 public active repositories from the Powerset GitHub corpus; 291,462 candidates were selected. 39,670 live GitHub READMEs and 59,977 Stack v3 snapshot READMEs passed the content checks and category rules.
 - Parsing: raw README content, up to 500 KB, with Markdown headings, images, badges, tables, code fences, links, and section-name matching. Live records required HTTP 200 and at least 40 bytes; Stack v3 records required a real README file body of at least 40 bytes in the public snapshot.
 - Structural detection is a heuristic over the actual file; it does not prove visual quality. Deep analyses add the qualitative layer.
 - Percentages are rounded to one decimal. Medians are computed over the selected set unless a category is named.
@@ -13,19 +13,19 @@
 
 | Signal | Numerator | Denominator | Result |
 |---|---:|---:|---:|
-| README has at least one screenshot | 23,774 | 134,319 | 17.7% |
-| README has a logo/banner | 27,938 | 134,319 | 20.8% |
-| README has at least one badge | 30,759 | 134,319 | 22.9% |
-| README has a table of contents | 7,791 | 134,319 | 5.8% |
-| README has an install section | 51,310 | 134,319 | 38.2% |
-| README has a usage section | 41,639 | 134,319 | 31.0% |
-| README has a features section | 26,192 | 134,319 | 19.5% |
-| README has a license section or license mention | 37,744 | 134,319 | 28.1% |
-| README has troubleshooting/FAQ | 14,103 | 134,319 | 10.5% |
-| README has contributing guidance | 15,850 | 134,319 | 11.8% |
-| README links to technical documentation | 20,148 | 134,319 | 15.0% |
-| Median README length | — | 134,319 | 257 words |
-| Mean README length | — | 134,319 | 659 words |
+| README has at least one screenshot | 18,435 | 99,647 | 18.5% |
+| README has a logo/banner | 23,018 | 99,647 | 23.1% |
+| README has at least one badge | 25,111 | 99,647 | 25.2% |
+| README has a table of contents | 5,281 | 99,647 | 5.3% |
+| README has an install section | 34,677 | 99,647 | 34.8% |
+| README has a usage section | 27,303 | 99,647 | 27.4% |
+| README has a features section | 19,531 | 99,647 | 19.6% |
+| README has a license section or license mention | 29,396 | 99,647 | 29.5% |
+| README has troubleshooting/FAQ | 11,958 | 99,647 | 12.0% |
+| README has contributing guidance | 12,655 | 99,647 | 12.7% |
+| README links to technical documentation | 14,449 | 99,647 | 14.5% |
+| Median README length | — | 99,647 | 256 words |
+| Mean README length | — | 99,647 | 728 words |
 
 ## Per-category findings
 
@@ -55,7 +55,7 @@
 | 22 | 3,942 | 4.7% | 4.9% | 5.4% | 1.1% | 9.9% | 7.7% | 3.3% | 6.7% | 1.9% | 32 |
 | 23 | 3,402 | 2.1% | 3.0% | 7.4% | 1.4% | 10.2% | 11.8% | 3.8% | 6.6% | 1.1% | 43 |
 | 24 | 2,415 | 2.5% | 6.7% | 12.8% | 2.4% | 13.5% | 14.4% | 3.0% | 10.4% | 3.4% | 35 |
-| 25 | 35,904 | 16.9% | 15.5% | 17.6% | 8.2% | 49.6% | 42.8% | 21.3% | 26.0% | 7.5% | 270 |
+| 25 | 1,232 | 56.0% | 46.4% | 57.8% | 30.0% | 97.3% | 84.6% | 72.4% | 79.5% | 44.9% | 860 |
 
 ## What the numbers support
 
