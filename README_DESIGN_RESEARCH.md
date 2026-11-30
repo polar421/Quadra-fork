@@ -2,7 +2,7 @@
 
 ## What was studied
 
-134,319 actual READMEs across 25 categories, with 1,250 deep analyses (up to 50 per category). The study looked at opening presentation, branding, badges, screenshots, feature organization, installation, technical explanation, navigation, contribution guidance, licensing, and mobile-readable structure.
+99,647 actual READMEs across 25 categories, with 1,250 deep analyses (up to 50 per category). The study looked at opening presentation, branding, badges, screenshots, feature organization, installation, technical explanation, navigation, contribution guidance, licensing, and mobile-readable structure.
 
 ## Strongest recurring patterns
 
@@ -12,15 +12,15 @@ The strongest READMEs answer three questions before the first long paragraph: wh
 
 ### 2. Screenshot captions that tell the truth
 
-17.7% of inspected READMEs had at least one screenshot. The best examples caption the state shown. Quadra has both live-data and preview-data paths, so the README explicitly labels the overlay capture as `--preview` sample data rather than implying a live match was captured.
+18.5% of inspected READMEs had at least one screenshot. The best examples caption the state shown. Quadra has both live-data and preview-data paths, so the README explicitly labels the overlay capture as `--preview` sample data rather than implying a live match was captured.
 
 ### 3. Installation first, then depth
 
-38.2% of inspected READMEs had an install section. Strong projects give the shortest working path, then separate source builds, distribution packaging, and platform requirements. Quadra separates the upstream installer from the fork build and makes the buildable branch explicit.
+34.8% of inspected READMEs had an install section. Strong projects give the shortest working path, then separate source builds, distribution packaging, and platform requirements. Quadra separates the upstream installer from the fork build and makes the buildable branch explicit.
 
 ### 4. Feature groups with status language
 
-19.5% had a feature section. The most useful ones distinguish implemented, experimental, and not-provided behaviour. Quadra keeps live-data prerequisites, compositor-dependent behaviour, preview mode, and unsupported platforms in a dedicated status section instead of presenting everything as equally finished.
+19.6% had a feature section. The most useful ones distinguish implemented, experimental, and not-provided behaviour. Quadra keeps live-data prerequisites, compositor-dependent behaviour, preview mode, and unsupported platforms in a dedicated status section instead of presenting everything as equally finished.
 
 ### 5. Repository maps for non-standard layouts
 
@@ -28,11 +28,11 @@ A fork with two branches and a workspace snapshot needs a map. Quadra explains `
 
 ### 6. Limitations are part of trust
 
-Only 10.5% of inspected READMEs had a troubleshooting or FAQ section. The strongest examples state known limits near the claims they qualify. Quadra keeps the KWin requirement, Wayland placement, blur fallback, browser-panel fallback, and live-data preconditions visible.
+Only 12.0% of inspected READMEs had a troubleshooting or FAQ section. The strongest examples state known limits near the claims they qualify. Quadra keeps the KWin requirement, Wayland placement, blur fallback, browser-panel fallback, and live-data preconditions visible.
 
 ### 7. License and attribution are navigable
 
-28.1% had a license section or explicit license mention. Quadra makes GPL-3.0-only, the third-party notices, and the Roblox/Fishstrap non-affiliation statements easy to reach from the README.
+29.5% had a license section or explicit license mention. Quadra makes GPL-3.0-only, the third-party notices, and the Roblox/Fishstrap non-affiliation statements easy to reach from the README.
 
 ## What Quadra deliberately does not copy
 

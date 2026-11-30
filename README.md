@@ -65,23 +65,28 @@ Quadra is a Linux application. It is not an official Roblox product, is not affi
 
 The overlay is a separate transparent native window, not an injected Roblox plugin. Its live panels show loading, empty, and error states instead of inventing values. Servers and Badges only have data after a confirmed game join in Quadra's log.
 
-<p align="center">
-  <img src="docs/readme/overlay-preview.jpg" alt="Quadra overlay with Servers, Badges, Games, Notes, and Settings panels" width="100%">
-</p>
+![Quadra overlay Servers panel in preview mode, with the preview-data label visible](docs/readme/servers.jpg)
 
-*Overlay capture in `--preview` mode. The preview dataset is sample data, not a live match or a claim that every live panel was populated on the capture host; the normal build uses the live sources described in [`overlay/README.md`](https://github.com/polar421/Quadra-fork/blob/iced-ui/overlay/README.md).*
+*Servers panel in `--preview` mode, cropped for readability. The preview label and the sample dataset are real parts of the capture; this is not a live match. The normal build uses the live sources described in [`overlay/README.md`](https://github.com/polar421/Quadra-fork/blob/iced-ui/overlay/README.md).*
+
+<details>
+<summary><strong>Full overlay layout</strong> (Servers, Badges, Games, Notes, Settings)</summary>
+
+![Full overlay layout in preview mode](docs/readme/overlay-preview.jpg)
+
+</details>
 
 ## Screenshots
 
 ### Settings
 
-Settings keeps the existing Quadra areas: General, Mods, VR, and Advanced. This build adds the iced appearance and overlay controls.
+Settings keeps the existing Quadra areas: General, Mods, VR, and Advanced. This is the iced Settings surface; the overlay-specific controls are documented below.
 
 ![Settings page with General, Mods, VR, and Advanced tabs](docs/readme/settings.png)
 
 ### Themes
 
-The overlay ships with a theme picker and eight built-in palettes. The capture below compares the palettes in the overlay Settings panel.
+The overlay has a theme picker and eight built-in palettes. This `--preview` capture compares them in the overlay Settings panel; the images are sample data, not a live match.
 
 ![Eight overlay palettes shown in the Settings panel](docs/readme/themes.jpg)
 
@@ -226,6 +231,8 @@ cargo fmt --check
 cargo clippy --all-targets --locked -- -D warnings
 cargo test --locked
 ```
+
+The CI workflow is the source of truth for these checks; run them in a clean checkout when diagnosing a failure.
 
 The overlay tests can be run separately:
 

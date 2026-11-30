@@ -78,7 +78,7 @@ The live fetch used a bounded thread pool and checkpointed JSONL output. Failed 
 ## Actual exclusions and limits
 
 - **No complete GitHub census.** The public Powerset active-repository snapshot is the main discovery frame, not all public repositories. Niche ecosystems are therefore underrepresented.
-- **The Stack supplement is a snapshot sample.** It is not a live GitHub query and it covers only 25 of 8,192 shards. Its 213,144 opened READMEs are real content, but its repository sample is not a census. In total, 121,669 opened READMEs (120,849 Stack plus 820 live) did not pass a defensible category/evidence rule and were not forced into a quota.
+- **The Stack supplement is a snapshot sample.** It is not a live GitHub query and it covers only 25 of 8,192 shards. Its 213,144 opened READMEs are real content, but its repository sample is not a census. In total, 156,341 opened READMEs (153,167 Stack plus 3,174 live) did not pass a defensible category/evidence rule and were not forced into a quota.
 - **No authenticated bulk search.** Unauthenticated GitHub REST search is capped and rate-limited; GitHub HTML search is also capped. The 1,000-result ceiling prevents exhaustive topic discovery through one query.
 - **Topic pagination ceiling.** `/topics/roblox?page=80` returned HTTP 404 after page 50 worked. Topic pages are a cross-check, not a complete enumeration.
 - **Missing READMEs.** Many repositories have no README at a supported path, a private/deleted repository, a non-text README, or a README smaller than 40 bytes. These were excluded rather than counted.
@@ -87,11 +87,16 @@ The live fetch used a bounded thread pool and checkpointed JSONL output. Failed 
 - **No claim that the sample represents all GitHub.** Statistics describe the selected inspected set only, with denominators stated in `README_RESEARCH_STATISTICS.md`.
 - **Screenshots are product evidence, not live-session proof.** The overlay capture is from `--preview`; its caption says so. The README does not present preview data as a live match.
 
+## Continuation pipeline
+
+The three scripts that fetched, extracted, and generated this corpus are committed in [`README_RESEARCH_PIPELINE/`](README_RESEARCH_PIPELINE/README.md). They document the quality gates and the exact commands; the large external inputs (Powerset candidate export and Stack shards) are not committed.
+
 ## Checkpoint / continuation notes
 
 - Discovery corpus: 488,746 unique public repository rows; 291,462 candidates selected for README fetching.
 - Actual READMEs opened and parsed: **255,988** (42,844 live, 213,144 Stack v3 snapshot).
-- Counted inventory after category/evidence rules: **134,319** distinct repositories; 3 of 25 categories meet their independent 10,000 quota. The exact shortfalls are in `README_RESEARCH_COVERAGE.json` (`totals.selected_total`, `totals.categories_met`, per-category counts).
-- This is not a completed 250,000 counted inventory. The remaining gap is 115,681 repositories; it is recorded, not padded. The 255,988 opened READMEs are the evidence base; they are not a claim that every opened repository belongs in one of the 25 quotas.
+- Counted inventory after category/evidence rules: **99,647** distinct repositories; **2 of 25** categories meet their independent 10,000 quota. The exact shortfalls are in `README_RESEARCH_COVERAGE.json` (`totals.selected_total`, `totals.categories_met`, per-category counts).
+- This is not a completed 250,000 counted inventory. The remaining gap is **150,353** repositories; it is recorded, not padded. The 255,988 opened READMEs are the evidence base; they are not a claim that every opened repository belongs in one of the 25 quotas.
+- Category 25 is deliberately restricted to quality >= 60 and 1,232 repositories; the earlier broad fallback was removed because it was padding. Category 25 is therefore a shortfall, not a met quota.
 - Short categories and next discovery actions: see `README_RESEARCH_COVERAGE.md` and `README_RESEARCH_LEADS.jsonl`.
 - The raw 40M metadata shards, the 291k candidate file, and the inspection checkpoints live under `/tmp/quadra-research` and are intentionally not committed. The committed deliverables contain the selected inventory and the reproducible method, not a copy of unrelated README text.
