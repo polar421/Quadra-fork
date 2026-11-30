@@ -65,9 +65,9 @@ Quadra is a Linux application. It is not an official Roblox product, is not affi
 
 The overlay is a separate transparent native window, not an injected Roblox plugin. Its live panels show loading, empty, and error states instead of inventing values. Servers and Badges only have data after a confirmed game join in Quadra's log.
 
-![Quadra overlay Servers panel in preview mode, with the preview-data label visible](docs/readme/servers.jpg)
+[![Quadra overlay Servers panel in preview mode, with the preview-data label visible](docs/readme/servers.jpg)](docs/readme/overlay-preview.jpg)
 
-*Servers panel in `--preview` mode, cropped for readability. The preview label and the sample dataset are real parts of the capture; this is not a live match. The normal build uses the live sources described in [`overlay/README.md`](https://github.com/polar421/Quadra-fork/blob/iced-ui/overlay/README.md).*
+*Servers panel in `--preview` mode, cropped to the panel so the labels are larger than in the full five-panel capture. Tap or click the image for the full layout. The preview label and the sample dataset are real parts of the capture; this is not a live match. The normal build uses the live sources described in [`overlay/README.md`](https://github.com/polar421/Quadra-fork/blob/iced-ui/overlay/README.md).*
 
 <details>
 <summary><strong>Full overlay layout</strong> (Servers, Badges, Games, Notes, Settings)</summary>

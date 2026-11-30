@@ -21655,24 +21655,6 @@ highs.
 
 ## 25 — Exceptional README examples, documentation projects, and open-source presentation
 
-### [t0mer/broadlinkmanager-docker](https://github.com/t0mer/broadlinkmanager-docker) — quality 100 · github-live
-
-**Opening.** Please :star: this repo if you find it useful
-
-**Structure.** 47 headings, 13 fenced code blocks, 58 table rows. Headings: BroadlinkManager ![Docker Pulls](https://img.shields.io/docker/pulls/techblog/broadlinkmanager.svg) / Table of Contents / Features / Screenshots / Devices — Dark Mode / Devices — Light Mode / Saved Codes / RF Code Generator
-
-**Visual system.** Logo/banner: yes; badges: 3; screenshot cues: 9; image alt-text ratio: 1.0. Screenshot alts: Devices Dark / Devices Light / Saved Codes / RF Code Generator
-
-**Installation and use.** Install section: yes; usage section: yes; documentation link: yes; platform/requirements: yes. Detected commands (context not verified): docker run -d \ | git clone https://github.com/t0mer/broadlinkmanager-docker.git | npm ci
-
-**Navigation and trust.** Contents/TOC: yes; troubleshooting: yes; contribution guidance: yes; licence presentation: yes; privacy/security section: yes.
-
-**Desktop/mobile risk.** multiple images will dominate a 390 px column; wide tables need an overflow strategy. This is a structural heuristic; the example was not browser-rendered here.
-
-**Adopt for Quadra.** The centered identity mark gives the opening a clear anchor; the screenshot-led proof should be captioned with the exact state shown; show a short copy-paste command and state where to run it; the table of contents makes a long README skimmable.
-
-**Do not copy.** nothing structurally harmful; adapt rather than copy the wording.
-
 ### [PavanBollepalli/MovieSphere](https://github.com/PavanBollepalli/MovieSphere) — quality 100 · stack-v3
 
 **Opening.** Discover, Search, and Explore Movies Like Never Before
@@ -21698,24 +21680,6 @@ highs.
 **Structure.** 31 headings, 14 fenced code blocks, 57 table rows. Headings: AI-guided, all-in-one toolkit for authorized security testing / Contents / Why hackingtool / Tool Categories / Installation / From source with pipx (recommended) / 1 — get the code / 2 — install it onto your PATH (isolated venv, no system Python touched)
 
 **Visual system.** Logo/banner: yes; badges: 23; screenshot cues: 5; image alt-text ratio: 1.0. Screenshot alts: hackingtool interactive TUI: categories with live tool counts, type to search all tools, / opens the command palette / typing @ in the hackingtool console completes tool names / hackingtool /help quick reference card / hackingtool /ai — pick a common task or describe your own
-
-**Installation and use.** Install section: yes; usage section: yes; documentation link: yes; platform/requirements: no. Detected commands (context not verified): git clone https://github.com/Z4nzu/hackingtool.git | brew install pipx && pipx ensurepath | uv tool install .        # installs the `hackingtool` executable on your PATH
-
-**Navigation and trust.** Contents/TOC: yes; troubleshooting: yes; contribution guidance: yes; licence presentation: yes; privacy/security section: yes.
-
-**Desktop/mobile risk.** multiple images will dominate a 390 px column; wide tables need an overflow strategy. This is a structural heuristic; the example was not browser-rendered here.
-
-**Adopt for Quadra.** The centered identity mark gives the opening a clear anchor; the screenshot-led proof should be captioned with the exact state shown; show a short copy-paste command and state where to run it; the table of contents makes a long README skimmable.
-
-**Do not copy.** the 23-badge wall competes with the product.
-
-### [revanmalang/Hack-Tool](https://github.com/revanmalang/Hack-Tool) — quality 97 · github-live
-
-**Opening.** AI-guided, all-in-one toolkit for authorized security testing
-
-**Structure.** 31 headings, 14 fenced code blocks, 57 table rows. Headings: AI-guided, all-in-one toolkit for authorized security testing / Contents / Why hackingtool / Tool Categories / Installation / From source with pipx (recommended) / 1 — get the code / 2 — install it onto your PATH (isolated venv, no system Python touched)
-
-**Visual system.** Logo/banner: yes; badges: 23; screenshot cues: 5; image alt-text ratio: 1.0. Screenshot alts: hackingtool console: banner with live system readout and the / command palette / typing @ in the hackingtool console completes tool names / hackingtool /help quick reference card / hackingtool /ai — pick a common task or describe your own
 
 **Installation and use.** Install section: yes; usage section: yes; documentation link: yes; platform/requirements: no. Detected commands (context not verified): git clone https://github.com/Z4nzu/hackingtool.git | brew install pipx && pipx ensurepath | uv tool install .        # installs the `hackingtool` executable on your PATH
 
@@ -22554,6 +22518,42 @@ highs.
 **Adopt for Quadra.** The centered identity mark gives the opening a clear anchor; the screenshot-led proof should be captioned with the exact state shown; show a short copy-paste command and state where to run it; put known limits and recovery steps near the claims they qualify.
 
 **Do not copy.** nothing structurally harmful; adapt rather than copy the wording.
+
+### [malkarabhijit/angular7](https://github.com/malkarabhijit/angular7) — quality 84 · stack-v3
+
+**Opening.** Example app with Angular 7 + Angular CLI + Angular Material + Firebase
+
+**Structure.** 12 headings, 2 fenced code blocks, 0 table rows. Headings: Example app with Angular 7 + Angular CLI + Angular Material + Firebase / [LIVE DEMO](http://angularexampleapp.com/) / Table of Contents / Getting started / Usage / Features / Docker / Travis CI
+
+**Visual system.** Logo/banner: yes; badges: 8; screenshot cues: 4; image alt-text ratio: 1.0. Screenshot alts: dependency Status / devDependency Status / peerDependencies Status / Demo example
+
+**Installation and use.** Install section: yes; usage section: yes; documentation link: no; platform/requirements: no. Detected commands (context not verified): npm install | npm start | npm i                    | Install dependencies
+
+**Navigation and trust.** Contents/TOC: yes; troubleshooting: no; contribution guidance: yes; licence presentation: yes; privacy/security section: no.
+
+**Desktop/mobile risk.** multiple images will dominate a 390 px column. This is a structural heuristic; the example was not browser-rendered here.
+
+**Adopt for Quadra.** The centered identity mark gives the opening a clear anchor; the screenshot-led proof should be captioned with the exact state shown; show a short copy-paste command and state where to run it; the table of contents makes a long README skimmable.
+
+**Do not copy.** no troubleshooting or limits section.
+
+### [Phylliade/ikpy](https://github.com/Phylliade/ikpy) — quality 83 · github-live
+
+**Opening.** Live demos of what IKPy can do \(click on the image below to see the video\):
+
+**Structure.** 28 headings, 19 fenced code blocks, 12 table rows. Headings: IKPy / Demo / Features / JAX Backend (Experimental) / Benefits / Motion capture (BVH) Support / From the hips to the left hand; the path in between is found automatically / A better solution: multi-start
+
+**Visual system.** Logo/banner: no; badges: 2; screenshot cues: 1; image alt-text ratio: 0.4. Screenshot alts: demo
+
+**Installation and use.** Install section: yes; usage section: yes; documentation link: yes; platform/requirements: yes. Detected commands (context not verified): pip install 'ikpy[jax]' | pip install ikpy | pip install 'ikpy[plot]'
+
+**Navigation and trust.** Contents/TOC: no; troubleshooting: yes; contribution guidance: yes; licence presentation: yes; privacy/security section: no.
+
+**Desktop/mobile risk.** wide tables need an overflow strategy; missing alt text hurts narrow/screen-reader use. This is a structural heuristic; the example was not browser-rendered here.
+
+**Adopt for Quadra.** The screenshot-led proof should be captioned with the exact state shown; show a short copy-paste command and state where to run it; put known limits and recovery steps near the claims they qualify; make the licence and attribution easy to find.
+
+**Do not copy.** screenshots lack consistent alt text; many headings without a contents block.
 
 ## Cross-category conclusions
 

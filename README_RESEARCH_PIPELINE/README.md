@@ -33,16 +33,16 @@ QUADRA_ROOT="$PWD" QUADRA_RESEARCH_DATA=/tmp/quadra-research \
 - A Stack record requires a real README file body of at least 40 bytes.
 - Every repository gets exactly one primary category. Secondary topics do not multiply the count.
 - Category relevance is checked against the repository metadata and actual README. Unmatched or thin records are rejected.
-- **Category 25 is quality-gated at structural score ≥ 60.** There is no broad fallback bucket; this is why category 25 reports 1,232 rather than the earlier padded 35,904.
+- **Category 25 is a disclosed quality-ranked fallback at structural score ≥ 75, with promotional READMEs and duplicate README signatures rejected.** It is not presented as editorial curation. This is why category 25 reports 194 rather than the earlier padded 35,904 or the lower-bar 1,232.
 - Deep analysis selects at most the 50 highest-quality relevant examples per category. The public README was validated separately; see `README_VALIDATION.md`.
 
 ## Actual outcome
 
 - 255,988 READMEs opened and parsed.
-- 99,647 passed the category/evidence rules and are counted.
+- 98,609 passed the category/evidence rules and are counted.
 - 2/25 categories reached 10,000 (desktop customization and productivity); 23 are documented shortfalls.
 - 1,250 deep-analysis sections.
-- The gap to the requested 250,000 counted inventory is 150,353. It is not represented as complete.
+- The gap to the requested 250,000 counted inventory is 151,391. It is not represented as complete.
 
 ## Limitations
 
