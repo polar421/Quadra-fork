@@ -11,6 +11,8 @@ const USER_AGENT: &str = "QuadraOverlay/0.1 (+https://quadrahq.org)";
 const API_TIMEOUT: Duration = Duration::from_secs(12);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const LOG_TAIL_BYTES: u64 = 512 * 1024;
+const SESSION_LOG_FRESH: Duration = Duration::from_secs(120);
+const SESSION_LOG_RETENTION: Duration = Duration::from_secs(12 * 60 * 60);
 const MAX_COOKIE_BYTES: u64 = 1024 * 1024;
 const MAX_ARTWORK_BYTES: u64 = 2 * 1024 * 1024;
 const MAX_ARTWORK_ITEMS: usize = 32;
@@ -1538,14 +1540,14 @@ fn fill_from_history(session: &mut Session, history: &[HistoryGame]) {
 }
 
 fn latest_log_session() -> Option<Session> {
+    let running = roblox_running();
     for root in data_roots() {
         let path = root.join("logs/roblox.log");
-        let fresh = fs::metadata(&path)
+        let age = fs::metadata(&path)
             .and_then(|metadata| metadata.modified())
             .ok()
-            .and_then(|modified| modified.elapsed().ok())
-            .is_some_and(|elapsed| elapsed < Duration::from_secs(120));
-        if !fresh {
+            .and_then(|modified| modified.elapsed().ok());
+        if !age.is_some_and(|age| session_log_is_current(age, running)) {
             continue;
         }
         let Ok(text) = read_log_tail(&path) else {
@@ -1556,6 +1558,38 @@ fn latest_log_session() -> Option<Session> {
         }
     }
     None
+}
+
+fn session_log_is_current(age: Duration, running: bool) -> bool {
+    age < SESSION_LOG_FRESH || (running && age < SESSION_LOG_RETENTION)
+}
+
+fn roblox_running() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        let Ok(processes) = fs::read_dir("/proc") else {
+            return false;
+        };
+        processes.flatten().any(|process| {
+            let command = fs::read(process.path().join("cmdline")).unwrap_or_default();
+            command.split(|byte| *byte == 0).any(|argument| {
+                let executable = argument
+                    .rsplit(|byte| *byte == b'/' || *byte == b'\\')
+                    .next()
+                    .unwrap_or_default();
+                matches!(
+                    String::from_utf8_lossy(executable)
+                        .to_ascii_lowercase()
+                        .as_str(),
+                    "robloxplayerbeta" | "robloxplayerbeta.exe"
+                )
+            })
+        })
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        false
+    }
 }
 
 fn session_in_log(text: &str) -> Option<Session> {
@@ -1768,6 +1802,17 @@ mod tests {
                 .place_id,
             42
         );
+    }
+
+    #[test]
+    fn an_idle_log_keeps_its_session_while_roblox_runs() {
+        assert!(session_log_is_current(Duration::from_secs(30), false));
+        assert!(session_log_is_current(Duration::from_secs(5 * 60), true));
+        assert!(!session_log_is_current(Duration::from_secs(5 * 60), false));
+        assert!(!session_log_is_current(
+            SESSION_LOG_RETENTION + Duration::from_secs(1),
+            true
+        ));
     }
 
     #[test]

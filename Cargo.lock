@@ -3083,6 +3083,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "overlay-config"
+version = "0.1.0"
+dependencies = [
+ "dirs",
+ "serde",
+ "toml",
+]
+
+[[package]]
 name = "owned_ttf_parser"
 version = "0.25.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3346,6 +3355,7 @@ dependencies = [
  "naga",
  "nix 0.32.0",
  "notify-rust",
+ "overlay-config",
  "rfd",
  "serde",
  "serde_json",
@@ -3367,10 +3377,12 @@ dependencies = [
  "dirs",
  "iced",
  "image",
+ "overlay-config",
  "serde",
  "serde_json",
  "toml",
  "ureq",
+ "usvg",
  "zbus",
 ]
 

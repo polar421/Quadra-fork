@@ -26,6 +26,19 @@ or shipped.
 Inspected for typography, control geometry, acrylic-style surfaces and motion
 semantics. It is not a runtime dependency and no WPF UI binaries are bundled.
 
+## Microsoft Fluent System Icons
+
+- Project: https://github.com/microsoft/fluentui-system-icons
+- Revision: `a3de63245b4fa49c30e20d9838593a105affe774`
+- License: MIT — `assets/icons/fluent/LICENSE`
+- Copyright (c) 2020 Microsoft Corporation.
+
+Quadra's overlay bundles 30 semantic control icons in the official 24 px
+Regular and Filled variants (60 SVG files). The files are unmodified upstream
+assets under `overlay/assets/icons/fluent/`; they are embedded at compile time
+and require no network access at runtime. See `ICON_LICENSES.md` and
+`FLUENT_ICON_MAPPING.md` for the complete mapping and provenance.
+
 ## Inter
 
 - Project: https://github.com/rsms/inter

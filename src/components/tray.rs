@@ -10,6 +10,7 @@ use ksni::menu::{MenuItem, StandardItem};
 #[derive(Debug, Clone, Copy)]
 pub enum TrayRequest {
     OpenHome,
+    OpenOverlay,
     OpenSettings,
     PerformPlayAction,
     Quit,
@@ -91,6 +92,7 @@ impl ksni::Tray for QuadraTray {
             play_action.into(),
             MenuItem::Separator,
             Self::menu_item("Open Quadra", TrayRequest::OpenHome),
+            Self::menu_item("Open Overlay", TrayRequest::OpenOverlay),
             Self::menu_item("Settings", TrayRequest::OpenSettings),
             MenuItem::Separator,
             Self::menu_item("Quit", TrayRequest::Quit),

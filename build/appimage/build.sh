@@ -33,8 +33,25 @@ for icon in ../../data/icons/hicolor/*/apps/org.quadrahq.Quadra.png; do
 done
 
 rm -rf "$appdir"
+licenses="$appdir/usr/share/licenses/quadra"
 install -Dm755 ../../target/release/quadra-overlay \
     "$appdir/usr/bin/quadra-overlay"
+install -Dm644 ../../overlay/THIRD_PARTY_NOTICES.md \
+    "$licenses/THIRD_PARTY_NOTICES.md"
+install -Dm644 ../../overlay/assets/icons/fluent/LICENSE \
+    "$licenses/Microsoft-Fluent-MIT.txt"
+install -Dm644 ../../overlay/assets/icons/fluent/LICENSE \
+    "$licenses/assets/icons/fluent/LICENSE"
+install -Dm644 ../../overlay/licenses/Fishstrap-MIT.txt \
+    "$licenses/licenses/Fishstrap-MIT.txt"
+install -Dm644 ../../overlay/licenses/WPFUI-MIT.txt \
+    "$licenses/licenses/WPFUI-MIT.txt"
+install -Dm644 ../../overlay/assets/Inter-OFL.txt \
+    "$licenses/assets/Inter-OFL.txt"
+install -Dm644 ../../assets/fonts/JetBrainsMono-OFL.txt \
+    "$licenses/assets/fonts/JetBrainsMono-OFL.txt"
+install -Dm644 ../flatpak/org.quadrahq.Quadra.metainfo.xml \
+    "$appdir/usr/share/metainfo/org.quadrahq.Quadra.appdata.xml"
 linuxdeploy-x86_64.AppImage \
     --appdir "$appdir" \
     --executable ../../target/release/quadra \

@@ -1,14 +1,16 @@
 use iced::widget::{
-    Space, button, column, container, mouse_area, row, scrollable, text, text_editor, text_input,
+    Space, button, column, container, mouse_area, row, scrollable, slider, text, text_editor,
+    text_input,
 };
 use iced::{Alignment, Background, Border, Color, Element, Length, Padding};
 
 use crate::app::{LaunchTarget, Message, Overlay, ServersTab, SliderId};
 use crate::data::{self, Auth, Badge, Game, HistoryGame, Load, Server};
-use crate::icons::{Icon, icon};
+use crate::focus::focusable;
+use crate::icons::{Icon, icon, icon_active, icon_filled};
 use crate::mock;
 use crate::settings::{PanelId, ToastAnimation, ToastStyle};
-use crate::style::{self, TEXT, TEXT_SECONDARY, TEXT_TERTIARY};
+use crate::style;
 use crate::widgets::*;
 
 pub fn body<'a>(app: &'a Overlay, id: PanelId) -> Element<'a, Message> {
@@ -119,9 +121,9 @@ fn server_grid_preview<'a>(app: &'a Overlay) -> Element<'a, Message> {
 
     let filters = row![
         text("Sort by players")
-            .font(style::FONT)
+            .font(style::font())
             .size(sized(9.5, s))
-            .color(TEXT_TERTIARY),
+            .color(style::text_tertiary()),
         action_button(
             if app.servers.most_players {
                 "Most players"
@@ -142,9 +144,9 @@ fn server_grid_preview<'a>(app: &'a Overlay) -> Element<'a, Message> {
         ),
         Space::new().width(Length::Fill),
         text(format!("{count} servers"))
-            .font(style::FONT)
+            .font(style::font())
             .size(sized(9.5, s))
-            .color(TEXT_TERTIARY),
+            .color(style::text_tertiary()),
         quiet_icon_action(Icon::Refresh, "Refresh", Message::RefreshServers, s),
     ]
     .spacing(sized(7.0, s))
@@ -153,9 +155,9 @@ fn server_grid_preview<'a>(app: &'a Overlay) -> Element<'a, Message> {
     let full_toggle = row![
         switch(app.servers.hide_full, Message::ToggleHideFull, s),
         text("Hide full servers")
-            .font(style::FONT)
+            .font(style::font())
             .size(sized(10.0, s))
-            .color(TEXT_SECONDARY),
+            .color(style::text_secondary()),
     ]
     .spacing(sized(7.0, s))
     .align_y(Alignment::Center);
@@ -216,38 +218,38 @@ fn server_card_preview<'a>(app: &Overlay, server: &'a mock::ServerCard) -> Eleme
         text(server.players.to_string())
             .font(style::semibold())
             .size(sized(10.5, s))
-            .color(TEXT),
+            .color(style::text()),
         text(format!(" of {} people max", server.max_players))
-            .font(style::FONT)
+            .font(style::font())
             .size(sized(10.0, s))
-            .color(TEXT_SECONDARY),
+            .color(style::text_secondary()),
     ];
 
     let meta = column![
         row![
-            icon(Icon::Signal, sized(10.0, s), TEXT_TERTIARY),
+            icon(Icon::Performance, sized(16.0, s), style::text_tertiary()),
             text(format!("Server Performance {}%", server.performance))
-                .font(style::FONT)
+                .font(style::font())
                 .size(sized(9.0, s))
-                .color(TEXT_TERTIARY),
+                .color(style::text_tertiary()),
         ]
         .spacing(sized(4.0, s))
         .align_y(Alignment::Center),
         row![
-            icon(Icon::History, sized(10.0, s), TEXT_TERTIARY),
+            icon(Icon::Uptime, sized(16.0, s), style::text_tertiary()),
             text(server.ping)
-                .font(style::FONT)
+                .font(style::font())
                 .size(sized(9.5, s))
-                .color(TEXT_TERTIARY),
+                .color(style::text_tertiary()),
         ]
         .spacing(sized(4.0, s))
         .align_y(Alignment::Center),
         row![
-            icon(Icon::Servers, sized(10.0, s), TEXT_TERTIARY),
+            icon(Icon::Servers, sized(16.0, s), style::text_tertiary()),
             text(format!("Version {}", server.version))
-                .font(style::FONT)
+                .font(style::font())
                 .size(sized(9.5, s))
-                .color(TEXT_TERTIARY),
+                .color(style::text_tertiary()),
         ]
         .spacing(sized(4.0, s))
         .align_y(Alignment::Center),
@@ -263,9 +265,9 @@ fn server_card_preview<'a>(app: &Overlay, server: &'a mock::ServerCard) -> Eleme
                     server.players,
                     server.max_players,
                     if server.players >= server.max_players {
-                        style::WARNING
+                        style::warning()
                     } else {
-                        style::ACCENT
+                        style::accent()
                     },
                     s
                 ),
@@ -291,18 +293,21 @@ fn server_card_preview<'a>(app: &Overlay, server: &'a mock::ServerCard) -> Eleme
 fn extra_badge<'a>(count: u32, avatar_size: f32, s: f32) -> Element<'a, Message> {
     container(
         text(format!("+{count}"))
-            .font(style::FONT)
+            .font(style::font())
             .size(sized(9.5, s))
-            .color(TEXT_SECONDARY),
+            .color(style::text_secondary()),
     )
     .width(Length::Fixed(avatar_size))
     .height(Length::Fixed(avatar_size))
     .center_x(Length::Fixed(avatar_size))
     .center_y(Length::Fixed(avatar_size))
     .style(move |_theme| container::Style {
-        background: Some(Background::Color(Color::from_rgba(1.0, 1.0, 1.0, 0.08))),
+        background: Some(Background::Color(Color {
+            a: 0.08,
+            ..style::text()
+        })),
         border: Border {
-            color: style::BORDER,
+            color: style::border(),
             width: 1.0,
             radius: (avatar_size / 2.0).into(),
         },
@@ -315,15 +320,15 @@ fn private_server_preview<'a>(app: &'a Overlay) -> Element<'a, Message> {
     let s = app.scale;
     let label = |value: &'static str| {
         text(value)
-            .font(style::FONT)
+            .font(style::font())
             .size(sized(9.5, s))
-            .color(TEXT_TERTIARY)
+            .color(style::text_tertiary())
     };
     let value = |value: String, mono: bool| {
         let text = text(value)
-            .font(if mono { style::MONO } else { style::FONT })
+            .font(if mono { style::MONO } else { style::font() })
             .size(sized(9.5, s))
-            .color(TEXT);
+            .color(style::text());
         text
     };
 
@@ -353,7 +358,7 @@ fn private_server_preview<'a>(app: &'a Overlay) -> Element<'a, Message> {
     let top = row![
         details,
         quiet_icon_action(
-            Icon::External,
+            Icon::Location,
             "Closest server",
             Message::PreviewAction("Server picking isn't implemented yet"),
             s
@@ -400,11 +405,11 @@ fn recent_servers_preview<'a>(app: &'a Overlay) -> Element<'a, Message> {
                         text(name)
                             .font(style::medium())
                             .size(sized(11.5, s))
-                            .color(TEXT),
+                            .color(style::text()),
                         text(format!("{} · {}", when, kind))
-                            .font(style::FONT)
+                            .font(style::font())
                             .size(sized(9.5, s))
-                            .color(TEXT_TERTIARY),
+                            .color(style::text_tertiary()),
                     ]
                     .spacing(sized(2.0, s)),
                     Space::new().width(Length::Fill),
@@ -448,9 +453,9 @@ fn badges_preview<'a>(app: &'a Overlay) -> Element<'a, Message> {
         .count();
     let header = row![
         text(format!("{earned} of {} earned", mock::BADGES.len()))
-            .font(style::FONT)
+            .font(style::font())
             .size(sized(10.5, s))
-            .color(TEXT_SECONDARY),
+            .color(style::text_secondary()),
         Space::new().width(Length::Fill),
         quiet_icon_action(Icon::Refresh, "Refresh", Message::RefreshBadges, s),
     ]
@@ -475,20 +480,19 @@ fn badges_preview<'a>(app: &'a Overlay) -> Element<'a, Message> {
         };
 
         let status = match badge.earned_on {
-            Some(date) => status_chip(format!("Earned {date}"), style::SUCCESS, s),
-            None => status_chip("Not earned", TEXT_SECONDARY, s),
+            Some(date) => status_chip(format!("Earned {date}"), style::success(), s),
+            None => status_chip("Not earned", style::text_secondary(), s),
         };
 
         let mut actions = row![status]
             .spacing(sized(4.0, s))
             .align_y(Alignment::Center);
         if badge.earned_on.is_some() {
-            actions = actions.push(icon_button(
-                Icon::Trash,
-                sized(11.0, s),
-                TEXT_TERTIARY,
+            actions = actions.push(icon_control_button(
+                IconControl::HideBadge,
+                sized(16.0, s),
+                style::text_tertiary(),
                 false,
-                Message::PreviewAction("Badge hiding isn't implemented yet"),
             ));
         }
 
@@ -500,18 +504,18 @@ fn badges_preview<'a>(app: &'a Overlay) -> Element<'a, Message> {
                         text(badge.name)
                             .font(style::semibold())
                             .size(sized(11.5, s))
-                            .color(TEXT),
+                            .color(style::text()),
                         text(badge.description)
-                            .font(style::FONT)
+                            .font(style::font())
                             .size(sized(9.5, s))
-                            .color(TEXT_TERTIARY),
+                            .color(style::text_tertiary()),
                         text(format!(
                             "Rarity {} · {} · Total {}",
                             badge.rarity, badge.earned, badge.total
                         ))
-                        .font(style::FONT)
+                        .font(style::font())
                         .size(sized(9.0, s))
-                        .color(TEXT_TERTIARY),
+                        .color(style::text_tertiary()),
                     ]
                     .spacing(sized(2.0, s))
                     .width(Length::Fill),
@@ -553,12 +557,12 @@ fn games_preview<'a>(app: &'a Overlay) -> Element<'a, Message> {
     let s = app.scale;
     let search = container(
         row![
-            icon(Icon::Search, sized(11.0, s), TEXT_TERTIARY),
+            icon(Icon::Search, sized(16.0, s), style::text_tertiary()),
             text_input("Search experiences", &app.games.query)
                 .on_input(Message::GameSearch)
                 .padding(Padding::from(0.0))
                 .size(sized(10.5, s))
-                .font(style::FONT)
+                .font(style::font())
                 .style(style::text_field_style)
                 .width(Length::Fill),
         ]
@@ -576,22 +580,23 @@ fn games_preview<'a>(app: &'a Overlay) -> Element<'a, Message> {
 
     let favorites = button(
         row![
-            icon(
-                Icon::Spark,
-                sized(10.0, s),
+            icon_active(
+                Icon::Star,
+                app.games.favorites_only,
+                sized(16.0, s),
                 if app.games.favorites_only {
-                    style::WARNING
+                    style::warning()
                 } else {
-                    TEXT_TERTIARY
+                    style::text_tertiary()
                 },
             ),
             text("Favorites")
-                .font(style::FONT)
+                .font(style::font())
                 .size(sized(10.5, s))
                 .color(if app.games.favorites_only {
-                    TEXT
+                    style::text()
                 } else {
-                    TEXT_TERTIARY
+                    style::text_tertiary()
                 }),
         ]
         .spacing(sized(5.0, s))
@@ -651,31 +656,44 @@ fn game_tile_preview<'a>(app: &Overlay, game: &'a mock::GameTile) -> Element<'a,
     };
 
     let title = text(shorten(game.name, 26))
-        .font(style::FONT)
+        .font(style::font())
         .size(sized(9.0, s))
-        .color(TEXT_SECONDARY)
+        .color(style::text_secondary())
         .width(Length::Fixed(sized(88.0, s)))
         .height(Length::Fixed(sized(22.0, s)))
         .wrapping(iced::widget::text::Wrapping::Word);
     let playing = text(game.playing)
-        .font(style::FONT)
+        .font(style::font())
         .size(sized(8.5, s))
-        .color(TEXT_TERTIARY);
+        .color(style::text_tertiary());
 
-    let star = button(icon(
-        Icon::Spark,
-        sized(9.0, s),
-        if favorite {
-            style::WARNING
-        } else {
-            Color::from_rgba(1.0, 1.0, 1.0, 0.55)
-        },
-    ))
-    .padding(Padding::from(3.0))
-    .style(style::quiet_button)
-    .on_press(Message::ToggleFavorite(game.id));
+    let IconAction {
+        icon: star_icon,
+        label: star_label,
+        message: star_message,
+    } = IconControl::Favorite(game.id, favorite).action();
+    let star = icon_tooltip(
+        focusable(
+            button(icon_active(
+                star_icon,
+                favorite,
+                sized(16.0, s),
+                if favorite {
+                    style::warning()
+                } else {
+                    style::text_secondary()
+                },
+            ))
+            .padding(Padding::from(6.0))
+            .style(style::quiet_button)
+            .on_press(star_message.clone()),
+            star_message,
+        ),
+        star_label,
+        sized(9.5, s),
+    );
 
-    column![stacked_thumbnail(thumbnail, star.into()), title, playing,]
+    column![stacked_thumbnail(thumbnail, star), title, playing,]
         .spacing(sized(3.0, s))
         .width(Length::Fill)
         .into()
@@ -726,17 +744,17 @@ fn data_state<'a>(
     s: f32,
 ) -> Element<'a, Message> {
     let mut content = column![
-        container(icon(kind, sized(22.0, s), TEXT_TERTIARY))
+        container(icon(kind, sized(36.0, s), style::text_tertiary()))
             .width(Length::Fill)
             .center_x(Length::Fill),
         text(title.to_owned())
             .font(style::medium())
             .size(sized(11.0, s))
-            .color(TEXT_SECONDARY),
+            .color(style::text_secondary()),
         text(detail.to_owned())
-            .font(style::FONT)
+            .font(style::font())
             .size(sized(9.5, s))
-            .color(TEXT_TERTIARY),
+            .color(style::text_tertiary()),
     ]
     .spacing(sized(5.0, s))
     .align_x(Alignment::Center);
@@ -763,7 +781,7 @@ fn loading_state<'a>(label: &str, s: f32) -> Element<'a, Message> {
 }
 
 fn error_state<'a>(error: &str, retry: Message, s: f32) -> Element<'a, Message> {
-    data_state(Icon::Signal, "Couldn't load this", error, Some(retry), s)
+    data_state(Icon::Warning, "Couldn't load this", error, Some(retry), s)
 }
 
 fn empty_state<'a>(
@@ -803,7 +821,10 @@ fn capacity_bar(playing: u32, max_players: u32, color: Color, s: f32) -> Element
             .width(Length::FillPortion(rest))
             .height(Length::Fixed(sized(3.0, s)))
             .style(|_theme| container::Style {
-                background: Some(Background::Color(Color::from_rgba(1.0, 1.0, 1.0, 0.08))),
+                background: Some(Background::Color(Color {
+                    a: 0.08,
+                    ..style::text()
+                })),
                 ..container::Style::default()
             }),
     ])
@@ -907,9 +928,9 @@ fn server_grid_live<'a>(app: &'a Overlay, page: &'a data::ServerPage) -> Element
 
     let filters = row![
         text("Sort by players")
-            .font(style::FONT)
+            .font(style::font())
             .size(sized(9.5, s))
-            .color(TEXT_TERTIARY),
+            .color(style::text_tertiary()),
         action_button(
             if app.servers.most_players {
                 "Most players"
@@ -922,9 +943,9 @@ fn server_grid_live<'a>(app: &'a Overlay, page: &'a data::ServerPage) -> Element
         ),
         Space::new().width(Length::Fill),
         text(count)
-            .font(style::FONT)
+            .font(style::font())
             .size(sized(9.5, s))
-            .color(TEXT_TERTIARY),
+            .color(style::text_tertiary()),
         quiet_icon_action(Icon::Refresh, "Refresh", Message::RefreshServers, s),
     ]
     .spacing(sized(7.0, s))
@@ -933,9 +954,9 @@ fn server_grid_live<'a>(app: &'a Overlay, page: &'a data::ServerPage) -> Element
     let full_toggle = row![
         switch(app.servers.hide_full, Message::ToggleHideFull, s),
         text("Hide full servers")
-            .font(style::FONT)
+            .font(style::font())
             .size(sized(10.0, s))
-            .color(TEXT_SECONDARY),
+            .color(style::text_secondary()),
     ]
     .spacing(sized(7.0, s))
     .align_y(Alignment::Center);
@@ -984,9 +1005,9 @@ fn server_grid_live<'a>(app: &'a Overlay, page: &'a data::ServerPage) -> Element
 fn server_card_live<'a>(server: &'a Server, place_id: u64, s: f32) -> Element<'a, Message> {
     let full = server.playing >= server.max_players;
     let status = if full {
-        status_chip("Full", style::WARNING, s)
+        status_chip("Full", style::warning(), s)
     } else {
-        status_chip("Open", style::SUCCESS, s)
+        status_chip("Open", style::success(), s)
     };
     let fps = if server.fps > 0.0 {
         format!("{:.0} FPS", server.fps)
@@ -1003,44 +1024,48 @@ fn server_card_live<'a>(server: &'a Server, place_id: u64, s: f32) -> Element<'a
         column![
             row![
                 status,
-                icon(Icon::Play, sized(9.0, s), TEXT_TERTIARY),
+                icon(Icon::Play, sized(16.0, s), style::text_tertiary()),
                 Space::new().width(Length::Fill),
                 text(format!("{}/{} players", server.playing, server.max_players))
                     .font(style::semibold())
                     .size(sized(10.5, s))
-                    .color(TEXT),
+                    .color(style::text()),
             ]
             .align_y(Alignment::Center),
             capacity_bar(
                 server.playing,
                 server.max_players,
-                if full { style::WARNING } else { style::ACCENT },
+                if full {
+                    style::warning()
+                } else {
+                    style::accent()
+                },
                 s
             ),
             row![
-                icon(Icon::Signal, sized(10.0, s), TEXT_TERTIARY),
+                icon(Icon::Performance, sized(16.0, s), style::text_tertiary()),
                 text(fps)
-                    .font(style::FONT)
+                    .font(style::font())
                     .size(sized(9.0, s))
-                    .color(TEXT_TERTIARY),
+                    .color(style::text_tertiary()),
             ]
             .spacing(sized(4.0, s))
             .align_y(Alignment::Center),
             row![
-                icon(Icon::Signal, sized(10.0, s), TEXT_TERTIARY),
+                icon(Icon::Ping, sized(16.0, s), style::text_tertiary()),
                 text(ping)
-                    .font(style::FONT)
+                    .font(style::font())
                     .size(sized(9.5, s))
-                    .color(TEXT_TERTIARY),
+                    .color(style::text_tertiary()),
             ]
             .spacing(sized(4.0, s))
             .align_y(Alignment::Center),
             row![
-                icon(Icon::Servers, sized(10.0, s), TEXT_TERTIARY),
+                icon(Icon::Servers, sized(16.0, s), style::text_tertiary()),
                 text(format!("Server {}", data::short_id(&server.id)))
                     .font(style::MONO)
                     .size(sized(9.0, s))
-                    .color(TEXT_TERTIARY),
+                    .color(style::text_tertiary()),
             ]
             .spacing(sized(4.0, s))
             .align_y(Alignment::Center),
@@ -1135,19 +1160,19 @@ fn private_server_row<'a>(
     s: f32,
 ) -> Element<'a, Message> {
     let mut row = row![
-        icon(Icon::Lock, sized(15.0, s), style::WARNING),
+        icon(Icon::Lock, sized(18.0, s), style::warning()),
         column![
             text(server.name.clone())
                 .font(style::medium())
                 .size(sized(11.0, s))
-                .color(TEXT),
+                .color(style::text()),
             text(format!(
                 "{}/{} players · {} ms",
                 server.playing, server.max_players, server.ping
             ))
-            .font(style::FONT)
+            .font(style::font())
             .size(sized(9.0, s))
-            .color(TEXT_TERTIARY),
+            .color(style::text_tertiary()),
         ]
         .spacing(sized(2.0, s))
         .width(Length::Fill),
@@ -1166,7 +1191,7 @@ fn private_server_row<'a>(
             true,
         ));
     } else {
-        row = row.push(status_chip("No join link", TEXT_TERTIARY, s));
+        row = row.push(status_chip("No join link", style::text_tertiary(), s));
     }
     container(row)
         .padding(Padding {
@@ -1224,23 +1249,23 @@ fn recent_servers_live<'a>(app: &'a Overlay) -> Element<'a, Message> {
                     text(game.name.clone())
                         .font(style::medium())
                         .size(sized(11.5, s))
-                        .color(TEXT),
+                        .color(style::text()),
                     text(format!(
                         "{} · {} server{}",
                         data::format_relative(game.last_played_at),
                         game.server_count,
                         if game.server_count == 1 { "" } else { "s" }
                     ))
-                    .font(style::FONT)
+                    .font(style::font())
                     .size(sized(9.5, s))
-                    .color(TEXT_TERTIARY),
+                    .color(style::text_tertiary()),
                 ]
                 .spacing(sized(2.0, s))
                 .width(Length::Fill),
                 if now {
-                    status_chip("Now playing", style::SUCCESS, s)
+                    status_chip("Now playing", style::success(), s)
                 } else {
-                    status_chip("Recent", TEXT_SECONDARY, s)
+                    status_chip("Recent", style::text_secondary(), s)
                 },
             ]
             .spacing(sized(9.0, s))
@@ -1305,9 +1330,9 @@ fn badges_live<'a>(app: &'a Overlay) -> Element<'a, Message> {
     };
     let header = row![
         text(summary)
-            .font(style::FONT)
+            .font(style::font())
             .size(sized(10.5, s))
-            .color(TEXT_SECONDARY),
+            .color(style::text_secondary()),
         Space::new().width(Length::Fill),
         quiet_icon_action(Icon::Refresh, "Refresh", Message::RefreshBadges, s),
     ]
@@ -1348,11 +1373,11 @@ fn badge_row_live<'a>(app: &'a Overlay, badge: &'a Badge, s: f32) -> Element<'a,
     let status = match (&badge.awarded_at, app.data.auth.user().is_some()) {
         (Some(date), _) => status_chip(
             format!("Earned {}", data::format_date(date)),
-            style::SUCCESS,
+            style::success(),
             s,
         ),
-        (None, true) => status_chip("Not earned", TEXT_SECONDARY, s),
-        (None, false) => status_chip("Sign in to check", TEXT_SECONDARY, s),
+        (None, true) => status_chip("Not earned", style::text_secondary(), s),
+        (None, false) => status_chip("Sign in to check", style::text_secondary(), s),
     };
 
     container(
@@ -1362,19 +1387,19 @@ fn badge_row_live<'a>(app: &'a Overlay, badge: &'a Badge, s: f32) -> Element<'a,
                 text(badge.name.clone())
                     .font(style::semibold())
                     .size(sized(11.5, s))
-                    .color(TEXT),
+                    .color(style::text()),
                 text(shorten(&badge.description, 72))
-                    .font(style::FONT)
+                    .font(style::font())
                     .size(sized(9.5, s))
-                    .color(TEXT_TERTIARY),
+                    .color(style::text_tertiary()),
                 text(format!(
                     "Rarity {:.2}% · Earned by {}",
                     badge.rarity,
                     data::format_count(badge.awarded_count)
                 ))
-                .font(style::FONT)
+                .font(style::font())
                 .size(sized(9.0, s))
-                .color(TEXT_TERTIARY),
+                .color(style::text_tertiary()),
             ]
             .spacing(sized(2.0, s))
             .width(Length::Fill),
@@ -1397,12 +1422,12 @@ fn games_live<'a>(app: &'a Overlay) -> Element<'a, Message> {
     let s = app.scale;
     let search = container(
         row![
-            icon(Icon::Search, sized(11.0, s), TEXT_TERTIARY),
+            icon(Icon::Search, sized(16.0, s), style::text_tertiary()),
             text_input("Search experiences", &app.games.query)
                 .on_input(Message::GameSearch)
                 .padding(Padding::from(0.0))
                 .size(sized(10.5, s))
-                .font(style::FONT)
+                .font(style::font())
                 .style(style::text_field_style)
                 .width(Length::Fill),
         ]
@@ -1420,22 +1445,23 @@ fn games_live<'a>(app: &'a Overlay) -> Element<'a, Message> {
 
     let favorites = button(
         row![
-            icon(
-                Icon::Spark,
-                sized(10.0, s),
+            icon_active(
+                Icon::Star,
+                app.games.favorites_only,
+                sized(16.0, s),
                 if app.games.favorites_only {
-                    style::WARNING
+                    style::warning()
                 } else {
-                    TEXT_TERTIARY
+                    style::text_tertiary()
                 },
             ),
             text("Favorites")
-                .font(style::FONT)
+                .font(style::font())
                 .size(sized(10.5, s))
                 .color(if app.games.favorites_only {
-                    TEXT
+                    style::text()
                 } else {
-                    TEXT_TERTIARY
+                    style::text_tertiary()
                 }),
         ]
         .spacing(sized(5.0, s))
@@ -1555,22 +1581,22 @@ fn game_tile_live<'a>(app: &'a Overlay, game: &'a Game, s: f32) -> Element<'a, M
         .map(|playing| format!("{} playing", data::format_count(playing)))
         .unwrap_or_else(|| "Recently played".to_owned());
     let title = text(shorten(&game.name, 26))
-        .font(style::FONT)
+        .font(style::font())
         .size(sized(9.0, s))
-        .color(TEXT_SECONDARY)
+        .color(style::text_secondary())
         .width(Length::Fixed(sized(88.0, s)))
         .height(Length::Fixed(sized(22.0, s)))
         .wrapping(iced::widget::text::Wrapping::Word);
     let subtitle = text(playing)
-        .font(style::FONT)
+        .font(style::font())
         .size(sized(8.5, s))
-        .color(TEXT_TERTIARY);
+        .color(style::text_tertiary());
 
     let art = if favorite {
         stacked_thumbnail(
             thumbnail,
-            container(icon(Icon::Spark, sized(9.0, s), style::WARNING))
-                .padding(Padding::from(3.0))
+            container(icon_filled(Icon::Star, sized(16.0, s), style::warning()))
+                .padding(Padding::from(5.0))
                 .into(),
         )
     } else {
@@ -1604,29 +1630,19 @@ fn history_live<'a>(app: &'a Overlay) -> Element<'a, Message> {
         .spacing(sized(6.0, s))
         .align_y(Alignment::Center);
     if !history.is_empty() {
-        header_row = header_row.push(iced::widget::tooltip(
-            icon_button(
-                Icon::Trash,
-                sized(11.0, s),
-                TEXT_TERTIARY,
-                false,
-                Message::ClearHistory,
-            ),
-            text("Hide history").size(sized(9.0, s)),
-            iced::widget::tooltip::Position::Top,
+        header_row = header_row.push(icon_control_button(
+            IconControl::HideHistory,
+            sized(16.0, s),
+            style::text_tertiary(),
+            false,
         ));
     }
     if !app.settings.hidden_history.is_empty() {
-        header_row = header_row.push(iced::widget::tooltip(
-            icon_button(
-                Icon::Eye,
-                sized(11.0, s),
-                TEXT_TERTIARY,
-                false,
-                Message::RestoreHistory,
-            ),
-            text("Show hidden history").size(sized(9.0, s)),
-            iced::widget::tooltip::Position::Top,
+        header_row = header_row.push(icon_control_button(
+            IconControl::RestoreHistory,
+            sized(16.0, s),
+            style::text_tertiary(),
+            false,
         ));
     }
     let mut content = column![header_row].spacing(sized(6.0, s));
@@ -1667,11 +1683,11 @@ fn history_live<'a>(app: &'a Overlay) -> Element<'a, Message> {
                 text(name.to_owned())
                     .font(style::medium())
                     .size(sized(11.0, s))
-                    .color(TEXT),
+                    .color(style::text()),
                 text(detail)
-                    .font(style::FONT)
+                    .font(style::font())
                     .size(sized(9.0, s))
-                    .color(TEXT_TERTIARY),
+                    .color(style::text_tertiary()),
             ]
             .spacing(sized(2.0, s)),
         ]
@@ -1754,18 +1770,18 @@ fn history_live<'a>(app: &'a Overlay) -> Element<'a, Message> {
                 art,
                 column![
                     text(shorten(&game.name, 36))
-                        .font(style::FONT)
+                        .font(style::font())
                         .size(sized(10.0, s))
-                        .color(TEXT_SECONDARY),
+                        .color(style::text_secondary()),
                     text(format!(
                         "{} · {} server{}",
                         data::format_relative(game.last_played_at),
                         game.server_count,
                         if game.server_count == 1 { "" } else { "s" }
                     ))
-                    .font(style::FONT)
+                    .font(style::font())
                     .size(sized(8.5, s))
-                    .color(TEXT_TERTIARY),
+                    .color(style::text_tertiary()),
                 ]
                 .spacing(sized(1.0, s)),
             ]
@@ -1783,14 +1799,13 @@ fn history_live<'a>(app: &'a Overlay) -> Element<'a, Message> {
                     s,
                 ));
             } else {
-                line = line.push(status_chip("No rejoin", TEXT_TERTIARY, s));
+                line = line.push(status_chip("No rejoin", style::text_tertiary(), s));
             }
-            line = line.push(icon_button(
-                Icon::Close,
-                sized(10.0, s),
-                TEXT_TERTIARY,
+            line = line.push(icon_control_button(
+                IconControl::HideHistoryEntry(game.place_id),
+                sized(16.0, s),
+                style::text_tertiary(),
                 false,
-                Message::HideHistory(game.place_id),
             ));
             rows = rows.push(line);
         }
@@ -1804,9 +1819,9 @@ fn privacy_live<'a>(app: &'a Overlay) -> Element<'a, Message> {
     let s = app.scale;
     column![
         text("Roblox controls who can see that you're online. Quadra and this overlay don't change that setting.")
-            .font(style::FONT)
+            .font(style::font())
             .size(sized(8.2, s))
-            .color(TEXT_TERTIARY),
+            .color(style::text_tertiary()),
         vertical_spacer(sized(4.0, s)),
         quiet_icon_action(
             Icon::External,
@@ -1827,17 +1842,17 @@ fn notes<'a>(app: &'a Overlay) -> Element<'a, Message> {
         .on_action(Message::NotesAction)
         .padding(Padding::from(0.0))
         .size(sized(11.0, s))
-        .font(style::FONT)
+        .font(style::font())
         .style(style::editor_style)
         .height(Length::Fill);
 
     let footer = row![
-        quiet_icon_action(Icon::Trash, "Clear", Message::ClearNotes, s),
+        quiet_icon_action(Icon::Delete, "Clear", Message::ClearNotes, s),
         Space::new().width(Length::Fill),
         text(app.notes.saved_label())
-            .font(style::FONT)
+            .font(style::font())
             .size(sized(9.5, s))
-            .color(TEXT_TERTIARY),
+            .color(style::text_tertiary()),
     ]
     .align_y(Alignment::Center);
 
@@ -1893,15 +1908,15 @@ fn history_preview<'a>(app: &'a Overlay) -> Element<'a, Message> {
                 text(mock::PLACE_NAME)
                     .font(style::medium())
                     .size(sized(11.0, s))
-                    .color(TEXT),
+                    .color(style::text()),
                 text(format!(
                     "Session {} · Server {}",
                     mock::SESSION_TIME,
                     mock::SERVER_TIME
                 ))
-                .font(style::FONT)
+                .font(style::font())
                 .size(sized(9.0, s))
-                .color(TEXT_TERTIARY),
+                .color(style::text_tertiary()),
             ]
             .spacing(sized(2.0, s)),
             Space::new().width(Length::Fill),
@@ -1928,18 +1943,18 @@ fn history_preview<'a>(app: &'a Overlay) -> Element<'a, Message> {
         previous = previous.push(
             row![
                 text(*name)
-                    .font(style::FONT)
+                    .font(style::font())
                     .size(sized(10.0, s))
-                    .color(TEXT_SECONDARY)
+                    .color(style::text_secondary())
                     .width(Length::Fill),
                 text(format!(
                     "{} · {}",
                     *when,
                     kind.split(' ').next().unwrap_or(kind)
                 ))
-                .font(style::FONT)
+                .font(style::font())
                 .size(sized(9.0, s))
-                .color(TEXT_TERTIARY),
+                .color(style::text_tertiary()),
             ]
             .align_y(Alignment::Center),
         );
@@ -1970,28 +1985,46 @@ fn settings<'a>(app: &'a Overlay) -> Element<'a, Message> {
                 row![
                     column![
                         text("Overlay shortcut")
-                            .font(style::FONT)
+                            .font(style::font())
                             .size(sized(11.0, s))
-                            .color(TEXT),
+                            .color(style::text()),
                         text("The key combination that opens the overlay")
-                            .font(style::FONT)
+                            .font(style::font())
                             .size(sized(8.6, s))
-                            .color(TEXT_TERTIARY),
+                            .color(style::text_tertiary()),
                     ]
                     .spacing(sized(1.0, s))
                     .width(Length::Fill),
                     container(shortcut_field(app)).width(Length::Fixed(sized(124.0, s))),
                 ]
                 .align_y(Alignment::Center),
-                row![
-                    caption(
-                        "Enable the KWin script in System Settings → KWin Scripts.",
-                        s,
-                    ),
-                    Space::new().width(Length::Fill),
-                    action_button("Install shortcut", Message::InstallKWinShortcut, s, false),
-                ]
-                .align_y(Alignment::Center),
+                caption(
+                    "Install or update the KWin script from Quadra's Settings → Overlay.",
+                    s,
+                ),
+            ]
+            .spacing(sized(3.0, s)),
+        )
+        .padding(Padding {
+            top: sized(6.0, s),
+            right: sized(8.0, s),
+            bottom: sized(6.0, s),
+            left: sized(8.0, s),
+        })
+        .style(style::card_style(sized(7.0, s))),
+    );
+
+    content = content.push(section_title("Display", s));
+    content = content.push(
+        container(
+            column![
+                text("Open on")
+                    .font(style::font())
+                    .size(sized(11.0, s))
+                    .color(style::text()),
+                caption("Which monitor the overlay opens on", s),
+                display_segments(app, s),
+                caption(display_hint(app), s),
             ]
             .spacing(sized(3.0, s)),
         )
@@ -2022,16 +2055,16 @@ fn settings<'a>(app: &'a Overlay) -> Element<'a, Message> {
     content = content.push(
         container(
             row![
-                icon(Icon::External, sized(13.0, s), TEXT_SECONDARY),
+                icon(Icon::Notification, sized(16.0, s), style::text_secondary()),
                 column![
                     text("Test notification")
-                        .font(style::FONT)
+                        .font(style::font())
                         .size(sized(10.5, s))
-                        .color(TEXT),
+                        .color(style::text()),
                     text("This is how Fishstrap notifications look.")
-                        .font(style::FONT)
+                        .font(style::font())
                         .size(sized(9.0, s))
-                        .color(TEXT_TERTIARY),
+                        .color(style::text_tertiary()),
                 ]
                 .spacing(sized(1.0, s))
                 .width(Length::Fill),
@@ -2052,9 +2085,9 @@ fn settings<'a>(app: &'a Overlay) -> Element<'a, Message> {
     content = content.push(
         row![
             text("Style")
-                .font(style::FONT)
+                .font(style::font())
                 .size(sized(10.5, s))
-                .color(TEXT_SECONDARY)
+                .color(style::text_secondary())
                 .width(Length::Fill),
             segmented(
                 &[
@@ -2117,9 +2150,9 @@ fn settings<'a>(app: &'a Overlay) -> Element<'a, Message> {
     content = content.push(
         row![
             text("Animation")
-                .font(style::FONT)
+                .font(style::font())
                 .size(sized(10.5, s))
-                .color(TEXT_SECONDARY)
+                .color(style::text_secondary())
                 .width(Length::Fill),
             animation_segments(app, s),
         ]
@@ -2147,6 +2180,36 @@ fn settings<'a>(app: &'a Overlay) -> Element<'a, Message> {
         .into()
 }
 
+fn display_segments<'a>(app: &'a Overlay, s: f32) -> Element<'a, Message> {
+    let mut options = vec![("Primary", app.settings.display.is_empty())];
+    let mut messages = vec![Message::DisplayChanged(String::new())];
+    for output in &app.displays {
+        options.push((output.name.as_str(), app.settings.display == output.name));
+        messages.push(Message::DisplayChanged(output.name.clone()));
+    }
+    segmented(&options, &messages, s)
+}
+
+fn display_hint(app: &Overlay) -> String {
+    if app.settings.display.is_empty() {
+        return match app.displays.iter().find(|output| output.primary) {
+            Some(output) => format!("Primary display · {}", output.label()),
+            None => "Primary display".to_owned(),
+        };
+    }
+    match app
+        .displays
+        .iter()
+        .find(|output| output.name == app.settings.display)
+    {
+        Some(output) => output.label(),
+        None => format!(
+            "{} isn't connected; the overlay uses the primary display.",
+            app.settings.display
+        ),
+    }
+}
+
 fn shortcut_field(app: &Overlay) -> Element<'_, Message> {
     let s = app.scale;
     text_input("Ctrl+Alt+L", &app.settings.shortcut)
@@ -2158,7 +2221,7 @@ fn shortcut_field(app: &Overlay) -> Element<'_, Message> {
             left: sized(7.0, s),
         })
         .size(sized(10.5, s))
-        .font(style::FONT)
+        .font(style::font())
         .align_x(Alignment::Center)
         .style(style::text_field_style)
         .into()
@@ -2207,7 +2270,7 @@ fn notification_preview<'a>(app: &'a Overlay) -> Element<'a, Message> {
             ]
             .spacing(sized(2.0, s)),
             row![
-                container(icon(Icon::Servers, sized(14.0, s), style::SUCCESS))
+                container(icon(Icon::Servers, sized(16.0, s), style::success()))
                     .width(Length::Fixed(sized(28.0, s)))
                     .height(Length::Fixed(sized(28.0, s)))
                     .center_x(Length::Fixed(sized(28.0, s)))
@@ -2215,7 +2278,7 @@ fn notification_preview<'a>(app: &'a Overlay) -> Element<'a, Message> {
                     .style(|_theme| container::Style {
                         background: Some(Background::Color(Color::from_rgba(1.0, 1.0, 1.0, 0.06))),
                         border: Border {
-                            color: style::BORDER,
+                            color: style::border(),
                             width: 1.0,
                             radius: 5.0.into(),
                         },
@@ -2225,15 +2288,15 @@ fn notification_preview<'a>(app: &'a Overlay) -> Element<'a, Message> {
                     text("Server joined")
                         .font(style::semibold())
                         .size(sized(11.0, s))
-                        .color(TEXT),
+                        .color(style::text()),
                     text("Chicago, Illinois; 2 minutes; 12 of 25")
-                        .font(style::FONT)
+                        .font(style::font())
                         .size(sized(9.0, s))
-                        .color(TEXT_SECONDARY),
+                        .color(style::text_secondary()),
                 ]
                 .spacing(sized(1.0, s)),
                 Space::new().width(Length::Fill),
-                icon(Icon::Close, sized(9.0, s), TEXT_TERTIARY),
+                icon(Icon::Close, sized(16.0, s), style::text_tertiary()),
             ]
             .spacing(sized(8.0, s))
             .align_y(Alignment::Center),
@@ -2248,14 +2311,12 @@ fn notification_preview<'a>(app: &'a Overlay) -> Element<'a, Message> {
     )
     .width(Length::Fill)
     .style(move |_theme| container::Style {
-        background: Some(Background::Color(Color::from_rgba(
-            0.086,
-            0.086,
-            0.102,
-            style.opacity,
-        ))),
+        background: Some(Background::Color(Color {
+            a: style.opacity,
+            ..style::dialog_background()
+        })),
         border: Border {
-            color: style::BORDER_STRONG,
+            color: style::border_strong(),
             width: 1.0,
             radius: radius.into(),
         },
@@ -2270,9 +2331,13 @@ fn segmented<'a>(options: &[(&str, bool)], messages: &[Message], s: f32) -> Elem
         row = row.push(
             button(
                 text(label.to_string())
-                    .font(style::FONT)
+                    .font(style::font())
                     .size(sized(10.0, s))
-                    .color(if *selected { TEXT } else { TEXT_TERTIARY }),
+                    .color(if *selected {
+                        style::text()
+                    } else {
+                        style::text_tertiary()
+                    }),
             )
             .padding(Padding {
                 top: sized(3.0, s),
@@ -2289,7 +2354,7 @@ fn segmented<'a>(options: &[(&str, bool)], messages: &[Message], s: f32) -> Elem
         .style(|_theme| container::Style {
             background: Some(Background::Color(Color::from_rgba(0.0, 0.0, 0.0, 0.22))),
             border: Border {
-                color: style::BORDER,
+                color: style::border(),
                 width: 1.0,
                 radius: 6.0.into(),
             },
@@ -2305,9 +2370,13 @@ fn animation_segments<'a>(app: &'a Overlay, s: f32) -> Element<'a, Message> {
         row = row.push(
             button(
                 text(animation.label())
-                    .font(style::FONT)
+                    .font(style::font())
                     .size(sized(9.0, s))
-                    .color(if selected { TEXT } else { TEXT_TERTIARY }),
+                    .color(if selected {
+                        style::text()
+                    } else {
+                        style::text_tertiary()
+                    }),
             )
             .padding(Padding {
                 top: sized(3.0, s),
@@ -2324,7 +2393,7 @@ fn animation_segments<'a>(app: &'a Overlay, s: f32) -> Element<'a, Message> {
         .style(|_theme| container::Style {
             background: Some(Background::Color(Color::from_rgba(0.0, 0.0, 0.0, 0.22))),
             border: Border {
-                color: style::BORDER,
+                color: style::border(),
                 width: 1.0,
                 radius: 6.0.into(),
             },
@@ -2343,71 +2412,26 @@ fn slider_row<'a>(
     let s = app.scale;
     const TRACK: f32 = 100.0;
     let width = sized(TRACK, s);
-    let knob = sized(11.0, s);
-    let fraction = fraction.clamp(0.0, 1.0);
-
-    let knob_position = (width - knob) * fraction;
-
-    let rail = container(Space::new())
-        .width(Length::Fixed(width))
-        .height(Length::Fixed(2.0))
-        .style(|_theme| container::Style {
-            background: Some(Background::Color(Color::from_rgba(1.0, 1.0, 1.0, 0.16))),
-            border: Border {
-                color: Color::TRANSPARENT,
-                width: 0.0,
-                radius: 1.0.into(),
-            },
-            ..container::Style::default()
-        });
-
-    let rail_layer = container(rail)
-        .width(Length::Fixed(width))
-        .height(Length::Fixed(knob))
-        .align_y(Alignment::Center);
-
-    let knob_layer = container(
-        container(Space::new())
-            .width(Length::Fixed(knob))
-            .height(Length::Fixed(knob))
-            .style(move |_theme| container::Style {
-                background: Some(Background::Color(Color::WHITE)),
-                border: Border {
-                    color: Color::TRANSPARENT,
-                    width: 0.0,
-                    radius: (knob / 2.0).into(),
-                },
-                ..container::Style::default()
-            }),
-    )
-    .width(Length::Fixed(width))
-    .height(Length::Fixed(knob))
-    .padding(Padding {
-        top: 0.0,
-        right: 0.0,
-        bottom: 0.0,
-        left: knob_position,
+    let interactive = slider(0.0..=1.0, fraction.clamp(0.0, 1.0), move |value| {
+        Message::SliderChanged(id, value)
     })
-    .align_x(Alignment::Start);
-
-    let with_knob = iced::widget::stack![rail_layer, knob_layer];
-
-    let interactive = mouse_area(with_knob)
-        .on_move(move |point| Message::SliderHover(id, point.x / width.max(1.0)))
-        .on_press(Message::SliderCommit(id))
-        .interaction(iced::mouse::Interaction::Pointer);
+    .step(0.01_f32)
+    .width(Length::Fixed(width))
+    .height(sized(24.0, s))
+    .style(style::slider_style)
+    .on_release(Message::SliderReleased);
 
     row![
         text(label)
-            .font(style::FONT)
+            .font(style::font())
             .size(sized(10.5, s))
-            .color(TEXT_SECONDARY)
+            .color(style::text_secondary())
             .width(Length::Fill),
         interactive,
         text(value_label)
-            .font(style::FONT)
+            .font(style::font())
             .size(sized(9.5, s))
-            .color(TEXT_TERTIARY)
+            .color(style::text_tertiary())
             .width(Length::Fixed(sized(38.0, s)))
             .align_x(Alignment::End),
     ]
@@ -2431,17 +2455,21 @@ fn privacy_preview<'a>(app: &'a Overlay) -> Element<'a, Message> {
     let mut options = column![].spacing(sized(1.0, s));
     for (option, selected) in mock::PRIVACY_OPTIONS {
         let check = if selected {
-            icon(Icon::Check, sized(10.0, s), TEXT)
+            icon(Icon::Check, sized(16.0, s), style::text())
         } else {
-            Space::new().width(Length::Fixed(sized(10.0, s))).into()
+            Space::new().width(Length::Fixed(sized(14.0, s))).into()
         };
         options = options.push(
             container(
                 row![
                     text(option)
-                        .font(style::FONT)
+                        .font(style::font())
                         .size(sized(8.8, s))
-                        .color(if selected { TEXT } else { TEXT_SECONDARY })
+                        .color(if selected {
+                            style::text()
+                        } else {
+                            style::text_secondary()
+                        })
                         .width(Length::Fill),
                     check,
                 ]
@@ -2459,9 +2487,9 @@ fn privacy_preview<'a>(app: &'a Overlay) -> Element<'a, Message> {
 
     column![
         text("Changes your Roblox account setting. People who can't see you're online can't join.")
-            .font(style::FONT)
+            .font(style::font())
             .size(sized(8.2, s))
-            .color(TEXT_TERTIARY),
+            .color(style::text_tertiary()),
         vertical_spacer(sized(4.0, s)),
         options,
         vertical_spacer(sized(3.0, s)),
@@ -2481,33 +2509,30 @@ fn privacy_preview<'a>(app: &'a Overlay) -> Element<'a, Message> {
 fn browser<'a>(app: &'a Overlay) -> Element<'a, Message> {
     let s = app.scale;
     let bar = row![
-        icon_button(
-            Icon::ChevronDown,
-            sized(11.0, s),
-            TEXT_TERTIARY,
+        icon_control_button(
+            IconControl::BrowserBack,
+            sized(16.0, s),
+            style::text_tertiary(),
             false,
-            Message::PreviewAction("Back navigation arrives with the embedded browser")
         ),
-        icon_button(
-            Icon::ChevronDown,
-            sized(11.0, s),
-            TEXT_TERTIARY,
+        icon_control_button(
+            IconControl::BrowserForward,
+            sized(16.0, s),
+            style::text_tertiary(),
             false,
-            Message::PreviewAction("Forward navigation arrives with the embedded browser")
         ),
-        icon_button(
-            Icon::Refresh,
-            sized(11.0, s),
-            TEXT_TERTIARY,
+        icon_control_button(
+            IconControl::BrowserReload,
+            sized(16.0, s),
+            style::text_tertiary(),
             false,
-            Message::PreviewAction("Reload arrives with the embedded browser")
         ),
         container(field(
             text_input("https://www.roblox.com", &app.browser.address)
                 .on_input(Message::BrowserAddress)
                 .padding(Padding::from(0.0))
                 .size(sized(10.0, s))
-                .font(style::FONT)
+                .font(style::font())
                 .style(style::text_field_style)
                 .into(),
             &app.settings.appearance,
@@ -2523,16 +2548,16 @@ fn browser<'a>(app: &'a Overlay) -> Element<'a, Message> {
         vertical_spacer(sized(8.0, s)),
         container(
             column![
-                icon(Icon::Browser, sized(30.0, s), TEXT_TERTIARY),
+                icon(Icon::Browser, sized(48.0, s), style::text_tertiary()),
                 vertical_spacer(sized(8.0, s)),
                 text("External browser fallback")
-                    .font(style::FONT)
+                    .font(style::font())
                     .size(sized(10.0, s))
-                    .color(TEXT_TERTIARY),
+                    .color(style::text_tertiary()),
                 text("The overlay cannot host Quadra's WebKit window without breaking its own surface. Addresses open in your default browser.")
-                    .font(style::FONT)
+                    .font(style::font())
                     .size(sized(9.0, s))
-                    .color(TEXT_TERTIARY),
+                    .color(style::text_tertiary()),
             ]
             .spacing(sized(2.0, s))
             .align_x(Alignment::Center),

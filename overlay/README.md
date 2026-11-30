@@ -21,9 +21,9 @@ and online-friend data. The limits below are documented rather than hidden.
 | Floating panels, title bars, pin / close / drag, saved layout | Working |
 | Bottom dock, friend privacy popover | Working |
 | Toasts (corner / floating, slide / side-slide / fade / pop / none) | Working |
-| Settings (shortcut, panel opacity, toast position / radius / size / opacity / duration) | Working, persisted |
+| Settings (shortcut, display, panel opacity, toast position / radius / size / opacity / duration) | Working, persisted |
 | Notes (autosave, atomic write, recovery copy) | Working, persisted |
-| KWin keep-above / maximize and global shortcut via DBus | Working, opt-in script |
+| KWin placement on the chosen display, keep-above / maximize and global shortcut via DBus | Working, opt-in script |
 | Roblox public servers | **Live** from `games.roblox.com` for the game detected in Quadra's log |
 | Roblox badges | **Live** metadata and earned dates from `badges.roblox.com` |
 | Roblox games / favorites | **Live** experience search plus favorites from `games.roblox.com`; local favorites are persisted |
@@ -54,6 +54,23 @@ capture can show genuine artwork without pretending the data is live.
 The signed-in account avatar and online friend headshots are available to the
 dock. The public server API does not expose the identities of players in a
 server, so live server cards do not populate player avatar stacks.
+
+## Icons
+
+The overlay's control icons are official Microsoft Fluent System Icons, bundled
+as unmodified 24 px Regular and Filled SVGs under `assets/icons/fluent/` and
+embedded with `include_str!`. They require no network access and no Node.js or
+web runtime. `src/icons.rs` is the semantic registry; UI code refers to
+`Icon::Settings`, `Icon::Pin`, `Icon::Warning` and similar names rather than SVG
+paths. Regular is the default, while filled variants communicate selected,
+pinned, visible and favorite states. Theme colors are applied at render time
+through iced's SVG tint, with whole-pixel icon and panel sizing to keep glyphs
+crisp at 100/125/150/200% display scaling and fractional KDE Wayland scales.
+
+See `FLUENT_ICON_MAPPING.md`, `ICON_RENDERING.md`, `ICON_LICENSES.md`, and
+`ICON_AUDIT.md` for the registry, rendering model, licensing and the pre-change
+audit. Icon-only controls have action-specific tooltips; the underlying actions
+are unchanged.
 
 ## Live data and the Roblox session
 
@@ -96,10 +113,12 @@ cargo run -p quadra-overlay -- --preview
 ```
 
 The window is a 1600×900 transparent, undecorated surface. Wayland places it
-on the active output. With the KWin script enabled it is maximized, kept above
-other windows and excluded from the taskbar. The window also asks the
-compositor for blur and always-on-top placement; both requests depend on the
-compositor and are not guaranteed on Wayland.
+on the active output. With the KWin script enabled it is moved to the display
+selected in Settings (the primary display by default), maximized, kept above
+other windows and excluded from the taskbar; the overlay also re-places and
+maximizes itself right after its window opens. The
+window also asks the compositor for blur and always-on-top placement; both
+requests depend on the compositor and are not guaranteed on Wayland.
 
 Optional environment variables:
 
@@ -135,7 +154,7 @@ timer; it does not touch the Roblox process.
 
 ### KWin script
 
-The Settings panel's **Install shortcut** button writes
+Quadra's **Settings → Overlay → Install KWin script** action writes
 `~/.local/share/kwin/scripts/quadra-overlay/` (`metadata.json` and
 `contents/code/main.js`) with the shortcut currently in the field. Quadra does
 not edit `kwinrc` and does not enable the script silently:
@@ -146,11 +165,16 @@ not edit `kwinrc` and does not enable the script silently:
 
 The default shortcut is `Ctrl + Alt + L`. The checked-in copy of the script is
 `kwin/quadra-overlay.kwin.js`; the app generates the same script with the
-user's shortcut.
+user's shortcut and selected display.
 
-The script maximizes the overlay, sets keep-above, and calls `Toggle` over
-DBus. It does not identify Roblox by PID yet; the overlay window is only
-created while Quadra's overlay process is running.
+The script moves the overlay to the display selected in the Settings panel
+(**Primary** by default) and maximizes it, sets keep-above, and calls `Toggle`
+over DBus. The selected output is stored as `display` in `overlay.toml` (an
+output name such as `DP-1`); an empty value means "follow the primary display".
+If the selected output is disconnected, the script falls back to the primary
+display until it comes back. It does not identify Roblox by PID
+yet; the overlay window is only created while Quadra's overlay process is
+running.
 
 ## Files and privacy
 
@@ -188,6 +212,16 @@ and dock are transparent. Side-by-side copies are in `docs/`:
   and the current flat capture on the right.
 - `docs/compare-1600x900.png` — the current flat capture on the left and the
   Fishstrap reference on the right.
+- `docs/icons-before-1920x1080.png` and `docs/icons-after-1920x1080.png` — the
+  full overlay before and after the Fluent icon replacement, at 1920×1080.
+- `docs/icons-before-settings.png`, `docs/icons-after-settings.png` and
+  `docs/icons-before-after-settings.png` — 1:1 Settings-panel comparisons.
+- `docs/icons-before-after-header-2x.png` — 2× nearest-neighbor inspection
+  crop of the Settings header; the 1:1 captures remain the primary evidence.
+- `docs/icons-themes-grid.jpg` and the individual
+  `docs/icons-theme-<theme>.jpg` captures — all eight built-in palettes.
+- `docs/icons-scale-125.jpg`, `docs/icons-scale-150.jpg` and
+  `docs/icons-scale-200.jpg` — KDE display-scale checks on DP-1.
 
 The checked-in capture is preview data, not a claim that every live panel is
 populated. No Roblox match was running on the capture host, so the flat image
@@ -217,8 +251,12 @@ bottom) matches measurements from the reference image.
   chip is omitted in the live build.
 - Fullscreen coexistence depends on KWin's keep-above handling; direct scanout
   fullscreen may still cover the overlay on some drivers.
-- Wayland chooses the output for a new window. The KWin script maximizes the
-  overlay on that output; independent per-display placement is not implemented.
+- Without KWin, Wayland chooses the output for a new window and the overlay
+  cannot move itself. On KWin it re-places itself on the selected output
+  (`Primary` by default, or the output name chosen in Settings) just after
+  mapping; KWin places the new toplevel on the active output first, so a launch
+  from another output can show it there for a moment. The display is chosen per
+  overlay; per-panel outputs are not implemented.
 - `--screenshot` delegates to Spectacle's active-window capture. If focus moves
   during the five-second settle delay, the capture can be a different window.
 - The browser panel does not embed WebKit; its address bar opens an http(s)
@@ -235,7 +273,9 @@ bottom) matches measurements from the reference image.
 
 ## Third-party attribution
 
-See `THIRD_PARTY_NOTICES.md` and `licenses/`. The design is derived from
-Fishstrap's overlay (MIT, copyright returnrqt / Fishstrap contributors) and the
-pinned WPF UI revision (MIT, Leszek Pomianowski and WPF UI contributors).
-Quadra is not affiliated with or endorsed by Fishstrap, WPF UI or RoValra.
+See `THIRD_PARTY_NOTICES.md`, `ICON_LICENSES.md` and `licenses/`. The design is
+derived from Fishstrap's overlay (MIT, copyright returnrqt / Fishstrap
+contributors) and the pinned WPF UI revision (MIT, Leszek Pomianowski and WPF
+UI contributors). Control icons are Microsoft Fluent System Icons (MIT,
+copyright Microsoft Corporation). Quadra is not affiliated with or endorsed by
+Fishstrap, WPF UI, Microsoft or RoValra.

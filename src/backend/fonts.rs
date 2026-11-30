@@ -3,8 +3,9 @@ use crate::utils::config_directory;
 use anyhow::{Context, anyhow};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 const FONT_EXTENSIONS: [&str; 2] = ["ttf", "otf"];
 const FAMILY_NAME: u16 = 1;
@@ -12,6 +13,30 @@ const TYPOGRAPHIC_FAMILY_NAME: u16 = 16;
 
 pub fn folder() -> PathBuf {
     config_directory().join("quadra").join("fonts")
+}
+
+pub fn system_families() -> Vec<String> {
+    static FAMILIES: OnceLock<Vec<String>> = OnceLock::new();
+    FAMILIES.get_or_init(read_system_families).clone()
+}
+
+fn read_system_families() -> Vec<String> {
+    let Ok(output) = Command::new("fc-list").arg("--format=%{family}\n").output() else {
+        return Vec::new();
+    };
+    if !output.status.success() {
+        return Vec::new();
+    }
+    let mut families: Vec<String> = String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .flat_map(|line| line.split(','))
+        .map(str::trim)
+        .filter(|family| !family.is_empty() && !family.chars().any(char::is_control))
+        .map(str::to_owned)
+        .collect();
+    families.sort_by_key(|family| family.to_lowercase());
+    families.dedup_by(|first, second| first.eq_ignore_ascii_case(second));
+    families
 }
 
 pub fn load(state: &AppState) {

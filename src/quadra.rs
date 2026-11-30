@@ -153,6 +153,7 @@ pub enum Message {
     PickPath(ChosenPath, Pick),
     PathPicked(ChosenPath, Option<PathBuf>),
     Settings(SettingsMessage),
+    OverlaySyncTick,
     Servers(ServersMessage),
     QuitClosingRoblox,
     Pulse,
@@ -470,6 +471,9 @@ impl Quadra {
                 Task::none()
             }
             Message::Settings(message) => self.settings.update(&self.state, message),
+            Message::OverlaySyncTick => self
+                .settings
+                .update(&self.state, SettingsMessage::OverlaySyncTick),
             Message::Servers(message) => {
                 self.servers.update(&self.state, message);
                 Task::none()
@@ -612,6 +616,10 @@ impl Quadra {
     fn handle_tray(&mut self, request: TrayRequest) -> Task<Message> {
         match request {
             TrayRequest::OpenHome => self.show(Page::Home),
+            TrayRequest::OpenOverlay => {
+                backend::open_overlay();
+                Task::none()
+            }
             TrayRequest::OpenSettings => self.show(Page::Settings),
             TrayRequest::PerformPlayAction => {
                 let action = PlayAction::for_client(&self.state, self.state.current_client());
@@ -956,6 +964,13 @@ impl Quadra {
                 } => Some(Message::DismissDialog),
                 _ => None,
             }));
+        }
+
+        if self.page == Page::Settings && self.settings.overlay_tab_open() {
+            subscriptions.push(
+                Subscription::run_with(std::time::Duration::from_secs(1), main_loop::ticks)
+                    .map(|_| Message::OverlaySyncTick),
+            );
         }
 
         let is_pulsing =

@@ -15,6 +15,7 @@ mod launch_wrapper;
 mod mangohud;
 mod mods;
 mod network;
+mod overlay;
 mod privacy;
 mod rosemary_options;
 mod rosemary_runtime;
@@ -57,6 +58,7 @@ pub enum Tab {
     General,
     Mods,
     Vr,
+    Overlay,
     Integration,
     Advanced,
 }
@@ -67,6 +69,7 @@ impl Tab {
             Self::General => "General",
             Self::Mods => "Mods",
             Self::Vr => "VR",
+            Self::Overlay => "Overlay",
             Self::Integration => "Integration",
             Self::Advanced => "Advanced",
         }
@@ -76,6 +79,7 @@ impl Tab {
         match self {
             Self::General => true,
             Self::Mods | Self::Vr => state.selected_client() == Client::Player,
+            Self::Overlay => true,
             Self::Integration => !is_running_in_flatpak(),
             Self::Advanced => state.advanced_settings_visible(),
         }
@@ -109,6 +113,8 @@ pub enum SettingsMessage {
     RemoveFont(String),
     AccentEdited(String),
     AnimationColorEdited(usize, String),
+    Overlay(overlay::OverlayMessage),
+    OverlaySyncTick,
     Search(String),
 }
 
@@ -128,6 +134,7 @@ pub struct Settings {
     butter_access_command: Option<String>,
     allows_controllers: bool,
     chosen_preset: Option<fast_flags::ChosenPreset>,
+    overlay: overlay::OverlayPage,
 }
 
 impl Settings {
@@ -148,6 +155,7 @@ impl Settings {
             butter_access_command: backend::missing_butter_access(),
             allows_controllers: backend::controller_access_is_granted(),
             chosen_preset: None,
+            overlay: overlay::OverlayPage::default(),
         }
     }
 
@@ -172,6 +180,7 @@ impl Settings {
                 match tab {
                     Tab::Mods => self.refresh_set_aside_mods(),
                     Tab::Integration => self.refresh_integration(),
+                    Tab::Overlay => self.overlay.opened(state),
                     Tab::General | Tab::Vr | Tab::Advanced => {}
                 }
             }
@@ -239,6 +248,10 @@ impl Settings {
             }
             SettingsMessage::RemoveFont(family) => backend::remove_font(state, &family),
             SettingsMessage::AccentEdited(text) => state.set_accent_color(text.trim()),
+            SettingsMessage::Overlay(message) => {
+                return self.overlay.update(state, message);
+            }
+            SettingsMessage::OverlaySyncTick => self.overlay.sync(),
             SettingsMessage::AnimationColorEdited(index, text) => {
                 let mut colors = state.animation_colors();
                 if colors.len() <= index {
@@ -326,6 +339,7 @@ impl Settings {
             Tab::General,
             Tab::Mods,
             Tab::Vr,
+            Tab::Overlay,
             Tab::Integration,
             Tab::Advanced,
         ]
@@ -416,9 +430,16 @@ impl Settings {
             Tab::General => general::general_section(self, state, look),
             Tab::Mods => mods::mods_section(self, state, look),
             Tab::Vr => vr::vr_section(state, look),
+            Tab::Overlay => self.overlay.sections(state, look),
             Tab::Integration => integration::integration_section(self, look),
             Tab::Advanced => advanced::advanced_section(self, state, look),
         }
+    }
+}
+
+impl Settings {
+    pub fn overlay_tab_open(&self) -> bool {
+        self.tab == Tab::Overlay
     }
 }
 

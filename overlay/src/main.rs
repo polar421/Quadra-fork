@@ -2,6 +2,7 @@ mod app;
 mod cli;
 mod data;
 mod dock;
+mod focus;
 mod icons;
 mod kwin;
 mod mock;
@@ -13,13 +14,29 @@ mod toast;
 mod widgets;
 
 use app::Overlay;
-use iced::window;
-use iced::{Point, Size};
 
 const INTER: &[u8] = include_bytes!("../assets/Inter.ttf");
 const JETBRAINS: &[u8] = include_bytes!("../../assets/fonts/JetBrainsMono.ttf");
 
 fn main() -> iced::Result {
+    if cli::install_kwin_script() {
+        let settings = settings::OverlaySettings::load();
+        let Some(shortcut) =
+            settings::Shortcut::parse(&settings.shortcut).filter(settings::Shortcut::is_safe)
+        else {
+            eprintln!("Pick a shortcut with Ctrl or Alt and a letter");
+            std::process::exit(1);
+        };
+        match kwin::install_script(&shortcut.to_string(), &settings.display) {
+            Ok(path) => println!("{}", path.display()),
+            Err(error) => {
+                eprintln!("Couldn't install the KWin script: {error}");
+                std::process::exit(1);
+            }
+        }
+        return Ok(());
+    }
+
     if cli::toggle_only() {
         match kwin::send(kwin::Command::Toggle) {
             Ok(()) => return Ok(()),
@@ -30,63 +47,24 @@ fn main() -> iced::Result {
         }
     }
 
+    if cli::screenshot().is_none() && kwin::send(kwin::Command::Show).is_ok() {
+        let display = settings::OverlaySettings::load().display;
+        kwin::invoke_show(&display);
+        return Ok(());
+    }
+
     if let Err(error) = kwin::start() {
         eprintln!("Couldn't start the overlay's DBus service: {error}");
     }
 
-    let screenshot = cli::screenshot();
-    let size = if screenshot.is_some() {
-        Size::new(settings::DESIGN_WIDTH, settings::DESIGN_HEIGHT)
-    } else {
-        environment_size()
-    };
-
-    let window = window::Settings {
-        size,
-        position: window::Position::Specific(Point::ORIGIN),
-        resizable: cli::windowed(),
-        decorations: false,
-        transparent: true,
-        blur: true,
-        level: window::Level::AlwaysOnTop,
-        exit_on_close_request: false,
-        platform_specific: window::settings::PlatformSpecific {
-            application_id: "org.quadrahq.QuadraOverlay".to_owned(),
-            ..Default::default()
-        },
-        ..window::Settings::default()
-    };
-
-    iced::application(Overlay::boot, Overlay::update, Overlay::view)
-        .title(app::WINDOW_TITLE)
+    iced::daemon(Overlay::boot, Overlay::update, Overlay::view)
+        .title(Overlay::title)
         .subscription(Overlay::subscription)
-        .theme(overlay_theme)
-        .style(overlay_style)
+        .theme(|_: &Overlay, _| style::iced_theme())
+        .style(|_: &Overlay, theme| style::app_style(theme))
         .default_font(style::FONT)
         .font(INTER)
         .font(JETBRAINS)
-        .window(window)
         .antialiasing(true)
         .run()
-}
-
-fn overlay_theme(_state: &Overlay) -> iced::Theme {
-    style::iced_theme()
-}
-
-fn overlay_style(_state: &Overlay, theme: &iced::Theme) -> iced::theme::Style {
-    style::app_style(theme)
-}
-
-fn environment_size() -> Size {
-    if let Some(size) = std::env::var_os("QUADRA_OVERLAY_SIZE") {
-        let text = size.to_string_lossy();
-        let mut parts = text
-            .split(['x', ','])
-            .filter_map(|part| part.trim().parse::<f32>().ok());
-        if let (Some(width), Some(height)) = (parts.next(), parts.next()) {
-            return Size::new(width.max(640.0), height.max(360.0));
-        }
-    }
-    Size::new(settings::DESIGN_WIDTH, settings::DESIGN_HEIGHT)
 }

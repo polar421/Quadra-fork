@@ -6,9 +6,10 @@ use std::sync::Mutex;
 pub const APP_ICON_PNG: &[u8] =
     include_bytes!("../data/icons/hicolor/256x256/apps/org.quadrahq.Quadra.png");
 
-pub const BUNDLED_FONTS: [&[u8]; 2] = [
+pub const BUNDLED_FONTS: [&[u8]; 3] = [
     include_bytes!("../assets/fonts/Archivo.ttf"),
     include_bytes!("../assets/fonts/JetBrainsMono.ttf"),
+    include_bytes!("../overlay/assets/Inter.ttf"),
 ];
 
 pub struct PresetFont {

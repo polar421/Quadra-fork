@@ -19,6 +19,12 @@ pub fn toggle_only() -> bool {
         .any(|argument| argument == "--toggle")
 }
 
+pub fn install_kwin_script() -> bool {
+    std::env::args()
+        .skip(1)
+        .any(|argument| argument == "--install-kwin-script")
+}
+
 pub fn preview() -> bool {
     std::env::args()
         .skip(1)

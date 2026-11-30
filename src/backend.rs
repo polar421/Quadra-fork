@@ -28,6 +28,7 @@ mod live_log;
 mod mangohud;
 mod mime_defaults;
 mod mods;
+mod overlay;
 mod paths;
 mod prefix;
 mod quadra_rosemary;
@@ -53,12 +54,18 @@ pub use controller_access::{
 pub use desktop_entries::Shortcut;
 pub use desktop_settings::{load_layout as load_window_button_layout, load_motion_preference};
 pub use discord_access::missing as missing_discord_access;
-pub use fonts::load as load_fonts;
+pub use fonts::{load as load_fonts, system_families};
 pub use handlers::Handler;
 pub use launch::launch_wrapper_problem;
 pub use launch_request::{LaunchRequest, StudioTarget};
 pub use mods::{
     cursor_arrow, disabled_units as disabled_mods, enable_unit as enable_mod, folder as mods_folder,
+};
+pub use overlay::{
+    apply as apply_overlay_settings, export_theme as export_overlay_theme,
+    install_kwin_script as install_overlay_kwin_script, open as open_overlay,
+    preview as preview_overlay, read_theme as read_overlay_theme, running as overlay_running,
+    settings as overlay_settings, settings_stamp as overlay_settings_stamp,
 };
 pub use quadra_rosemary::VERSION as QUADRA_ROSEMARY_VERSION;
 pub use themes::load as load_themes;
