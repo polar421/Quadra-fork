@@ -1,0 +1,183 @@
+# Release pipeline for the iced overlay fork.
+#
+# Bump the version in Cargo.toml, then tag the commit and push the tag:
+#   git tag -a v0.53.0-iced.1 -m "Quadra 0.53.0 iced overlay build"
+#   git push fork v0.53.0-iced.1
+#
+# The tagged commit is built and its AppImage is attached to the release as
+# Quadra-<version>-x86_64.AppImage, named like the fork's existing release,
+# next to a SHA256SUMS file that matches what the in-app updater expects. A new
+# release stays a draft until the uploaded AppImage matches the hash of the
+# built one and SHA256SUMS validates against a fresh download, so it only goes
+# public once the published bytes provably match the build. Build inputs are
+# not pinned (debian:forky, current stable Rust, linuxdeploy continuous), so
+# SHA256SUMS identifies this build rather than reproducing it byte for byte.
+#
+# Re-running the workflow rebuilds the tag and replaces its assets, which is
+# how a failed upload is repaired. workflow_dispatch does the same for an
+# existing tag once this file is on the default branch.
+
+name: Iced release
+
+on:
+  push:
+    tags: ["v*-iced.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to build and publish, such as v0.53.0-iced.1
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iced-release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  appimage:
+    name: Build AppImage
+    # Self-contained rather than reusing appimage.yml, so the release path is
+    # defined by this file alone; keep the dependency list below in sync with
+    # that workflow when upstream changes it.
+    runs-on: ubuntu-24.04
+    container:
+      image: debian:forky
+    env:
+      APPIMAGE_EXTRACT_AND_RUN: 1
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      sha256: ${{ steps.hash.outputs.sha256 }}
+    steps:
+      - name: Resolve the release tag
+        id: tag
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-iced\.[0-9]+$ ]]; then
+            echo "::error::$TAG is not an iced release tag (vMAJOR.MINOR.PATCH-iced.N)"
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential ca-certificates clang curl file git lld pkg-config \
+            adwaita-icon-theme gtk-update-icon-cache libadwaita-1-dev libgtk-4-dev \
+            librsvg2-common \
+            ibus-gtk4 fcitx5-frontend-gtk4
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.tag.outputs.tag }}
+
+      - name: Check the tag matches Cargo.toml
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)"
+          base="${TAG#v}"
+          base="${base%-iced.*}"
+          if [ "$base" != "$version" ]; then
+            echo "::error::Tag $TAG does not match the Cargo.toml version $version"
+            exit 1
+          fi
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build AppImage
+        run: ./build/appimage/build.sh
+
+      - name: Hash the built AppImage
+        id: hash
+        run: echo "sha256=$(sha256sum build/appimage/Quadra-x86_64.AppImage | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Quadra-x86_64.AppImage
+          path: build/appimage/Quadra-x86_64.AppImage
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: appimage
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.appimage.outputs.tag }}
+      EXPECTED: ${{ needs.appimage.outputs.sha256 }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: Quadra-x86_64.AppImage
+          path: artifacts
+
+      - name: Work out the release names
+        run: |
+          if [ -z "$EXPECTED" ]; then
+            echo "::error::The build job did not report an AppImage hash"
+            exit 1
+          fi
+          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+          echo "ASSET=Quadra-${TAG#v}-x86_64.AppImage" >> "$GITHUB_ENV"
+
+      - name: Stage the AppImage and checksums
+        run: |
+          appimage="$(find artifacts -type f -name '*.AppImage' | head -n1)"
+          if [ -z "$appimage" ]; then
+            echo "::error::The downloaded artifact contains no AppImage"
+            exit 1
+          fi
+          mkdir -p release-files
+          cp "$appimage" "release-files/$ASSET"
+          (cd release-files && sha256sum "$ASSET" > SHA256SUMS)
+          cat release-files/SHA256SUMS
+          actual="$(sha256sum "release-files/$ASSET" | cut -d' ' -f1)"
+          if [ "$actual" != "$EXPECTED" ]; then
+            echo "::error::The downloaded artifact ($actual) does not match the built AppImage ($EXPECTED)"
+            exit 1
+          fi
+
+      - name: Create the release as a draft
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "Release $TAG already exists, updating its assets"
+            exit 0
+          fi
+          gh release create "$TAG" \
+            --draft \
+            --verify-tag \
+            --title "Quadra $VERSION — iced overlay fork build" \
+            --generate-notes
+
+      - name: Upload the AppImage and SHA256SUMS
+        run: gh release upload "$TAG" release-files/* --clobber
+
+      - name: Verify the uploaded assets
+        run: |
+          assets="$(gh release view "$TAG" --json assets --jq '.assets[].name')"
+          grep -Fx "SHA256SUMS" <<< "$assets"
+          grep -Fx "$ASSET" <<< "$assets"
+          mkdir -p verify
+          gh release download "$TAG" --dir verify
+          (cd verify && sha256sum --check --strict SHA256SUMS)
+          actual="$(sha256sum "verify/$ASSET" | cut -d' ' -f1)"
+          if [ "$actual" != "$EXPECTED" ]; then
+            echo "::error::The published AppImage ($actual) does not match the built one ($EXPECTED)"
+            exit 1
+          fi
+
+      - name: Publish the release
+        run: |
+          if [ "$(gh release view "$TAG" --json isDraft --jq '.isDraft')" = "true" ]; then
+            gh release edit "$TAG" --draft=false
+          fi
