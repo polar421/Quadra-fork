@@ -1,7 +1,7 @@
 use super::paths;
 use crate::utils::home_directory;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 const STEAM_ROOTS_IN_HOME: [&str; 4] = [
     ".local/share/Steam",
@@ -12,16 +12,10 @@ const STEAM_ROOTS_IN_HOME: [&str; 4] = [
 const LIBRARY_LIST: &str = "steamapps/libraryfolders.vdf";
 const LIBRARY_PATH_KEY: &str = "\"path\"";
 const RUNTIME_MANIFEST_IN_LIBRARY: &str = "steamapps/common/SteamVR/steamxr_linux64.json";
-const SERVER_PROCESS: &str = "vrserver";
-const PROCESSES: &str = "/proc";
 
 pub fn runtime_manifests() -> Vec<PathBuf> {
     let home = home_directory();
     manifests_under(STEAM_ROOTS_IN_HOME.map(|root| home.join(root)))
-}
-
-pub fn is_running() -> bool {
-    has_process_named(Path::new(PROCESSES), SERVER_PROCESS)
 }
 
 fn manifests_under(steam_roots: impl IntoIterator<Item = PathBuf>) -> Vec<PathBuf> {
@@ -52,16 +46,6 @@ fn library_paths(library_list: &str) -> Vec<PathBuf> {
         .filter_map(|value| value.trim().strip_prefix('"')?.strip_suffix('"'))
         .map(|path| PathBuf::from(path.replace("\\\\", "\\").replace("\\\"", "\"")))
         .collect()
-}
-
-fn has_process_named(processes: &Path, name: &str) -> bool {
-    let Ok(entries) = fs::read_dir(processes) else {
-        return false;
-    };
-    entries.flatten().any(|process| {
-        fs::read_to_string(process.path().join("comm"))
-            .is_ok_and(|command| command.trim_end() == name)
-    })
 }
 
 #[cfg(test)]
@@ -119,14 +103,5 @@ mod tests {
         let scratch = Scratch::new("absent");
 
         assert!(manifests_under([scratch.0.join("Steam")]).is_empty());
-    }
-
-    #[test]
-    fn notices_a_process_by_its_name() {
-        let scratch = Scratch::new("processes");
-        scratch.file("12/comm", "vrserver\n");
-
-        assert!(has_process_named(&scratch.0, "vrserver"));
-        assert!(!has_process_named(&scratch.0, "vrmonitor"));
     }
 }

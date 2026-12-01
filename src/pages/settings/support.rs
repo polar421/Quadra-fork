@@ -23,6 +23,19 @@ pub fn support_group<'a>(
     preference_group(look)
         .title("Support")
         .push(
+            preference_row(look, "Diagnose and repair")
+                .subtitle(
+                    "Checks Rosemary, Roblox, graphics, VR, libraries, permissions, settings, \
+                     updates and your sign-in, and repairs what it safely can",
+                )
+                .suffix(
+                    push_button(look, "Open health", Emphasis::Normal)
+                        .on_press(Message::Settings(SettingsMessage::ShowTab(
+                            super::Tab::Health,
+                        ))),
+                ),
+        )
+        .push(
             preference_row(look, "Diagnostics")
                 .subtitle("Save your settings, hardware details and recent Roblox log for a bug report. Cookies and join tickets are removed")
                 .suffix(

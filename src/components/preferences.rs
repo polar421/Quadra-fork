@@ -3,7 +3,7 @@ use super::style::{self, BODY_SIZE, CAPTION_SIZE, Emphasis, HEADING_SIZE, Look};
 use crate::quadra::Message;
 use iced::widget::text::{IntoFragment, Wrapping};
 use iced::widget::{
-    Button, Column, Text, button, column, container, row, rule, space, text, tooltip,
+    Button, Column, Text, button, column, container, responsive, row, rule, space, text, tooltip,
 };
 use iced::{Alignment, Element, Length, Padding};
 use std::cell::{Cell, RefCell};
@@ -17,6 +17,17 @@ const ROW_PADDING: Padding = Padding {
 };
 const GROUP_SPACING: f32 = 6.0;
 pub const MAXIMUM_CONTENT_WIDTH: f32 = 640.0;
+pub const STACK_BELOW_WIDTH: f32 = 560.0;
+
+pub fn stacked_below<'a>(
+    build: impl Fn(bool) -> Element<'a, Message> + 'a,
+) -> Element<'a, Message> {
+    if is_searching() {
+        build(true)
+    } else {
+        responsive(move |size| build(size.width < STACK_BELOW_WIDTH)).into()
+    }
+}
 
 thread_local! {
     static SEARCHED_WORDS: RefCell<Option<Vec<String>>> = const { RefCell::new(None) };
@@ -34,7 +45,7 @@ pub fn searching<T>(query: &str, build: impl FnOnce() -> T) -> (T, bool) {
     (built, ANYTHING_FOUND.take())
 }
 
-fn is_searching() -> bool {
+pub fn is_searching() -> bool {
     SEARCHED_WORDS.with_borrow(Option::is_some)
 }
 
@@ -160,6 +171,7 @@ pub struct PreferenceRow<'a> {
     prefix: Option<Element<'a, Message>>,
     suffixes: Vec<Element<'a, Message>>,
     enabled: bool,
+    suffix_below: bool,
 }
 
 pub fn preference_row<'a>(look: Look, title: impl IntoFragment<'a>) -> PreferenceRow<'a> {
@@ -172,6 +184,7 @@ pub fn preference_row<'a>(look: Look, title: impl IntoFragment<'a>) -> Preferenc
         prefix: None,
         suffixes: Vec::new(),
         enabled: true,
+        suffix_below: false,
     }
 }
 
@@ -213,6 +226,12 @@ impl<'a> PreferenceRow<'a> {
         self
     }
 
+    pub fn suffix_below(mut self, suffix: impl Into<Element<'a, Message>>) -> Self {
+        self.suffixes.push(suffix.into());
+        self.suffix_below = true;
+        self
+    }
+
     pub fn enabled(mut self, enabled: bool) -> Self {
         self.enabled = enabled;
         self
@@ -238,14 +257,31 @@ impl<'a> From<PreferenceRow<'a>> for Element<'a, Message> {
             .spacing(2)
             .width(Length::Fill);
 
-        let mut content = row![].spacing(10).align_y(Alignment::Center);
+        let mut content = row![]
+            .spacing(10)
+            .align_y(Alignment::Center)
+            .width(Length::Fill);
         if let Some(prefix) = preference.prefix {
             content = content.push(prefix);
         }
         content = content.push(labels);
-        for suffix in preference.suffixes {
-            content = content.push(suffix);
-        }
+        let content: Element<'a, Message> = if preference.suffix_below {
+            column![
+                content,
+                container(row(preference.suffixes).spacing(8))
+                    .width(Length::Fill)
+                    .height(Length::Shrink)
+                    .align_x(Alignment::End)
+            ]
+            .spacing(8)
+            .width(Length::Fill)
+            .into()
+        } else {
+            for suffix in preference.suffixes {
+                content = content.push(suffix);
+            }
+            content.into()
+        };
 
         container(content)
             .padding(ROW_PADDING)
@@ -269,7 +305,14 @@ pub struct PreferenceGroup<'a> {
     title: Option<Text<'a>>,
     description: Option<Text<'a>>,
     header_suffix: Option<Element<'a, Message>>,
+    header_layout: Option<HeaderLayout>,
     rows: Vec<Element<'a, Message>>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum HeaderLayout {
+    Below,
+    BesideTitle,
 }
 
 pub fn preference_group<'a>(look: Look) -> PreferenceGroup<'a> {
@@ -279,6 +322,7 @@ pub fn preference_group<'a>(look: Look) -> PreferenceGroup<'a> {
         title: None,
         description: None,
         header_suffix: None,
+        header_layout: None,
         rows: Vec::new(),
     }
 }
@@ -298,6 +342,18 @@ impl<'a> PreferenceGroup<'a> {
 
     pub fn header_suffix(mut self, suffix: impl Into<Element<'a, Message>>) -> Self {
         self.header_suffix = Some(suffix.into());
+        self
+    }
+
+    pub fn header_suffix_below(mut self, suffix: impl Into<Element<'a, Message>>) -> Self {
+        self.header_suffix = Some(suffix.into());
+        self.header_layout = Some(HeaderLayout::Below);
+        self
+    }
+
+    pub fn header_suffix_beside_title(mut self, suffix: impl Into<Element<'a, Message>>) -> Self {
+        self.header_suffix = Some(suffix.into());
+        self.header_layout = Some(HeaderLayout::BesideTitle);
         self
     }
 
@@ -330,15 +386,45 @@ impl<'a> From<PreferenceGroup<'a>> for Element<'a, Message> {
         }
         let look = group.look;
         let has_header = group.title.is_some() || group.description.is_some();
-        let labels = column![]
-            .push(group.title)
-            .push(group.description)
+        let header: Element<'a, Message> = if group.header_layout == Some(HeaderLayout::BesideTitle)
+        {
+            column![
+                row![]
+                    .push(group.title)
+                    .push(space::horizontal())
+                    .push(group.header_suffix)
+                    .spacing(8)
+                    .width(Length::Fill)
+                    .align_y(Alignment::Center),
+                group.description
+            ]
             .spacing(4)
-            .width(Length::Fill);
-        let header = row![labels]
-            .push(group.header_suffix)
-            .spacing(8)
-            .align_y(Alignment::End);
+            .width(Length::Fill)
+            .into()
+        } else {
+            let labels = column![]
+                .push(group.title)
+                .push(group.description)
+                .spacing(4)
+                .width(Length::Fill);
+            match (group.header_suffix, group.header_layout) {
+                (Some(suffix), Some(HeaderLayout::Below)) => column![
+                    labels,
+                    container(suffix)
+                        .width(Length::Fill)
+                        .height(Length::Shrink)
+                        .align_x(Alignment::End)
+                ]
+                .spacing(8)
+                .width(Length::Fill)
+                .into(),
+                (suffix, _) => row![labels]
+                    .push(suffix)
+                    .spacing(8)
+                    .align_y(Alignment::End)
+                    .into(),
+            }
+        };
 
         let mut rows = Column::new();
         let count = group.rows.len();

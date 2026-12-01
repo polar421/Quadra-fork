@@ -25,6 +25,16 @@ pub struct Launch {
 }
 
 impl Destination {
+    pub fn place_id(&self) -> Option<String> {
+        match self {
+            Self::RobloxApp => None,
+            Self::Link(link) => super::fast_flag_configs::place_id_of(link),
+            Self::AnyServer { place_id }
+            | Self::Server { place_id, .. }
+            | Self::ServerInRegion { place_id, .. } => Some(place_id.to_string()),
+        }
+    }
+
     pub fn resolve(self, progress: &Progress) -> Launch {
         match self {
             Self::RobloxApp => Launch {

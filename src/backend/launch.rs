@@ -1,3 +1,4 @@
+use super::extensions::{self, ExtensionEvent};
 use super::launch_request::StudioTarget;
 use super::runners::Runner;
 use super::vr::{self, VrSession};
@@ -49,9 +50,10 @@ pub fn start_roblox(
     vr: Option<&Result<VrSession, String>>,
 ) -> anyhow::Result<()> {
     let vr_session = vr.and_then(|vr| vr.as_ref().ok());
+    let chosen_flags = super::fast_flag_configs::for_launch(state, launch_uri);
     let fast_flags = match vr_session {
-        Some(_) => vr::with_opengl_renderer(state.fast_flags()),
-        None => state.fast_flags(),
+        Some(_) => vr::with_opengl_renderer(chosen_flags),
+        None => chosen_flags,
     };
     fast_flags::write_client_settings(&fast_flags)?;
     if let Some(prefix_directory) = prefix::directory_for(&state.prefix()) {
@@ -120,9 +122,32 @@ fn run(
     end_when_quadra_ends(&mut command);
     let started_at = Instant::now();
 
-    let mut child = command
-        .spawn()
-        .with_context(|| format!("Couldn't start {}", command.get_program().display()))?;
+    extensions::fire(
+        state,
+        match client {
+            Client::Player => ExtensionEvent::RobloxLaunchStarted,
+            Client::Studio => ExtensionEvent::StudioLaunchStarted,
+        },
+        serde_json::json!({"client": client_label(client)}),
+    );
+    let mut child = match command.spawn() {
+        Ok(child) => child,
+        Err(error) => {
+            extensions::fire(
+                state,
+                match client {
+                    Client::Player => ExtensionEvent::RobloxLaunchFailed,
+                    Client::Studio => ExtensionEvent::StudioLaunchFailed,
+                },
+                serde_json::json!({
+                    "client": client_label(client),
+                    "error": error.to_string(),
+                }),
+            );
+            return Err(error)
+                .with_context(|| format!("Couldn't start {}", command.get_program().display()));
+        }
+    };
     RUNNING_ROBLOX.replace(Some(RunningRoblox {
         process_group: child.id() as i32,
         rosemary: runner.executable.clone(),
@@ -131,6 +156,14 @@ fn run(
     state.set_roblox_graphics_started(false);
     state.set_running_client(client);
     state.set_running(true);
+    extensions::fire(
+        state,
+        match client {
+            Client::Player => ExtensionEvent::RobloxRunning,
+            Client::Studio => ExtensionEvent::StudioLaunched,
+        },
+        serde_json::json!({"client": client_label(client), "process_id": child.id()}),
+    );
 
     let roblox_exited = Arc::new(AtomicBool::new(false));
     live_log::follow(state, log_reader, roblox_exited.clone());
@@ -155,10 +188,29 @@ fn run(
         state.set_stopping(false);
         state.set_running(false);
         state.set_roblox_graphics_started(false);
+        extensions::fire(
+            &state,
+            match client {
+                Client::Player => ExtensionEvent::RobloxClosed,
+                Client::Studio => ExtensionEvent::StudioClosed,
+            },
+            serde_json::json!({
+                "client": client_label(client),
+                "crashed": crashed,
+                "seconds": started_at.elapsed().as_secs(),
+            }),
+        );
         super::refresh(&state);
     });
 
     Ok(())
+}
+
+fn client_label(client: Client) -> &'static str {
+    match client {
+        Client::Player => "player",
+        Client::Studio => "studio",
+    }
 }
 
 fn start_web_window(

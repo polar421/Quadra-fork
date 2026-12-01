@@ -1,0 +1,9 @@
+id = "org.quadra.examples.multi-event"
+name = "Event Logger"
+description = "Logs one line for every public hook it subscribes to, without changing Quadra."
+author = "Quadra examples"
+version = "1.0.0"
+api = 1
+entry = ["python3", "main.py"]
+permissions = ["app.read", "roblox.read", "session.events", "graphics.read", "vr.read", "config.read", "logs.write"]
+subscriptions = ["app.ready", "config.saved", "roblox.launch_started", "roblox.running", "roblox.closed", "roblox.version_changed", "graphics.renderer_changed", "vr.mode_changed", "app.shutdown"]

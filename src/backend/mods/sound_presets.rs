@@ -22,6 +22,13 @@ const OLD_CHARACTER_SOUNDS: [(&str, &[u8]); 7] = [
     ("sounds/impact_water.mp3", SILENCE),
 ];
 
+pub fn old_character_paths() -> Vec<String> {
+    OLD_CHARACTER_SOUNDS
+        .iter()
+        .map(|(relative, _)| (*relative).to_owned())
+        .collect()
+}
+
 pub fn apply_death_sound(files: &mut ContentFiles, settings: &ModSettings) -> io::Result<()> {
     let death_sound = Path::new(DEATH_SOUND);
     match settings.death_sound {

@@ -409,11 +409,20 @@ impl Quadra {
                 Task::none()
             }
             Message::ImportFlags => {
-                if let Some(Dialog::ImportFlags(content)) = self.dialogs.last()
-                    && settings::import_flags(&self.state, &content.text())
-                {
+                let typed = match self.dialogs.last() {
+                    Some(Dialog::ImportFlags(content)) => Some(content.text()),
+                    _ => None,
+                };
+                let Some(typed) = typed else {
+                    return Task::none();
+                };
+                if let Ok(report) = settings::import_flags(&self.state, &typed) {
                     self.dialogs.pop();
                     self.settings.reload_custom_flags(&self.state);
+                    self.dialogs.push(Dialog::alert(Alert::new(
+                        "Flags imported",
+                        report.described(),
+                    )));
                 }
                 Task::none()
             }
@@ -712,6 +721,7 @@ impl Quadra {
 
     fn exit(&mut self) -> Task<Message> {
         self.state.save_pending_changes();
+        backend::extensions_shutdown(&self.state);
         self.tray_icon.take();
         iced::exit()
     }

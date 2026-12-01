@@ -1,6 +1,7 @@
 mod account;
 mod background;
 mod background_picture;
+mod backup;
 mod bloxstrap_rpc;
 mod butter_access;
 mod cache;
@@ -14,13 +15,18 @@ mod discord_access;
 mod discord_ipc;
 mod discord_presence;
 mod download;
+mod extensions;
 mod fast_flag_allowlist;
+pub mod fast_flag_catalog;
+mod fast_flag_configs;
+pub mod fast_flag_presets;
 mod fast_flags;
 mod flatpak_override;
 mod fonts;
 mod game_activity;
 mod game_details;
 mod handlers;
+mod health;
 mod key_file;
 mod launch;
 mod launch_request;
@@ -34,6 +40,7 @@ mod prefix;
 mod quadra_rosemary;
 mod regions;
 mod release_channel;
+mod repair_backups;
 mod req_agent;
 mod roblox;
 mod runners;
@@ -45,8 +52,16 @@ mod themes;
 mod updater;
 mod vr;
 mod vr_access;
+mod vr_devices;
+mod vr_diagnosis;
+mod vr_graphics;
+mod vr_probe;
+mod vr_profiles;
+mod vr_runtimes;
+mod vr_status;
 mod web_window;
 
+pub use backup::{BackupEntry, Category as BackupCategory};
 pub use butter_access::missing as missing_butter_access;
 pub use controller_access::{
     command_to_change as controller_access_command, is_granted as controller_access_is_granted,
@@ -54,12 +69,23 @@ pub use controller_access::{
 pub use desktop_entries::Shortcut;
 pub use desktop_settings::{load_layout as load_window_button_layout, load_motion_preference};
 pub use discord_access::missing as missing_discord_access;
+pub use extensions::{
+    API_VERSION as EXTENSION_API_VERSION, ExtensionEvent, ExtensionInfo, ExtensionState,
+    ExtensionsReport,
+};
+pub use fast_flag_allowlist::Allowlist as FlagAllowlist;
+pub use fast_flag_configs::{
+    apply_game as apply_flag_game, forget_game as forget_flag_game,
+    restore as restore_flag_snapshot, save_game as save_flag_game,
+};
 pub use fonts::{load as load_fonts, system_families};
 pub use handlers::Handler;
+pub use health::{Health, HealthReport, Repair as HealthRepair, RepairPlan as HealthRepairPlan};
 pub use launch::launch_wrapper_problem;
 pub use launch_request::{LaunchRequest, StudioTarget};
 pub use mods::{
-    cursor_arrow, disabled_units as disabled_mods, enable_unit as enable_mod, folder as mods_folder,
+    Kind as ModKind, Mapping as ModMapping, ModReport, UnitInfo as ModReportUnit, cursor_arrow,
+    folder as mods_folder,
 };
 pub use overlay::{
     apply as apply_overlay_settings, export_theme as export_overlay_theme,
@@ -68,11 +94,21 @@ pub use overlay::{
     settings as overlay_settings, settings_stamp as overlay_settings_stamp,
 };
 pub use quadra_rosemary::VERSION as QUADRA_ROSEMARY_VERSION;
+pub use repair_backups::{BEFORE_REPAIR_KEPT, REPAIR_BACKUPS_KEPT, RepairBackupUsage};
 pub use themes::load as load_themes;
+pub use vr::effective_setup;
 pub use vr_access::missing as missing_vr_access;
+pub use vr_diagnosis::CheckState;
+pub use vr_graphics::Support;
+pub use vr_probe::{PROBE_OPTION as VR_PROBE_OPTION, ProbeResult, print_probe};
+pub use vr_profiles::{VrProfile, VrProfiles};
+pub use vr_runtimes::RuntimeKind;
+pub use vr_status::VrReport;
 
-use crate::state::{AppState, Client, QUADRA_PREFIX, QUADRA_RUNNER, Regions};
-use crate::utils::{documents_directory, is_executable_file, open_with_default_app};
+use crate::state::{AppState, Client, FastFlags, QUADRA_PREFIX, QUADRA_RUNNER, Regions};
+use crate::utils::{
+    documents_directory, is_executable_file, open_with_default_app, path_for_display,
+};
 use background::{Progress, run_quietly, run_task};
 use destination::Destination;
 use runners::Runner;
@@ -93,14 +129,33 @@ pub fn initialize(state: &AppState) {
     quadra_rosemary::look_for_update(state);
     fast_flag_allowlist::initialize();
     fast_flags::initialize(state);
+    fast_flag_configs::initialize(state);
     discord_presence::initialize(state);
+    refresh_vr_report(state);
     server_history::initialize(state);
     server_location::initialize(state);
     refresh(state);
+    run_quietly(
+        || -> anyhow::Result<()> {
+            repair_backups::prune();
+            Ok(())
+        },
+        |_| (),
+    );
     refresh_desktop_entries();
     if state.first_launch() {
         prefer_an_installed_runner(state);
     }
+    state.connect_property_notify("renderer", extensions::renderer_changed);
+    extensions::start_enabled(state);
+    extensions::fire(
+        state,
+        ExtensionEvent::AppReady,
+        serde_json::json!({
+            "quadra_version": env!("CARGO_PKG_VERSION"),
+            "api_version": EXTENSION_API_VERSION,
+        }),
+    );
 }
 
 pub fn refresh(state: &AppState) {
@@ -116,20 +171,34 @@ pub fn refresh(state: &AppState) {
     refresh_selected_runner_status(state);
 
     let installed_roblox = roblox::installed_release(Client::Player);
+    let player_version = installed_roblox
+        .as_ref()
+        .map(|release| release.version.clone())
+        .unwrap_or_default();
+    if !player_version.is_empty() && player_version != state.roblox_version() {
+        extensions::fire(
+            state,
+            ExtensionEvent::RobloxVersionChanged,
+            serde_json::json!({"client": "player", "version": player_version}),
+        );
+    }
     state.set_roblox_installed(installed_roblox.is_some());
-    state.set_roblox_version(
-        installed_roblox
-            .map(|release| release.version)
-            .unwrap_or_default(),
-    );
+    state.set_roblox_version(player_version);
 
     let installed_studio = roblox::installed_release(Client::Studio);
+    let studio_version = installed_studio
+        .as_ref()
+        .map(|release| release.version.clone())
+        .unwrap_or_default();
+    if !studio_version.is_empty() && studio_version != state.studio_version() {
+        extensions::fire(
+            state,
+            ExtensionEvent::RobloxVersionChanged,
+            serde_json::json!({"client": "studio", "version": studio_version}),
+        );
+    }
     state.set_studio_installed(installed_studio.is_some());
-    state.set_studio_version(
-        installed_studio
-            .map(|release| release.version)
-            .unwrap_or_default(),
-    );
+    state.set_studio_version(studio_version);
 
     account::refresh(state);
 }
@@ -340,8 +409,16 @@ pub fn load_regions(state: &AppState) {
     });
 }
 
-pub fn flag_is_ignored(name: &str) -> bool {
-    fast_flag_allowlist::is_ignored(name)
+pub fn flag_support(name: &str) -> fast_flag_catalog::Support {
+    fast_flag_catalog::support_of(name, fast_flag_allowlist::snapshot().as_ref())
+}
+
+pub fn flag_allowlist() -> Option<FlagAllowlist> {
+    fast_flag_allowlist::snapshot()
+}
+
+pub fn flag_status_counts(flags: &FastFlags) -> (usize, usize, usize) {
+    fast_flag_configs::status_counts(flags, fast_flag_allowlist::snapshot().as_ref())
 }
 
 pub fn check_for_updates(state: &AppState) {
@@ -354,6 +431,94 @@ pub fn install_update(state: &AppState) {
 
 pub fn can_update_itself() -> bool {
     updater::can_update_itself()
+}
+
+pub fn refresh_vr_report(state: &AppState) {
+    let rosemary = selected_runner(state).map(|runner| runner.executable);
+    let last_failure = state.vr_last_failure();
+    let state = state.clone();
+    run_quietly(
+        move || Ok(vr_status::collect(rosemary.as_deref(), &last_failure)),
+        move |collected| match collected {
+            Ok(report) => {
+                let runtime = report
+                    .active_runtime()
+                    .map(|runtime| runtime.name.clone())
+                    .unwrap_or_default();
+                let enabled = state.vr();
+                state.set_vr_report(report);
+                extensions::fire(
+                    &state,
+                    ExtensionEvent::VrModeChanged,
+                    serde_json::json!({"enabled": enabled, "runtime": runtime}),
+                );
+            }
+            Err(error) => eprintln!("Couldn't look at the VR setup: {error:#}"),
+        },
+    );
+}
+
+pub fn test_vr_runtime(state: &AppState, manifest: PathBuf, name: String) {
+    if !state.vr_testing().is_empty() {
+        return;
+    }
+    state.set_vr_testing(name);
+    let state = state.clone();
+    run_quietly(
+        move || vr_probe::test(&manifest),
+        move |tested| {
+            let probe = match tested {
+                Ok(probe) => probe,
+                Err(error) => ProbeResult {
+                    failure: format!("{error:#}"),
+                    ..ProbeResult::default()
+                },
+            };
+            state.set_vr_report(state.vr_report().with_probe(probe));
+            state.set_vr_testing(String::new());
+        },
+    );
+}
+
+pub fn apply_recommended_vr_setup(state: &AppState) {
+    let report = state.vr_report();
+    let Some(runtime) = report.active_runtime() else {
+        state.report_error("There's no VR runtime to choose a setup for.");
+        return;
+    };
+    let recommendation = report.recommendation(runtime.kind);
+    state.set_vr_zink(recommendation.zink);
+    state.set_vr_render_scale(recommendation.render_scale);
+}
+
+pub fn save_vr_profile(state: &AppState) {
+    let Some(setup) = vr::effective_setup(state) else {
+        state.report_error("There's no VR runtime to save a profile for.");
+        return;
+    };
+    let mut profiles = state.vr_profiles();
+    profiles.set(VrProfile::new(
+        setup.runtime,
+        setup.render_scale,
+        setup.mirror,
+        setup.zink,
+    ));
+    state.set_vr_profiles(profiles);
+}
+
+pub fn remove_vr_profile(state: &AppState, runtime: RuntimeKind) {
+    let mut profiles = state.vr_profiles();
+    if profiles.remove(runtime) {
+        state.set_vr_profiles(profiles);
+    }
+}
+
+pub fn vr_report_summary(state: &AppState) -> String {
+    let report = state.vr_report();
+    if report.scanned {
+        return report.summary();
+    }
+    vr_status::collect(None, &state.vr_last_failure()).summary()
 }
 
 pub fn hardware_report() -> String {
@@ -414,6 +579,8 @@ fn start_playing(state: &AppState, destination: Destination) {
     let installed = roblox::installed_release(Client::Player);
     let vr_settings = vr::VrSettings::wanted_by(state);
     let mod_settings = mods::ModSettings::of(state);
+    let mod_library = state.mod_library();
+    let launch_place_id = destination.place_id();
     let prefix_to_update = updatable_prefix(state);
 
     run_task(
@@ -429,7 +596,8 @@ fn start_playing(state: &AppState, destination: Destination) {
             update_darwin_base_before_launch(&rosemary, prefix_to_update.as_deref(), progress);
             roblox::install_or_update(Client::Player, installed.as_ref(), progress)?;
             progress.step("Applying mods");
-            mods::prepare(&mod_settings)?;
+            let units = mods::units_for_launch(&mod_library, launch_place_id.as_deref());
+            mods::prepare(&mod_settings, &units)?;
             let vr_session = vr_settings.map(|settings| vr::prepare(settings, &rosemary));
             Ok((destination.resolve(progress), vr_session, runner))
         },
@@ -437,6 +605,10 @@ fn start_playing(state: &AppState, destination: Destination) {
             refresh(state);
             if let Some(picked_server) = launch.picked_server {
                 server_history::expect_join_to(picked_server);
+            }
+            if let Some(vr_session) = &vr_session {
+                state.set_vr_last_failure(vr_session.as_ref().err().cloned().unwrap_or_default());
+                refresh_vr_report(state);
             }
             if let Err(error) =
                 launch::start_roblox(state, &runner, launch.uri.as_deref(), vr_session.as_ref())
@@ -575,6 +747,7 @@ fn refresh_selected_runner_status(state: &AppState) {
 
     let installed_rosemary = selected_runner(state).filter(Runner::is_installed);
     state.set_vr_status(vr::status(
+        state,
         installed_rosemary
             .as_ref()
             .map(|runner| runner.executable.as_path()),
@@ -630,4 +803,405 @@ fn run_prefix_task(
         },
         |state, ()| refresh(state),
     );
+}
+
+pub fn refresh_health(state: &AppState) {
+    let snapshot = health::HealthSnapshot::of(state);
+    let state = state.clone();
+    run_quietly(
+        move || {
+            repair_backups::prune();
+            let usage = repair_backups::usage();
+            Ok(health::collect(&snapshot, usage))
+        },
+        move |report| match report {
+            Ok(report) => state.set_health_report(report),
+            Err(error) => eprintln!("Couldn't check Quadra's health: {error:#}"),
+        },
+    );
+}
+
+pub fn repair_health(state: &AppState, repair: HealthRepair) {
+    if state.busy() {
+        return;
+    }
+    if let Some(note) = health::repair_state(state, repair) {
+        state.set_health_note(note);
+        refresh_health(state);
+        return;
+    }
+
+    let snapshot = health::HealthSnapshot::of(state);
+    run_task(
+        state,
+        move |progress| health::apply(repair, &snapshot, progress),
+        move |state, outcome| {
+            refresh(state);
+            if repair == HealthRepair::InstallRosemary {
+                state.set_runner(QUADRA_RUNNER);
+            }
+            state.set_health_note(outcome.described());
+            refresh_health(state);
+        },
+    );
+}
+
+pub fn repair_all_health(state: &AppState, repairs: Vec<HealthRepair>) {
+    if state.busy() || repairs.is_empty() {
+        return;
+    }
+
+    let mut notes = Vec::new();
+    let mut file_repairs = Vec::new();
+    for repair in repairs
+        .into_iter()
+        .filter(|repair| *repair != HealthRepair::SignOut)
+    {
+        match health::repair_state(state, repair) {
+            Some(note) => notes.push(note),
+            None => file_repairs.push(repair),
+        }
+    }
+    if file_repairs.is_empty() {
+        state.set_health_note(notes.join("\n\n"));
+        refresh_health(state);
+        return;
+    }
+
+    let snapshot = health::HealthSnapshot::of(state);
+    run_task(
+        state,
+        move |progress| {
+            for repair in file_repairs {
+                let outcome = health::apply(repair, &snapshot, progress)?;
+                notes.push(outcome.described());
+            }
+            Ok(notes)
+        },
+        |state, notes| {
+            refresh(state);
+            state.set_health_note(notes.join("\n\n"));
+            refresh_health(state);
+        },
+    );
+}
+
+pub fn refresh_extensions(state: &AppState) {
+    extensions::refresh(state);
+}
+
+pub fn install_extension(state: &AppState, source: PathBuf) {
+    extensions::install(state, source);
+}
+
+pub fn update_extension(state: &AppState, id: String, source: PathBuf) {
+    extensions::update(state, id, source);
+}
+
+pub fn remove_extension(state: &AppState, id: String) {
+    extensions::remove(state, id);
+}
+
+pub fn set_extension_enabled(state: &AppState, id: &str, enabled: bool) {
+    extensions::set_enabled(state, id, enabled);
+}
+
+pub fn grant_extension_permissions(state: &AppState, id: &str) {
+    extensions::grant_and_enable(state, id);
+}
+
+pub fn open_extensions_folder() {
+    extensions::open_folder();
+}
+
+pub fn extensions_folder() -> PathBuf {
+    extensions::extensions_folder()
+}
+
+pub fn extensions_shutdown(state: &AppState) {
+    extensions::shutdown(state);
+}
+
+pub(crate) fn notify_config_saved(state: &AppState) {
+    extensions::configuration_saved(state);
+}
+
+pub fn extension_log_path(id: &str) -> PathBuf {
+    extensions::log_path(id)
+}
+
+pub fn refresh_backups(state: &AppState) {
+    let state = state.clone();
+    run_quietly(backup::entries, move |entries| match entries {
+        Ok(entries) => state.set_backups(entries),
+        Err(error) => eprintln!("Couldn't read the backups: {error:#}"),
+    });
+}
+
+pub fn create_backup(state: &AppState) {
+    if state.busy() {
+        return;
+    }
+    let source = backup::BackupSource {
+        settings: state.saved_settings_table(),
+        prefix: state.prefix(),
+        fast_flags: state.fast_flags(),
+    };
+    run_task(
+        state,
+        move |progress| backup::create(&source, progress),
+        |state, entry| {
+            state.set_backup_note(format!(
+                "Everything Quadra can back up is in {}.",
+                path_for_display(&backup::backup_directory(entry.stamp))
+            ));
+            refresh_backups(state);
+        },
+    );
+}
+
+pub fn restore_blocker(state: &AppState) -> Option<&'static str> {
+    state.running().then_some(backup::RESTORE_WHILE_RUNNING)
+}
+
+pub fn restore_backup(state: &AppState, stamp: u64, category: BackupCategory) {
+    if let Some(problem) = restore_blocker(state) {
+        state.report_error(problem);
+        return;
+    }
+    if state.busy() {
+        return;
+    }
+    run_task(
+        state,
+        move |progress| backup::prepare_restore(stamp, category, progress),
+        move |state, prepared| match prepared.settings {
+            Some(backup_settings) => {
+                let merged = backup::merge_settings(
+                    &state.saved_settings_table(),
+                    &backup_settings,
+                    category,
+                );
+                let Ok(warnings) = state.apply_restored_settings(merged, category.keys()) else {
+                    state.report_error("The backup's settings can't be read.");
+                    return;
+                };
+                if category == BackupCategory::FastFlags
+                    && let Err(error) = fast_flags::rewrite_remembered(&state.fast_flags())
+                {
+                    state.report_error(&format!("Couldn't write the FastFlags file: {error:#}"));
+                }
+
+                let verified =
+                    backup::same_values(&state.saved_settings_table(), &backup_settings, category);
+                let mut note = format!(
+                    "{} is back from the backup. {}",
+                    category.label(),
+                    match verified {
+                        true => "Quadra checked afterwards and it matches the backup.",
+                        false =>
+                            "Quadra checked afterwards and something doesn't match the backup yet.",
+                    }
+                );
+                if !warnings.is_empty() {
+                    note.push_str(&format!(
+                        " Quadra couldn't read these values and used its defaults: {}.",
+                        warnings.join(", ")
+                    ));
+                }
+                if !prepared.kept.is_empty() {
+                    note.push_str(&format!(" Kept for you: {}.", prepared.kept.join(", ")));
+                }
+                if !prepared.notes.is_empty() {
+                    note.push(' ');
+                    note.push_str(&prepared.notes.join(" "));
+                }
+                state.set_backup_note(note);
+            }
+            None => {
+                let mut note = format!(
+                    "{} {} back from the backup. {}",
+                    category.label(),
+                    "is",
+                    match prepared.verified {
+                        true => "Quadra checked afterwards and it matches the backup.",
+                        false =>
+                            "Quadra checked afterwards and something doesn't match the backup yet.",
+                    }
+                );
+                if !prepared.kept.is_empty() {
+                    note.push_str(&format!(" Kept for you: {}.", prepared.kept.join(", ")));
+                }
+                state.set_backup_note(note);
+                refresh_mods_report(state);
+            }
+        },
+    );
+}
+
+pub fn open_backups_folder() {
+    let directory = backup::backups_directory();
+    if let Err(error) = std::fs::create_dir_all(&directory) {
+        eprintln!("Couldn't make {}: {error}", directory.display());
+        return;
+    }
+    open_with_default_app(directory);
+}
+
+pub fn backups_directory() -> PathBuf {
+    backup::backups_directory()
+}
+
+pub fn health_backups_directory() -> PathBuf {
+    health::backups_directory()
+}
+
+pub fn open_repair_backups() {
+    let directory = health::backups_directory();
+    if let Err(error) = std::fs::create_dir_all(&directory) {
+        eprintln!("Couldn't make {}: {error}", directory.display());
+        return;
+    }
+    open_with_default_app(directory);
+}
+
+pub fn open_quadra_data_folder() {
+    let directory = paths::quadra_data_directory();
+    if let Err(error) = std::fs::create_dir_all(&directory) {
+        eprintln!("Couldn't make {}: {error}", directory.display());
+        return;
+    }
+    open_with_default_app(directory);
+}
+
+pub fn refresh_mods_report(state: &AppState) {
+    let settings = mods::ModSettings::of(state);
+    let state = state.clone();
+    run_quietly(
+        move || Ok(mods::collect(&settings)),
+        move |report| match report {
+            Ok(report) => state.set_mods_report(report),
+            Err(error) => eprintln!("Couldn't read the modifications folder: {error:#}"),
+        },
+    );
+}
+
+pub fn set_mod_enabled(state: &AppState, unit: &str, enabled: bool) {
+    if let Err(error) = mods::set_unit_enabled(unit, enabled) {
+        state.report_error(&format!("Couldn't change {unit}: {error}"));
+    }
+    refresh_mods_report(state);
+}
+
+pub fn remove_mod(state: &AppState, unit: &str) {
+    if state.busy() {
+        return;
+    }
+    let name = unit.to_owned();
+    run_task(
+        state,
+        move |progress| {
+            progress.step(format!("Removing {name}"));
+            mods::remove_unit(&name)
+        },
+        |state, ()| refresh_mods_report(state),
+    );
+}
+
+pub fn restore_mod_version(state: &AppState, unit: &str, stamp: u64) {
+    if state.busy() {
+        return;
+    }
+    let name = unit.to_owned();
+    run_task(
+        state,
+        move |progress| {
+            progress.step(format!("Restoring {name}"));
+            mods::restore_unit_version(&name, stamp)
+        },
+        |state, ()| refresh_mods_report(state),
+    );
+}
+
+pub fn restore_mod_originals(state: &AppState) {
+    if state.busy() {
+        return;
+    }
+    run_task(
+        state,
+        |progress| {
+            progress.step("Restoring the original files");
+            mods::restore_originals()
+        },
+        |state, ()| refresh_mods_report(state),
+    );
+}
+
+pub fn import_mod_collection(state: &AppState, source: &Path) {
+    if state.busy() {
+        return;
+    }
+    let source = source.to_owned();
+    run_task(
+        state,
+        move |progress| {
+            progress.step("Importing the mod collection");
+            mods::import_collection(&source)
+        },
+        |state, _| refresh_mods_report(state),
+    );
+}
+
+pub fn export_mod_collection(state: &AppState, destination: &Path, name: &str) {
+    if state.busy() {
+        return;
+    }
+    let destination = destination.to_owned();
+    let name = name.to_owned();
+    run_task(
+        state,
+        move |progress| {
+            progress.step("Exporting the mod collection");
+            mods::export_collection(&destination, &name)
+        },
+        |state, _| refresh_mods_report(state),
+    );
+}
+
+pub fn mod_collection_file_name(name: &str) -> String {
+    mods::collection_file_name(name)
+}
+
+pub fn mod_collection_extension() -> &'static str {
+    mods::collection_extension()
+}
+
+pub fn save_mod_profile(state: &AppState, name: &str) -> Result<(), String> {
+    mods::save_profile(state, name)
+}
+
+pub fn apply_mod_profile(state: &AppState, name: &str) {
+    if let Err(error) = mods::apply_profile(state, name) {
+        state.report_error(&format!("{error:#}"));
+    }
+    refresh_mods_report(state);
+}
+
+pub fn forget_mod_profile(state: &AppState, name: &str) {
+    mods::forget_profile(state, name);
+}
+
+pub fn save_mod_game(state: &AppState, place_id: &str, game: &str) -> Result<(), String> {
+    mods::save_game(state, place_id, game)
+}
+
+pub fn apply_mod_game(state: &AppState, place_id: &str) {
+    if let Err(error) = mods::apply_game(state, place_id) {
+        state.report_error(&format!("{error:#}"));
+    }
+    refresh_mods_report(state);
+}
+
+pub fn forget_mod_game(state: &AppState, place_id: &str) {
+    mods::forget_game(state, place_id);
 }

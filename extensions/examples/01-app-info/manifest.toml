@@ -1,0 +1,9 @@
+id = "org.quadra.examples.app-info"
+name = "App Info"
+description = "Logs the Quadra version, API version and platform once Quadra is ready."
+author = "Quadra examples"
+version = "1.0.0"
+api = 1
+entry = ["python3", "main.py"]
+permissions = ["app.read"]
+subscriptions = ["app.ready"]

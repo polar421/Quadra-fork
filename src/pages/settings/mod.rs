@@ -1,15 +1,17 @@
 mod account;
 mod advanced;
 pub mod appearance;
+mod backups;
 mod bound_rows;
 mod butter_access;
 mod controller_access;
 mod custom_flags;
 mod discord_access;
 mod environment_variables;
-mod fast_flag_allowlist;
+mod extensions;
 mod fast_flags;
 mod general;
+mod health;
 mod integration;
 mod launch_wrapper;
 mod mangohud;
@@ -36,19 +38,15 @@ use crate::utils::is_running_in_flatpak;
 use bound_rows::keep_named_choice_valid;
 use custom_flags::CustomFlags;
 use environment_variables::EnvironmentVariableRows;
-use iced::widget::{
-    button, column, container, responsive, row, scrollable, space, text, text_input,
-};
+use iced::widget::{button, column, container, row, scrollable, space, text, text_input};
 use iced::{Element, Length, Task};
 use std::cell::Cell;
-use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
 
 pub use custom_flags::{EXPORT_FILE_NAME, export_dialog, import_flags, save_exported};
 
 pub const SEARCH_WIDTH: f32 = 200.0;
-const ONE_LINE_HEADER_WIDTH: f32 = 660.0;
 const SEARCH_FIELD: &str = "settings-search";
 const SCROLLER: &str = "settings-scroller";
 
@@ -60,6 +58,9 @@ pub enum Tab {
     Vr,
     Overlay,
     Integration,
+    Health,
+    Backups,
+    Extensions,
     Advanced,
 }
 
@@ -71,6 +72,9 @@ impl Tab {
             Self::Vr => "VR",
             Self::Overlay => "Overlay",
             Self::Integration => "Integration",
+            Self::Health => "Health",
+            Self::Backups => "Backups",
+            Self::Extensions => "Extensions",
             Self::Advanced => "Advanced",
         }
     }
@@ -81,6 +85,9 @@ impl Tab {
             Self::Mods | Self::Vr => state.selected_client() == Client::Player,
             Self::Overlay => true,
             Self::Integration => !is_running_in_flatpak(),
+            Self::Health => true,
+            Self::Backups => true,
+            Self::Extensions => true,
             Self::Advanced => state.advanced_settings_visible(),
         }
     }
@@ -93,18 +100,20 @@ pub enum SettingsMessage {
     MangoHudToggled(bool),
     LaunchWrapperChanged(String),
     RefreshRateChanged(String),
-    NumberFlagChanged(&'static str, String),
+    FastFlag(fast_flags::FastFlagMessage),
     CustomFlag(custom_flags::CustomFlagMessage),
     EnvironmentVariable(environment_variables::VariableMessage),
     PickRunner,
     RunnerPicked(Option<PathBuf>),
     ClearCache,
-    ReenableMod(String),
+    Mods(mods::ModsPageMessage),
+    Health(health::HealthMessage),
+    Backups(backups::BackupsMessage),
+    Extensions(extensions::ExtensionsMessage),
     ToggleShortcut(Shortcut),
     ToggleHandler(Handler, bool),
     VrToggled(bool),
     ControllerAccessToggled(bool),
-    PresetChosen(fast_flags::PresetChoice),
     ImportTheme,
     ThemeFilePicked(Option<PathBuf>),
     RemoveTheme(String),
@@ -123,17 +132,17 @@ pub struct Settings {
     search: String,
     custom_flags: CustomFlags,
     variables: EnvironmentVariableRows,
-    invalid_numbers: HashMap<&'static str, String>,
+    fast_flags: fast_flags::FastFlagPage,
     invalid_refresh_rate: Option<String>,
     launch_wrapper_problem: Option<String>,
     cleared_cache_bytes: Rc<Cell<Option<u64>>>,
-    set_aside_mods: Vec<String>,
-    mod_problems: HashMap<String, String>,
+    mods: mods::ModsPage,
+    backups: backups::BackupsPage,
+    extensions: extensions::ExtensionsPage,
     added_shortcuts: Vec<Shortcut>,
     enabled_handlers: Vec<Handler>,
     butter_access_command: Option<String>,
     allows_controllers: bool,
-    chosen_preset: Option<fast_flags::ChosenPreset>,
     overlay: overlay::OverlayPage,
 }
 
@@ -144,17 +153,17 @@ impl Settings {
             search: String::new(),
             custom_flags: CustomFlags::from_state(state),
             variables: EnvironmentVariableRows::from_state(state),
-            invalid_numbers: HashMap::new(),
+            fast_flags: fast_flags::FastFlagPage::default(),
             invalid_refresh_rate: None,
             launch_wrapper_problem: backend::launch_wrapper_problem(&state.launch_wrapper()),
             cleared_cache_bytes: Rc::default(),
-            set_aside_mods: Vec::new(),
-            mod_problems: HashMap::new(),
+            mods: mods::ModsPage::default(),
+            backups: backups::BackupsPage::default(),
+            extensions: extensions::ExtensionsPage::default(),
             added_shortcuts: Vec::new(),
             enabled_handlers: Vec::new(),
             butter_access_command: backend::missing_butter_access(),
             allows_controllers: backend::controller_access_is_granted(),
-            chosen_preset: None,
             overlay: overlay::OverlayPage::default(),
         }
     }
@@ -178,10 +187,14 @@ impl Settings {
                 self.search.clear();
                 self.tab = tab;
                 match tab {
-                    Tab::Mods => self.refresh_set_aside_mods(),
+                    Tab::Mods => backend::refresh_mods_report(state),
                     Tab::Integration => self.refresh_integration(),
                     Tab::Overlay => self.overlay.opened(state),
-                    Tab::General | Tab::Vr | Tab::Advanced => {}
+                    Tab::Vr => backend::refresh_vr_report(state),
+                    Tab::Health => backend::refresh_health(state),
+                    Tab::Backups => backend::refresh_backups(state),
+                    Tab::Extensions => backend::refresh_extensions(state),
+                    Tab::General | Tab::Advanced => {}
                 }
             }
             SettingsMessage::DiscordPresenceToggled(on) => {
@@ -209,9 +222,7 @@ impl Settings {
                     None => self.invalid_refresh_rate = Some(text),
                 }
             }
-            SettingsMessage::NumberFlagChanged(name, text) => {
-                fast_flags::number_changed(state, &mut self.invalid_numbers, name, text);
-            }
+            SettingsMessage::FastFlag(message) => self.fast_flags.update(state, message),
             SettingsMessage::CustomFlag(message) => {
                 return self.custom_flags.update(state, message);
             }
@@ -267,17 +278,13 @@ impl Settings {
                 let cleared = self.cleared_cache_bytes.clone();
                 backend::clear_roblox_cache(state, move |freed| cleared.set(Some(freed)));
             }
-            SettingsMessage::ReenableMod(unit) => {
-                match backend::enable_mod(&unit) {
-                    Ok(()) => {
-                        self.mod_problems.remove(&unit);
-                    }
-                    Err(error) => {
-                        let problem = format!("Couldn't re-enable {unit}: {error}");
-                        self.mod_problems.insert(unit, problem);
-                    }
-                }
-                self.refresh_set_aside_mods();
+            SettingsMessage::Mods(message) => return self.mods.update(state, message),
+            SettingsMessage::Health(message) => return health::update(state, message),
+            SettingsMessage::Backups(message) => {
+                return backups::update(&mut self.backups, state, message);
+            }
+            SettingsMessage::Extensions(message) => {
+                return extensions::update(&mut self.extensions, state, message);
             }
             SettingsMessage::ToggleShortcut(shortcut) => {
                 if backend::has_shortcut(shortcut) {
@@ -299,9 +306,6 @@ impl Settings {
                     return Task::done(Message::Alert(dialog));
                 }
             }
-            SettingsMessage::PresetChosen(choice) => {
-                self.chosen_preset = Some(fast_flags::choose_preset(state, choice));
-            }
             SettingsMessage::ToggleHandler(handler, enabled) => {
                 if enabled != backend::handler_is_enabled(handler) {
                     backend::set_handler_enabled(state, handler, enabled);
@@ -310,10 +314,6 @@ impl Settings {
             }
         }
         Task::none()
-    }
-
-    fn refresh_set_aside_mods(&mut self) {
-        self.set_aside_mods = backend::disabled_mods();
     }
 
     fn refresh_integration(&mut self) {
@@ -328,11 +328,10 @@ impl Settings {
     }
 
     pub fn view<'a>(&'a self, state: &AppState, look: Look) -> Element<'a, Message> {
-        let state = state.clone();
-        responsive(move |size| self.view_at(size.width, &state, look)).into()
+        self.view_at(state, look)
     }
 
-    fn view_at<'a>(&'a self, width: f32, state: &AppState, look: Look) -> Element<'a, Message> {
+    fn view_at<'a>(&'a self, state: &AppState, look: Look) -> Element<'a, Message> {
         let shown_tab = self.shown_tab(state);
         let is_searching = !self.search.trim().is_empty();
         let shown_tabs: Vec<Tab> = [
@@ -341,6 +340,9 @@ impl Settings {
             Tab::Vr,
             Tab::Overlay,
             Tab::Integration,
+            Tab::Health,
+            Tab::Backups,
+            Tab::Extensions,
             Tab::Advanced,
         ]
         .into_iter()
@@ -353,32 +355,24 @@ impl Settings {
                 .on_press(Message::Settings(SettingsMessage::ShowTab(tab)))
                 .into()
         });
-        let tabs = container(row(tabs).spacing(4))
+        let tabs = container(row(tabs).spacing(4).wrap().vertical_spacing(4))
             .padding(3)
+            .width(Length::Fill)
             .style(style::card(look));
-        let fits_one_line = width >= ONE_LINE_HEADER_WIDTH;
         let search = text_input("Search settings", &self.search)
             .id(SEARCH_FIELD)
             .font(look.font)
             .size(look.sized(13.0))
             .padding([6, 12])
-            .width(if fits_one_line {
-                Length::Fixed(SEARCH_WIDTH)
-            } else {
-                Length::Fill
-            })
+            .width(Length::Fixed(SEARCH_WIDTH))
             .style(style::input(look, true))
             .on_input(|query| Message::Settings(SettingsMessage::Search(query)));
-        let header: Element<'a, Message> = if fits_one_line {
-            row![tabs, space::horizontal(), search]
-                .align_y(iced::Alignment::Center)
-                .into()
-        } else {
-            column![tabs, search]
-                .spacing(8)
-                .align_x(iced::Alignment::Center)
-                .into()
-        };
+        let header: Element<'a, Message> = column![
+            tabs,
+            row![space::horizontal(), search].align_y(iced::Alignment::Center),
+        ]
+        .spacing(8)
+        .into();
         let header = container(
             container(header)
                 .max_width(MAXIMUM_CONTENT_WIDTH)
@@ -432,6 +426,9 @@ impl Settings {
             Tab::Vr => vr::vr_section(state, look),
             Tab::Overlay => self.overlay.sections(state, look),
             Tab::Integration => integration::integration_section(self, look),
+            Tab::Health => health::health_section(state, look),
+            Tab::Backups => backups::backups_section(&self.backups, state, look),
+            Tab::Extensions => extensions::extensions_section(state, look),
             Tab::Advanced => advanced::advanced_section(self, state, look),
         }
     }

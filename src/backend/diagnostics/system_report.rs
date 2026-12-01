@@ -40,6 +40,7 @@ pub fn quadra_section(state: &AppState) -> String {
             version.as_deref().unwrap_or("not installed")
         );
     }
+    let _ = writeln!(report, "\n{}", backend::vr_report_summary(state));
     report
 }
 
@@ -50,7 +51,7 @@ pub fn hardware_section() -> String {
     let _ = writeln!(report, "CPU: {}", cpu_description());
     let _ = writeln!(report, "Memory: {}", memory_description());
     for gpu in gpus() {
-        let _ = writeln!(report, "GPU: {gpu}");
+        let _ = writeln!(report, "GPU: {}", gpu.description());
     }
     let _ = writeln!(report, "Vulkan drivers: {}", vulkan_drivers().join(", "));
     report
@@ -116,15 +117,28 @@ fn memory_description() -> String {
     format!("{} MiB", total_kib / 1024)
 }
 
-fn gpus() -> Vec<String> {
-    let mut gpus: Vec<String> = fs::read_dir("/sys/class/drm")
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Gpu {
+    pub vendor: String,
+    pub device: String,
+    pub driver: String,
+}
+
+impl Gpu {
+    pub fn description(&self) -> String {
+        format!("{} {} (driver {})", self.vendor, self.device, self.driver)
+    }
+}
+
+pub fn gpus() -> Vec<Gpu> {
+    let mut gpus: Vec<Gpu> = fs::read_dir("/sys/class/drm")
         .into_iter()
         .flatten()
         .flatten()
         .filter(|entry| is_card(&entry.file_name().to_string_lossy()))
         .map(|entry| describe_gpu(&entry.path().join("device")))
         .collect();
-    gpus.sort();
+    gpus.sort_by_cached_key(Gpu::description);
     gpus
 }
 
@@ -133,7 +147,7 @@ fn is_card(name: &str) -> bool {
         .is_some_and(|number| !number.is_empty() && number.chars().all(|c| c.is_ascii_digit()))
 }
 
-fn describe_gpu(device: &Path) -> String {
+fn describe_gpu(device: &Path) -> Gpu {
     let attribute = |name: &str| first_line(&device.join(name));
     let vendor_id = attribute("vendor");
     let vendor = VENDORS
@@ -144,14 +158,14 @@ fn describe_gpu(device: &Path) -> String {
         link.file_name()
             .map(|name| name.to_string_lossy().into_owned())
     });
-    format!(
-        "{vendor} {} (driver {})",
-        attribute("device"),
-        driver.as_deref().unwrap_or("unknown")
-    )
+    Gpu {
+        vendor: vendor.to_owned(),
+        device: attribute("device"),
+        driver: driver.unwrap_or_else(|| "unknown".to_owned()),
+    }
 }
 
-fn vulkan_drivers() -> Vec<String> {
+pub fn vulkan_drivers() -> Vec<String> {
     let mut drivers: Vec<String> = ["/usr/share/vulkan/icd.d", "/etc/vulkan/icd.d"]
         .iter()
         .flat_map(|directory| fs::read_dir(directory).into_iter().flatten().flatten())

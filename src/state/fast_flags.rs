@@ -33,7 +33,7 @@ impl FastFlagValue {
         }
     }
 
-    fn from_json(value: &Value) -> Option<Self> {
+    pub fn from_json(value: &Value) -> Option<Self> {
         match value {
             Value::Bool(toggle) => Some(Self::Toggle(*toggle)),
             Value::Number(number) => number.as_i64().map(Self::Number),
@@ -60,23 +60,6 @@ impl FastFlags {
         self
     }
 
-    pub fn merged_with_json(mut self, json: &str) -> Result<(Self, usize), String> {
-        let Value::Object(imported) =
-            serde_json::from_str(json).map_err(|error| error.to_string())?
-        else {
-            return Err("The text isn't a JSON object of flags.".to_owned());
-        };
-
-        let mut count = 0;
-        for (name, value) in imported {
-            if let Some(value) = FastFlagValue::from_json(&value) {
-                self.0.insert(name, value);
-                count += 1;
-            }
-        }
-        Ok((self, count))
-    }
-
     pub fn as_json(&self) -> String {
         serde_json::to_string_pretty(self).unwrap_or_default()
     }
@@ -97,24 +80,24 @@ mod tests {
     }
 
     #[test]
-    fn imports_native_and_stringly_typed_flags() {
-        let existing = FastFlags::default().with("Keep", Some(FastFlagValue::Number(1)));
-        let (flags, count) = existing
-            .merged_with_json(r#"{"A": true, "B": "False", "C": 7, "D": "x", "E": null, "F": 1.5}"#)
-            .unwrap();
-
-        assert_eq!(count, 4);
-        assert_eq!(flags.get("Keep"), Some(FastFlagValue::Number(1)));
-        assert_eq!(flags.get("A"), Some(FastFlagValue::Toggle(true)));
-        assert_eq!(flags.get("B"), Some(FastFlagValue::Toggle(false)));
-        assert_eq!(flags.get("C"), Some(FastFlagValue::Number(7)));
-        assert_eq!(flags.get("D"), Some(FastFlagValue::Text("x".to_owned())));
-        assert_eq!(flags.get("E"), None);
-    }
-
-    #[test]
-    fn rejects_text_that_is_not_an_object() {
-        assert!(FastFlags::default().merged_with_json("[1]").is_err());
-        assert!(FastFlags::default().merged_with_json("nope").is_err());
+    fn reads_native_and_stringly_typed_values() {
+        assert_eq!(
+            FastFlagValue::from_json(&Value::Bool(false)),
+            Some(FastFlagValue::Toggle(false))
+        );
+        assert_eq!(
+            FastFlagValue::from_json(&Value::from(7)),
+            Some(FastFlagValue::Number(7))
+        );
+        assert_eq!(
+            FastFlagValue::from_json(&Value::from("False")),
+            Some(FastFlagValue::Toggle(false))
+        );
+        assert_eq!(
+            FastFlagValue::from_json(&Value::from("x")),
+            Some(FastFlagValue::Text("x".to_owned()))
+        );
+        assert_eq!(FastFlagValue::from_json(&Value::Null), None);
+        assert_eq!(FastFlagValue::from_json(&Value::from(1.5)), None);
     }
 }

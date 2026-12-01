@@ -1,11 +1,11 @@
 mod transfer;
 
+use crate::backend::fast_flag_catalog::contains as is_listed;
 use crate::components::icon::Symbol;
 use crate::components::ignored_flag_icon::ignored_flag_icon;
 use crate::components::preferences::{icon_button, preference_group, push_button};
 use crate::components::style::{self, Emphasis, Look};
 use crate::pages::settings::SettingsMessage;
-use crate::pages::settings::fast_flag_allowlist::is_listed;
 use crate::quadra::Message;
 use crate::state::{AppState, FastFlagValue, FastFlags};
 use iced::widget::{Id, operation, row, text_input};
@@ -136,7 +136,7 @@ pub fn custom_flags_group<'a>(flags: &'a CustomFlags, look: Look) -> Element<'a,
         .description(
             "Any other FastFlag, written as NAME=value. Roblox only honours allowlisted flags.",
         )
-        .header_suffix(buttons)
+        .header_suffix_beside_title(buttons)
         .extend(rows)
         .into()
 }

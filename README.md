@@ -21,6 +21,14 @@
 > Quadra release.** The active branch is `iced-ui`, which replaces the GTK4
 > interface with iced and adds the native overlay in [`overlay/`](overlay/).
 
+## Developer Resources
+
+**Building extensions or integrating with Quadra?**
+
+Read the [Quadra Developer Wiki](DEV_WIKI.md) for the public API, hooks,
+extension development, permissions, examples and compatibility limits. It is the
+single authoritative reference for the extension platform.
+
 ## What this fork adds
 
 - **iced user interface** — the GTK4 interface is replaced by a native Rust/
@@ -34,6 +42,21 @@
   earned dates, experience search, online friends, persisted favorites and
   local game history. Server and badge lists appear only for a confirmed game
   join.
+- **One-click diagnostics and repair** — Settings → Health checks Rosemary, the
+  Roblox install, Vulkan, OpenGL, zink, VR/OpenXR, missing libraries,
+  permissions, Quadra's settings, unfinished updates and your sign-in. Each
+  finding explains what is wrong and what a repair would change, keeps a copy
+  of anything it replaces, verifies the result afterwards and never runs
+  administrator commands.
+- **Extensions** — Settings → Extensions installs third-party extensions that
+  run in their own process, ask for explicit permissions, receive documented
+  hooks and can add read-only panels. See [`DEV_WIKI.md`](DEV_WIKI.md).
+- **Backups** — Settings → Backups writes one folder with your settings,
+  FastFlags, mod configurations and files, graphics profiles, VR configuration,
+  launcher preferences and the safe account details (preferred region and
+  account names, never sign-in sessions). Any part can be restored on its own:
+  the current settings are copied to the repair backups first, replaced mod
+  files move aside, and Quadra checks the result afterwards.
 - **Preview mode** — `--preview` keeps the original sample dataset for visual
   work; the normal build shows loading, empty and error states from live data.
 
@@ -143,8 +166,11 @@ Flake input:
 - `~/.local/share/quadra/rosemary/<version>`: Installed Rosemary versions
 - `~/.local/share/quadra/roblox`: The Roblox Player installation
 - `~/.local/share/quadra/logs`: Quadra and Roblox logs
-- `~/.local/share/quadra/modifications`: Your own files that Quadra overlays onto the Roblox client (see the Mods settings)
+- `~/.local/share/quadra/modifications`: Your own files that Quadra overlays onto the Roblox client (see the Mods settings). A folder whose contents start with `sounds/`, `textures/`, `fonts/`, `models/`, `shaders/` or `materials/` is a mod, and its files replace the same paths inside the client; any other folder keeps its name in the path, so `textures/Cursors/...` works as it always has
+- `~/.local/share/quadra/modifications/.versions`: The last five copies of each mod before it was replaced, imported or removed
 - `~/.local/share/quadra/mods-backup`: The original Roblox files that mods replaced, so they can be put back
+- `~/.local/share/quadra/repair-backups`: What each Health repair or backup restore replaced, kept in a folder named after the moment of the repair. Quadra keeps only the newest 10 folders; large before-repair copies sit beside the prefix, Roblox Player and Studio app they replaced, and Quadra keeps one for each repaired item
+- `~/.local/share/quadra/backups`: Backups made in Settings → Backups, one folder per backup with a manifest, the settings and FastFlags files, the installed mods and the safe account details
 - `~/.cache/quadra/downloads`: Downloaded files, such as Rosemary and Roblox packages
 - `~/.cache/quadra/vr`: The VR library Rosemary loads into Roblox
 - `~/.config/quadra/themes`: Themes you imported from CSS files

@@ -1,0 +1,15 @@
+id = "org.example.my-extension"
+name = "My Extension"
+description = "What this extension does, in one sentence."
+author = "Your name"
+version = "0.1.0"
+api = 1
+entry = ["python3", "main.py"]
+permissions = ["app.read"]
+subscriptions = ["app.ready"]
+
+# [[settings]]
+# key = "enabled_thing"
+# label = "Enabled thing"
+# description = "Shown in Quadra's Extensions tab"
+# default = "yes"

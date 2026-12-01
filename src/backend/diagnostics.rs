@@ -1,6 +1,6 @@
 mod archive;
 mod redaction;
-mod system_report;
+pub(crate) mod system_report;
 
 use crate::state::{AppState, settings_path};
 use anyhow::Context;

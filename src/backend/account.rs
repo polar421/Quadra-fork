@@ -39,6 +39,23 @@ pub fn sign_out(state: &AppState) {
     refresh(state);
 }
 
+pub fn session_problem(prefix_directory: &Path) -> Option<String> {
+    let files = cookie_files(prefix_directory);
+    if files.is_empty() {
+        return Some(
+            "There's no saved sign-in in the prefix, even though Quadra thinks you're signed in."
+                .to_owned(),
+        );
+    }
+    let unreadable = files
+        .iter()
+        .find(|file| fs::read_to_string(file).is_err())?;
+    Some(format!(
+        "The saved sign-in in {} can't be read.",
+        unreadable.display()
+    ))
+}
+
 fn is_signed_in(prefix_directory: &Path) -> bool {
     cookie_files(prefix_directory)
         .iter()

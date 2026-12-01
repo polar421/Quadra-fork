@@ -9,6 +9,7 @@ const END_OF_OPTIONS: &str = "--";
 const STUDIO_LINK_SCHEME_PREFIX: &str = "roblox-studio";
 const HARDWARE_REPORT_OPTION: &str = "--hardware-report";
 const COLLECT_DIAGNOSTICS_OPTION: &str = "--collect-diagnostics";
+const VR_PROBE_OPTION: &str = backend::VR_PROBE_OPTION;
 const USAGE: &str = "\
 Usage:
   quadra [OPTION…] [LINK|PLACE FILE]
@@ -19,6 +20,7 @@ Options:
   --studio                 Start Roblox Studio without opening Quadra, following a link or opening a place file if given
   --hardware-report        Print the hardware and driver details useful for bug reports, then exit
   --collect-diagnostics    Save a diagnostics archive (in the given folder, or Documents), then exit
+  --vr-probe RUNTIME.json  Start an OpenXR runtime and print what it reports as JSON, then exit
 ";
 
 #[derive(Debug, Clone, Default)]
@@ -79,6 +81,14 @@ pub fn run_report_if_requested(invocation: &Invocation) -> Option<ExitCode> {
     if is_requested(HARDWARE_REPORT_OPTION).is_some() {
         print!("{}", backend::hardware_report());
         return Some(ExitCode::SUCCESS);
+    }
+
+    if let Some(position) = is_requested(VR_PROBE_OPTION) {
+        let Some(manifest) = arguments.get(position + 1) else {
+            eprintln!("--vr-probe needs a runtime manifest.\n\n{USAGE}");
+            return Some(ExitCode::FAILURE);
+        };
+        return Some(backend::print_probe(Path::new(manifest)));
     }
 
     if let Some(position) = is_requested(COLLECT_DIAGNOSTICS_OPTION) {

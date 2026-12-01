@@ -1,6 +1,5 @@
 mod cursors;
-mod folder;
-mod set_aside;
+mod manager;
 mod sounds;
 mod typography;
 
@@ -9,27 +8,23 @@ use crate::components::style::Look;
 use crate::quadra::Message;
 use crate::state::AppState;
 use cursors::cursors_group;
-use folder::folder_group;
 use iced::Element;
-use set_aside::set_aside_group;
 use sounds::sounds_group;
 use typography::typography_group;
+
+pub use manager::ModsMessage as ModsPageMessage;
+pub use manager::ModsPage;
 
 pub fn mods_section<'a>(
     settings: &'a Settings,
     state: &AppState,
     look: Look,
 ) -> Vec<Element<'a, Message>> {
-    let mut sections = vec![
+    let mut sections = settings.mods.groups(state, look);
+    sections.extend([
         sounds_group(state, look),
         cursors_group(state, look),
         typography_group(state, look),
-        folder_group(state, look),
-    ];
-    sections.extend(set_aside_group(
-        &settings.set_aside_mods,
-        &settings.mod_problems,
-        look,
-    ));
+    ]);
     sections
 }

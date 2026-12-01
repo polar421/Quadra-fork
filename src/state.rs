@@ -1,6 +1,7 @@
 mod choice;
 mod client;
 mod environment_variables;
+mod fast_flag_configs;
 mod fast_flags;
 mod launch_mode;
 mod mods;
@@ -11,9 +12,10 @@ mod server_history;
 pub use choice::Choice;
 pub use client::Client;
 pub use environment_variables::{EnvironmentVariable, EnvironmentVariables};
+pub use fast_flag_configs::{Difference, FastFlagConfigs, GameFlags, change_summary, differences};
 pub use fast_flags::{FastFlagValue, FastFlags};
 pub use launch_mode::LaunchMode;
-pub use mods::{CursorStyle, DeathSound, FontStyle};
+pub use mods::{CursorStyle, DeathSound, FontStyle, ModGame, ModLibrary, ModProfile};
 pub use regions::{Region, Regions, country_and_city_of};
 pub use rosemary_options::{CommandKey, PresentationMode, Renderer, SwapInterval, TitleBar};
 pub use server_history::{JoinedServer, PlayedGame, ServerHistory};
@@ -28,6 +30,9 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use crate::backend::{
+    BackupEntry, ExtensionsReport, HealthReport, ModReport, VrProfiles, VrReport,
+};
 use crate::components::imported_theme::ImportedTheme;
 use crate::main_loop::{self, Source};
 use crate::utils::config_directory;
@@ -41,7 +46,7 @@ pub const QUADRA_PREFIX: &str = "Quadra";
 pub const ROSEMARY_DEFAULT_PREFIX: &str = "Rosemary default";
 
 const SAVE_DELAY_AFTER_LAST_CHANGE: Duration = Duration::from_millis(500);
-const SAVED_PROPERTIES: [&str; 56] = [
+const SAVED_PROPERTIES: [&str; 60] = [
     "launch-mode",
     "run-in-background",
     "discord-rich-presence",
@@ -61,11 +66,14 @@ const SAVED_PROPERTIES: [&str; 56] = [
     "environment-variables",
     "launch-wrapper",
     "fast-flags",
+    "fast-flag-configs",
     "preferred-region",
     "vr",
     "vr-mirror",
     "vr-render-scale",
     "vr-zink",
+    "vr-profiles",
+    "vr-auto-setup",
     "death-sound",
     "custom-death-sound",
     "old-character-sounds",
@@ -74,6 +82,7 @@ const SAVED_PROPERTIES: [&str; 56] = [
     "custom-font",
     "font-style",
     "custom-mods",
+    "mod-library",
     "hide-launcher-while-playing",
     "open-after-exit",
     "show-playtime",
@@ -369,12 +378,15 @@ struct SavedSettings {
     #[serde(skip_serializing_if = "String::is_empty")]
     launch_wrapper: String,
     fast_flags: FastFlags,
+    fast_flag_configs: FastFlagConfigs,
     #[serde(skip_serializing_if = "String::is_empty")]
     preferred_region: String,
     vr: bool,
     vr_mirror: bool,
     vr_render_scale: u32,
     vr_zink: bool,
+    vr_profiles: VrProfiles,
+    vr_auto_setup: bool,
     death_sound: DeathSound,
     #[serde(skip_serializing_if = "String::is_empty")]
     custom_death_sound: String,
@@ -387,6 +399,7 @@ struct SavedSettings {
     #[serde(skip_serializing_if = "Option::is_none")]
     font_style: Option<FontStyle>,
     custom_mods: bool,
+    mod_library: ModLibrary,
     hide_launcher_while_playing: bool,
     open_after_exit: bool,
     show_playtime: bool,
@@ -445,11 +458,14 @@ impl Default for SavedSettings {
             environment_variables: EnvironmentVariables::default(),
             launch_wrapper: String::new(),
             fast_flags: FastFlags::default(),
+            fast_flag_configs: FastFlagConfigs::default(),
             preferred_region: String::new(),
             vr: false,
             vr_mirror: true,
             vr_render_scale: DEFAULT_VR_RENDER_SCALE,
             vr_zink: false,
+            vr_profiles: VrProfiles::default(),
+            vr_auto_setup: true,
             death_sound: DeathSound::default(),
             custom_death_sound: String::new(),
             old_character_sounds: false,
@@ -458,6 +474,7 @@ impl Default for SavedSettings {
             custom_font: String::new(),
             font_style: None,
             custom_mods: true,
+            mod_library: ModLibrary::default(),
             hide_launcher_while_playing: false,
             open_after_exit: false,
             show_playtime: true,
@@ -560,6 +577,7 @@ properties! {
     environment_variables set_environment_variables: EnvironmentVariables = "environment-variables",
     launch_wrapper set_launch_wrapper: String = "launch-wrapper",
     fast_flags set_fast_flags: FastFlags = "fast-flags",
+    fast_flag_configs set_fast_flag_configs: FastFlagConfigs = "fast-flag-configs",
     preferred_region set_preferred_region: String = "preferred-region",
     regions set_regions: Regions = "regions",
     server_history set_server_history: ServerHistory = "server-history",
@@ -567,6 +585,11 @@ properties! {
     vr_mirror set_vr_mirror: bool = "vr-mirror",
     vr_render_scale set_vr_render_scale: u32 = "vr-render-scale",
     vr_zink set_vr_zink: bool = "vr-zink",
+    vr_profiles set_vr_profiles: VrProfiles = "vr-profiles",
+    vr_auto_setup set_vr_auto_setup: bool = "vr-auto-setup",
+    vr_last_failure set_vr_last_failure: String = "vr-last-failure",
+    vr_report set_vr_report: VrReport = "vr-report",
+    vr_testing set_vr_testing: String = "vr-testing",
     death_sound set_death_sound: DeathSound = "death-sound",
     custom_death_sound set_custom_death_sound: String = "custom-death-sound",
     old_character_sounds set_old_character_sounds: bool = "old-character-sounds",
@@ -575,6 +598,14 @@ properties! {
     custom_font set_custom_font: String = "custom-font",
     font_style set_font_style: FontStyle = "font-style",
     custom_mods set_custom_mods: bool = "custom-mods",
+    mod_library set_mod_library: ModLibrary = "mod-library",
+    mods_report set_mods_report: ModReport = "mods-report",
+    health_report set_health_report: HealthReport = "health-report",
+    health_note set_health_note: String = "health-note",
+    backups set_backups: Vec<BackupEntry> = "backups",
+    backup_note set_backup_note: String = "backup-note",
+    extensions set_extensions: ExtensionsReport = "extensions-report",
+    extensions_note set_extensions_note: String = "extensions-note",
     hide_launcher_while_playing set_hide_launcher_while_playing: bool = "hide-launcher-while-playing",
     open_after_exit set_open_after_exit: bool = "open-after-exit",
     show_playtime set_show_playtime: bool = "show-playtime",
@@ -731,6 +762,9 @@ impl AppState {
         properties.launch_wrapper.replace(settings.launch_wrapper);
         properties.fast_flags.replace(settings.fast_flags);
         properties
+            .fast_flag_configs
+            .replace(settings.fast_flag_configs);
+        properties
             .preferred_region
             .replace(settings.preferred_region);
         properties.vr.replace(settings.vr);
@@ -741,6 +775,8 @@ impl AppState {
                 .clamp(*VR_RENDER_SCALE_RANGE.start(), *VR_RENDER_SCALE_RANGE.end()),
         );
         properties.vr_zink.replace(settings.vr_zink);
+        properties.vr_profiles.replace(settings.vr_profiles);
+        properties.vr_auto_setup.replace(settings.vr_auto_setup);
         properties.death_sound.replace(settings.death_sound);
         properties
             .custom_death_sound
@@ -752,6 +788,7 @@ impl AppState {
         properties.custom_cursor.replace(settings.custom_cursor);
         properties.custom_font.replace(settings.custom_font);
         properties.custom_mods.replace(settings.custom_mods);
+        properties.mod_library.replace(settings.mod_library);
         properties
             .hide_launcher_while_playing
             .replace(settings.hide_launcher_while_playing);
@@ -1011,8 +1048,8 @@ impl AppState {
         self.0.pending_save.replace(Some(pending_save));
     }
 
-    fn save(&self) {
-        let settings = SavedSettings {
+    fn current_settings(&self) -> SavedSettings {
+        SavedSettings {
             launch_mode: self.launch_mode(),
             run_in_background: self.run_in_background(),
             discord_rich_presence: self.discord_rich_presence(),
@@ -1034,11 +1071,14 @@ impl AppState {
             environment_variables: self.environment_variables(),
             launch_wrapper: self.launch_wrapper(),
             fast_flags: self.fast_flags(),
+            fast_flag_configs: self.fast_flag_configs(),
             preferred_region: self.preferred_region(),
             vr: self.vr(),
             vr_mirror: self.vr_mirror(),
             vr_render_scale: self.vr_render_scale(),
             vr_zink: self.vr_zink(),
+            vr_profiles: self.vr_profiles(),
+            vr_auto_setup: self.vr_auto_setup(),
             death_sound: self.death_sound(),
             custom_death_sound: self.custom_death_sound(),
             old_character_sounds: self.old_character_sounds(),
@@ -1047,6 +1087,7 @@ impl AppState {
             custom_font: self.custom_font(),
             font_style: Some(self.font_style()),
             custom_mods: self.custom_mods(),
+            mod_library: self.mod_library(),
             hide_launcher_while_playing: self.hide_launcher_while_playing(),
             open_after_exit: self.open_after_exit(),
             show_playtime: self.show_playtime(),
@@ -1076,7 +1117,11 @@ impl AppState {
             background_dimming: self.background_dimming(),
             advanced_settings_visible: self.advanced_settings_visible(),
             system_title_bar: self.system_title_bar(),
-        };
+        }
+    }
+
+    fn save(&self) {
+        let settings = self.current_settings();
 
         if let Err(error) = write_saved_settings(&settings) {
             eprintln!(
@@ -1084,6 +1129,174 @@ impl AppState {
                 settings_path().display()
             );
         }
+        crate::backend::notify_config_saved(self);
+    }
+
+    fn apply_settings_keys(&self, settings: &SavedSettings, keys: &[&str]) {
+        for key in keys {
+            match *key {
+                "launch_mode" => self.set_launch_mode(settings.launch_mode),
+                "run_in_background" => self.set_run_in_background(settings.run_in_background),
+                "discord_rich_presence" => {
+                    self.set_discord_rich_presence(settings.discord_rich_presence)
+                }
+                "runner" => self.set_runner(settings.runner.clone()),
+                "custom_runner_path" => {
+                    self.set_custom_runner_path(settings.custom_runner_path.clone())
+                }
+                "prefix" => self.set_prefix(settings.prefix.clone()),
+                "renderer" => self.set_renderer(settings.chosen_renderer()),
+                "mangohud" => self.set_mangohud(settings.mangohud),
+                "refresh_rate" => self.set_refresh_rate(settings.refresh_rate),
+                "presentation_mode" => self.set_presentation_mode(settings.presentation_mode),
+                "opengl_swap_interval" => {
+                    self.set_opengl_swap_interval(settings.opengl_swap_interval)
+                }
+                "title_bar" => self.set_title_bar(settings.title_bar),
+                "show_menu_bar" => self.set_show_menu_bar(settings.show_menu_bar),
+                "command_key" => self.set_command_key(settings.command_key),
+                "ctrl_edit_shortcuts" => {
+                    self.set_ctrl_for_edit_shortcuts(settings.ctrl_for_edit_shortcuts)
+                }
+                "plain_ctrl_click" => self.set_plain_ctrl_click(settings.plain_ctrl_click),
+                "environment_variables" => {
+                    self.set_environment_variables(settings.environment_variables.clone())
+                }
+                "launch_wrapper" => self.set_launch_wrapper(settings.launch_wrapper.clone()),
+                "fast_flags" => self.set_fast_flags(settings.fast_flags.clone()),
+                "fast_flag_configs" => {
+                    self.set_fast_flag_configs(settings.fast_flag_configs.clone())
+                }
+                "preferred_region" => self.set_preferred_region(settings.preferred_region.clone()),
+                "vr" => {
+                    if self.vr() != settings.vr {
+                        self.set_vr(settings.vr);
+                    }
+                }
+                "vr_mirror" => self.set_vr_mirror(settings.vr_mirror),
+                "vr_render_scale" => self.set_vr_render_scale(
+                    settings
+                        .vr_render_scale
+                        .clamp(*VR_RENDER_SCALE_RANGE.start(), *VR_RENDER_SCALE_RANGE.end()),
+                ),
+                "vr_zink" => self.set_vr_zink(settings.vr_zink),
+                "vr_profiles" => self.set_vr_profiles(settings.vr_profiles.clone()),
+                "vr_auto_setup" => self.set_vr_auto_setup(settings.vr_auto_setup),
+                "death_sound" => self.set_death_sound(settings.death_sound),
+                "custom_death_sound" => {
+                    self.set_custom_death_sound(settings.custom_death_sound.clone())
+                }
+                "old_character_sounds" => {
+                    self.set_old_character_sounds(settings.old_character_sounds)
+                }
+                "cursor_style" => self.set_cursor_style(settings.cursor_style),
+                "custom_cursor" => self.set_custom_cursor(settings.custom_cursor.clone()),
+                "custom_font" => self.set_custom_font(settings.custom_font.clone()),
+                "font_style" => self.set_font_style(settings.chosen_font_style()),
+                "custom_mods" => self.set_custom_mods(settings.custom_mods),
+                "mod_library" => self.set_mod_library(settings.mod_library.clone()),
+                "hide_launcher_while_playing" => {
+                    self.set_hide_launcher_while_playing(settings.hide_launcher_while_playing)
+                }
+                "open_after_exit" => self.set_open_after_exit(settings.open_after_exit),
+                "show_playtime" => self.set_show_playtime(settings.show_playtime),
+                "playtime_seconds" => self.set_playtime_seconds(settings.playtime_seconds),
+                "notify_server_location" => {
+                    self.set_notify_server_location(settings.notify_server_location)
+                }
+                "cpu_core_limit" => self.set_cpu_core_limit(settings.cpu_core_limit),
+                "video_memory_mb" => self.set_video_memory_mb(settings.video_memory_mb),
+                "block_telemetry" => self.set_block_telemetry(settings.block_telemetry),
+                "web_window" => self.set_web_window(settings.web_window),
+                "theme" => {
+                    self.set_theme_follows_system(!matches!(
+                        settings.theme,
+                        Some(SavedTheme::Chosen(_))
+                    ));
+                    if let Some(SavedTheme::Chosen(theme)) = settings.theme {
+                        self.set_theme(theme);
+                    }
+                }
+                "imported_theme" => self.set_imported_theme(settings.imported_theme.clone()),
+                "background_animation" => {
+                    self.set_background_animation(settings.background_animation)
+                }
+                "animation_colors" => self.set_animation_colors(settings.animation_colors.clone()),
+                "animations" => self.set_animations(settings.animations),
+                "cursor_effect" => self.set_cursor_effect(settings.chosen_cursor_effect()),
+                "cursor_effect_size" => self.set_cursor_effect_size(
+                    settings
+                        .cursor_effect_size
+                        .clamp(*CURSOR_EFFECT_SIZES.start(), *CURSOR_EFFECT_SIZES.end()),
+                ),
+                "grid_bulge" => self.set_grid_bulge(settings.grid_bulge),
+                "background_picture" => {
+                    self.set_background_picture(settings.background_picture.clone())
+                }
+                "background_dimming" => self.set_background_dimming(
+                    settings.background_dimming.min(*BACKGROUND_DIMMINGS.end()),
+                ),
+                "ui_font" => self.set_ui_font(settings.ui_font.clone()),
+                "text_size" => self.set_text_size(
+                    settings
+                        .text_size
+                        .clamp(*TEXT_SIZES.start(), *TEXT_SIZES.end()),
+                ),
+                "accent_color" => self.set_accent_color(settings.accent_color.clone()),
+                "advanced_settings_visible" => {
+                    self.set_advanced_settings_visible(settings.advanced_settings_visible)
+                }
+                "system_title_bar" => self.set_system_title_bar(settings.system_title_bar),
+                _ => {}
+            }
+        }
+    }
+
+    pub fn saved_settings_table(&self) -> toml::Table {
+        settings_table(&self.current_settings())
+    }
+
+    pub fn apply_restored_settings(
+        &self,
+        table: toml::Table,
+        keys: &[&str],
+    ) -> Result<Vec<String>, String> {
+        let contents = toml::to_string(&table)
+            .map_err(|error| format!("Quadra couldn't read the backup's settings: {error}"))?;
+        let (settings, problem) = parse_settings(&contents);
+        let warnings = match problem {
+            Some(SettingsProblem::Unparsable) => {
+                return Err("The backup's settings can't be read.".to_owned());
+            }
+            Some(SettingsProblem::InvalidValues(names)) => names,
+            None => Vec::new(),
+        };
+        self.apply_settings_keys(&settings, keys);
+        if let Some(pending_save) = self.0.pending_save.take() {
+            pending_save.remove();
+        }
+        self.save();
+        Ok(warnings)
+    }
+}
+
+fn settings_table(settings: &SavedSettings) -> toml::Table {
+    toml::Value::try_from(settings)
+        .ok()
+        .and_then(|value| value.as_table().cloned())
+        .unwrap_or_default()
+}
+
+pub fn settings_problems() -> Vec<String> {
+    let Ok(contents) = fs::read_to_string(settings_path()) else {
+        return Vec::new();
+    };
+    match parse_settings(&contents).1 {
+        Some(SettingsProblem::Unparsable) => {
+            vec!["The settings file can't be read as TOML.".to_owned()]
+        }
+        Some(SettingsProblem::InvalidValues(values)) => values,
+        None => Vec::new(),
     }
 }
 
@@ -1261,8 +1474,10 @@ mod tests {
         assert_eq!(settings.prefix, QUADRA_PREFIX);
         assert!(!settings.discord_rich_presence);
         assert!(settings.vr_mirror);
+        assert!(settings.vr_auto_setup);
         assert!(settings.show_menu_bar);
         assert_eq!(settings.vr_render_scale, DEFAULT_VR_RENDER_SCALE);
+        assert_eq!(settings.vr_profiles, VrProfiles::default());
         assert!(settings.custom_mods);
         assert!(settings.show_playtime);
     }
@@ -1296,10 +1511,47 @@ mod tests {
     }
 
     #[test]
+    fn reads_saved_fast_flag_configurations() {
+        let (settings, problem) = parse_settings(
+            "[[fast_flag_configs.games]]\nplace_id = \"920587237\"\ngame = \"Adopt Me\"\n\n\
+             [[fast_flag_configs.history]]\nat = 5\nchange = \"2 added\"\n",
+        );
+
+        assert!(problem.is_none());
+        assert_eq!(settings.fast_flag_configs.games.len(), 1);
+        assert_eq!(settings.fast_flag_configs.games[0].game, "Adopt Me");
+        assert_eq!(settings.fast_flag_configs.history.len(), 1);
+    }
+
+    #[test]
     fn ignores_settings_it_does_not_know_about() {
         let (settings, problem) =
             parse_settings("mangohud = true\nsetting_from_a_newer_quadra = 1\n");
         assert!(problem.is_none());
         assert!(settings.mangohud);
+    }
+
+    #[test]
+    fn applying_one_category_does_not_touch_other_settings() {
+        let state = AppState::default();
+        let touched = Rc::new(RefCell::new(Vec::new()));
+        for property in ["runner", "prefix"] {
+            let touched = touched.clone();
+            state.connect_property_notify(property, move |_| touched.borrow_mut().push(property));
+        }
+        let mut settings = SavedSettings::default();
+        settings.runner = "not-the-selected-runner".to_owned();
+        settings.prefix = "not-the-prefix".to_owned();
+        settings.renderer = Some(match state.renderer() {
+            Renderer::Metal => Renderer::OpenGl,
+            Renderer::OpenGl => Renderer::Metal,
+        });
+
+        state.apply_settings_keys(&settings, crate::backend::BackupCategory::Graphics.keys());
+
+        assert!(touched.borrow().is_empty());
+        assert_ne!(state.runner(), settings.runner);
+        assert_ne!(state.prefix(), settings.prefix);
+        assert_eq!(Some(state.renderer()), settings.renderer);
     }
 }

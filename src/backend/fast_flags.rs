@@ -21,6 +21,10 @@ pub fn write_client_settings(flags: &FastFlags) -> anyhow::Result<()> {
     write_if_changed(&client_settings_in_app(), flags)
 }
 
+pub fn rewrite_remembered(flags: &FastFlags) -> anyhow::Result<()> {
+    remember(flags)
+}
+
 pub fn reapply_remembered() -> anyhow::Result<()> {
     let remembered = paths::fast_flags_file();
     if !remembered.is_file() {

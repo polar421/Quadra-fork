@@ -129,6 +129,10 @@ pub fn mods_directory() -> PathBuf {
     quadra_data_directory().join("modifications")
 }
 
+pub fn backups_directory() -> PathBuf {
+    quadra_data_directory().join("backups")
+}
+
 pub fn mods_backup_directory() -> PathBuf {
     quadra_data_directory().join("mods-backup")
 }

@@ -1,7 +1,10 @@
-use super::{paths, steamvr};
+use super::paths;
+use super::steamvr;
+use super::vr_graphics::{self, GraphicsFacts};
+use super::vr_probe::ProbeResult;
+use super::vr_profiles::{VrProfile, VrProfiles};
+use super::vr_runtimes::{self, RuntimeKind, RuntimeLibrary};
 use crate::state::{AppState, FastFlagValue, FastFlags};
-use crate::utils::is_running_in_flatpak;
-use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::Read;
@@ -12,32 +15,10 @@ use std::time::SystemTime;
 
 const VR_LIBRARY: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/libQuadraVR.dylib"));
 const VR_LIBRARY_NAME: &str = "libQuadraVR.dylib";
-
 const INSERT_FORCE_MARKER: &[u8] = b"ROSEMARY_DYLD_INSERT_FORCE";
 const SCAN_CHUNK_SIZE: usize = 8 << 20;
-
-const RUNTIMES_WITHOUT_ACTIVE_MANIFEST: [&str; 4] = [
-    "/usr/share/openxr/1/openxr_wivrn.json",
-    "/usr/share/openxr/1/openxr_monado.json",
-    "/usr/local/share/openxr/1/openxr_wivrn.json",
-    "/usr/local/share/openxr/1/openxr_monado.json",
-];
-const ACTIVE_RUNTIME_MANIFEST: &str = "openxr/1/active_runtime.json";
-const SYSTEM_ACTIVE_RUNTIME_MANIFEST: &str = "/etc/openxr/1/active_runtime.json";
-const DEFAULT_XDG_CONFIG_DIRS: &str = "/etc/xdg";
-const STEAMVR_RUNTIME_NAME: &str = "SteamVR";
-const OPENXR_LOADER: &str = "libopenxr_loader.so.1";
 const SANDBOX_RUNTIME_MANIFEST_NAME: &str = "openxr_runtime.json";
 const RUNTIME_MANIFEST_FORMAT_VERSION: &str = "1.0.0";
-const LIBRARY_DIRECTORIES: [&str; 5] = [
-    "/app/lib",
-    "/usr/lib",
-    "/usr/lib64",
-    "/usr/lib/x86_64-linux-gnu",
-    "/usr/local/lib",
-];
-const EGL_VENDOR_DIRECTORIES: [&str; 2] =
-    ["/usr/share/glvnd/egl_vendor.d", "/etc/glvnd/egl_vendor.d"];
 
 const OPENGL_RENDERER_FLAGS: [&str; 2] = [
     "FFlagDebugGraphicsPreferOpenGL",
@@ -53,19 +34,103 @@ struct ScannedBinary {
     supports_vr: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SetupSource {
+    Profile,
+    Recommended,
+    Manual,
+}
+
+impl SetupSource {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Profile => "from its profile",
+            Self::Recommended => "recommended",
+            Self::Manual => "chosen by you",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VrSetup {
+    pub runtime: RuntimeKind,
+    pub source: SetupSource,
+    pub zink: bool,
+    pub render_scale: u32,
+    pub mirror: bool,
+    pub reasons: Vec<String>,
+}
+
+impl VrSetup {
+    pub fn described(&self) -> String {
+        let renderer = if self.zink {
+            "OpenGL through zink (Vulkan)"
+        } else {
+            "OpenGL"
+        };
+        let shown = if self.mirror {
+            "mirrored in the window"
+        } else {
+            "headset only"
+        };
+        format!("{renderer}, render scale {}%, {shown}", self.render_scale)
+    }
+}
+
+#[derive(Clone)]
 pub struct VrSettings {
     mirror: bool,
     render_scale: u32,
     zink: bool,
+    auto_setup: bool,
+    profiles: VrProfiles,
+    graphics: Option<GraphicsFacts>,
+    eye_size: Option<(u32, u32)>,
 }
 
 impl VrSettings {
     pub fn wanted_by(state: &AppState) -> Option<Self> {
-        state.vr().then(|| Self {
-            mirror: state.vr_mirror(),
-            render_scale: state.vr_render_scale(),
-            zink: state.vr_zink(),
+        state.vr().then(|| {
+            let report = state.vr_report();
+            Self {
+                mirror: state.vr_mirror(),
+                render_scale: state.vr_render_scale(),
+                zink: state.vr_zink(),
+                auto_setup: state.vr_auto_setup(),
+                profiles: state.vr_profiles(),
+                graphics: report
+                    .graphics
+                    .has_vulkan()
+                    .then(|| report.graphics.clone())
+                    .or_else(|| {
+                        (report.graphics.mesa_egl_vendor.is_some()
+                            || !report.graphics.gpus.is_empty())
+                        .then(|| report.graphics.clone())
+                    }),
+                eye_size: report.probe.as_ref().and_then(ProbeResult::eye_size),
+            }
         })
+    }
+
+    fn resolved_for(&self, runtime: RuntimeKind) -> Self {
+        if !self.auto_setup {
+            return self.clone();
+        }
+        if let Some(profile) = self.profiles.of(runtime) {
+            return Self {
+                mirror: profile.mirror,
+                render_scale: profile.render_scale,
+                zink: profile.zink,
+                ..self.clone()
+            };
+        }
+        let graphics = self.graphics.clone().unwrap_or_else(vr_graphics::facts);
+        let recommendation = vr_graphics::recommend(&graphics, runtime, self.eye_size);
+        Self {
+            render_scale: recommendation.render_scale,
+            zink: recommendation.zink,
+            ..self.clone()
+        }
     }
 }
 
@@ -80,24 +145,8 @@ pub struct VrSession {
 pub struct OpenXrRuntime {
     manifest: PathBuf,
     name: String,
+    kind: RuntimeKind,
     library: RuntimeLibrary,
-}
-
-enum RuntimeLibrary {
-    WhereTheManifestSays,
-    ElsewhereInTheSandbox(PathBuf),
-}
-
-#[derive(Deserialize)]
-struct RuntimeManifest {
-    runtime: RuntimeDescription,
-}
-
-#[derive(Deserialize)]
-struct RuntimeDescription {
-    #[serde(default)]
-    name: Option<String>,
-    library_path: String,
 }
 
 impl VrSession {
@@ -138,7 +187,7 @@ impl VrSession {
     }
 
     pub fn needs_vulkan(&self) -> bool {
-        self.runs_on_zink() || hands_frames_over_with_vulkan(&self.runtime.name)
+        self.runs_on_zink() || hands_frames_over_with_vulkan(self.runtime.kind)
     }
 
     pub fn description(&self) -> String {
@@ -161,8 +210,8 @@ impl VrSession {
     }
 }
 
-fn hands_frames_over_with_vulkan(runtime_name: &str) -> bool {
-    runtime_name == STEAMVR_RUNTIME_NAME
+fn hands_frames_over_with_vulkan(runtime: RuntimeKind) -> bool {
+    runtime == RuntimeKind::SteamVr
 }
 
 pub fn with_opengl_renderer(flags: FastFlags) -> FastFlags {
@@ -173,9 +222,10 @@ pub fn with_opengl_renderer(flags: FastFlags) -> FastFlags {
 
 pub fn prepare(settings: VrSettings, rosemary: &Path) -> Result<VrSession, String> {
     let runtime = check_requirements(rosemary)?;
+    let settings = settings.resolved_for(runtime.kind);
     let mesa_egl_vendor =
         if settings.zink {
-            Some(mesa_egl_vendor().ok_or(
+            Some(vr_graphics::mesa_egl_vendor().ok_or(
                 "OpenGL on Vulkan (zink) needs Mesa's EGL, but its vendor file wasn't found.",
             )?)
         } else {
@@ -195,21 +245,77 @@ pub fn prepare(settings: VrSettings, rosemary: &Path) -> Result<VrSession, Strin
     })
 }
 
-pub fn status(rosemary: Option<&Path>) -> String {
+pub fn status(state: &AppState, rosemary: Option<&Path>) -> String {
     let Some(rosemary) = rosemary else {
         return "Choose an installed Rosemary to use VR.".to_owned();
     };
     match check_requirements(rosemary) {
-        Ok(runtime) => format!(
-            "Uses {}. Start it and connect the headset before playing.",
-            runtime.name
-        ),
+        Ok(runtime) => match effective_setup(state) {
+            Some(setup) => format!(
+                "{} uses {} ({})",
+                runtime.name,
+                setup.described(),
+                setup.source.label()
+            ),
+            None => format!(
+                "Uses {}. Start it and connect the headset before playing.",
+                runtime.name
+            ),
+        },
         Err(reason) => reason,
     }
 }
 
+pub fn effective_setup(state: &AppState) -> Option<VrSetup> {
+    let report = state.vr_report();
+    let kind = report.active_runtime()?.kind;
+
+    if !state.vr_auto_setup() {
+        return Some(VrSetup {
+            runtime: kind,
+            source: SetupSource::Manual,
+            zink: state.vr_zink(),
+            render_scale: state.vr_render_scale(),
+            mirror: state.vr_mirror(),
+            reasons: Vec::new(),
+        });
+    }
+    if let Some(VrProfile {
+        render_scale,
+        mirror,
+        zink,
+        ..
+    }) = state.vr_profiles().of(kind).cloned()
+    {
+        return Some(VrSetup {
+            runtime: kind,
+            source: SetupSource::Profile,
+            zink,
+            render_scale,
+            mirror,
+            reasons: vec![format!(
+                "The {} profile keeps these values for this runtime.",
+                kind.label()
+            )],
+        });
+    }
+    let recommendation = report.recommendation(kind);
+    Some(VrSetup {
+        runtime: kind,
+        source: SetupSource::Recommended,
+        zink: recommendation.zink,
+        render_scale: recommendation.render_scale,
+        mirror: state.vr_mirror(),
+        reasons: recommendation.reasons,
+    })
+}
+
+pub fn library_is_built() -> bool {
+    !VR_LIBRARY.is_empty()
+}
+
 fn check_requirements(rosemary: &Path) -> Result<OpenXrRuntime, String> {
-    if VR_LIBRARY.is_empty() {
+    if !library_is_built() {
         return Err(
             "This build of Quadra has no VR library. It's built when clang and lld are installed."
                 .to_owned(),
@@ -221,7 +327,7 @@ fn check_requirements(rosemary: &Path) -> Result<OpenXrRuntime, String> {
                 .to_owned(),
         );
     }
-    if !openxr_loader_is_installed() {
+    if !vr_runtimes::openxr_loader_installed() {
         return Err(
             "The OpenXR loader isn't installed (package openxr or libopenxr-loader1).".to_owned(),
         );
@@ -259,7 +365,7 @@ fn manifest_for_the_loader(runtime: &OpenXrRuntime) -> std::io::Result<PathBuf> 
     Ok(path)
 }
 
-fn rosemary_supports_vr(rosemary: &Path) -> bool {
+pub fn rosemary_supports_vr(rosemary: &Path) -> bool {
     let real_runtime = rosemary
         .canonicalize()
         .ok()
@@ -325,127 +431,28 @@ fn contains_marker(path: &Path, marker: &[u8]) -> bool {
     }
 }
 
-fn openxr_loader_is_installed() -> bool {
-    LIBRARY_DIRECTORIES
-        .iter()
-        .any(|directory| Path::new(directory).join(OPENXR_LOADER).exists())
-}
-
 fn active_runtime() -> Option<OpenXrRuntime> {
-    in_order_of_preference(
-        chosen_runtime_manifest(),
-        steamvr::is_running(),
-        steamvr::runtime_manifests(),
-        configured_runtime_manifests(),
-    )
-    .into_iter()
-    .find_map(|candidate| usable_runtime(&candidate))
-}
-
-fn chosen_runtime_manifest() -> Option<PathBuf> {
-    std::env::var_os("XR_RUNTIME_JSON")
-        .filter(|value| !value.is_empty())
-        .map(PathBuf::from)
-}
-
-fn in_order_of_preference(
-    chosen: Option<PathBuf>,
-    steamvr_is_running: bool,
-    steamvr: Vec<PathBuf>,
-    configured: Vec<PathBuf>,
-) -> Vec<PathBuf> {
-    let (running, installed) = if steamvr_is_running {
-        (steamvr, Vec::new())
-    } else {
-        (Vec::new(), steamvr)
-    };
-    chosen
+    let search = vr_runtimes::search(steamvr::runtime_manifests(), vr_runtimes::services());
+    vr_runtimes::manifests(&search)
         .into_iter()
-        .chain(running)
-        .chain(configured)
-        .chain(installed)
-        .collect()
-}
-
-fn configured_runtime_manifests() -> Vec<PathBuf> {
-    let mut candidates = vec![crate::utils::config_directory().join(ACTIVE_RUNTIME_MANIFEST)];
-    let config_directories = std::env::var("XDG_CONFIG_DIRS")
-        .ok()
-        .filter(|directories| !directories.is_empty())
-        .unwrap_or_else(|| DEFAULT_XDG_CONFIG_DIRS.to_owned());
-    candidates.extend(
-        config_directories
-            .split(':')
-            .filter(|directory| !directory.is_empty())
-            .map(|directory| Path::new(directory).join(ACTIVE_RUNTIME_MANIFEST)),
-    );
-    candidates.push(PathBuf::from(SYSTEM_ACTIVE_RUNTIME_MANIFEST));
-    candidates.extend(RUNTIMES_WITHOUT_ACTIVE_MANIFEST.iter().map(PathBuf::from));
-    candidates
+        .find_map(|manifest| usable_runtime(&manifest))
 }
 
 fn usable_runtime(manifest: &Path) -> Option<OpenXrRuntime> {
     let manifest = paths::resolved_on_host_os(manifest)?;
-    let contents = fs::read_to_string(&manifest).ok()?;
-    let description = serde_json::from_str::<RuntimeManifest>(&contents)
-        .ok()?
-        .runtime;
-    let library = runtime_library(&manifest, &description.library_path)?;
-
-    let name = description
-        .name
-        .filter(|name| !name.is_empty())
-        .or_else(|| Some(manifest.file_stem()?.to_string_lossy().into_owned()))?;
+    let description = vr_runtimes::read_manifest(&manifest)?;
+    let library = vr_runtimes::runtime_library(&manifest, &description.library_path)?;
+    let kind = vr_runtimes::classify(
+        description.name.as_deref().unwrap_or_default(),
+        &description.library_path,
+        &manifest,
+    );
+    let name = description.name.unwrap_or_else(|| kind.label().to_owned());
     Some(OpenXrRuntime {
         manifest,
         name,
+        kind,
         library,
-    })
-}
-
-fn runtime_library(manifest: &Path, written_library_path: &str) -> Option<RuntimeLibrary> {
-    let written_library = Path::new(written_library_path);
-    let is_only_a_file_name = !written_library_path.contains('/');
-
-    if written_library_path.is_empty() {
-        None
-    } else if written_library.is_absolute() {
-        let library = existing_library(written_library)?;
-        Some(if is_running_in_flatpak() {
-            RuntimeLibrary::ElsewhereInTheSandbox(library)
-        } else {
-            RuntimeLibrary::WhereTheManifestSays
-        })
-    } else if !is_only_a_file_name {
-        existing_library(&manifest.parent()?.join(written_library))
-            .map(|_| RuntimeLibrary::WhereTheManifestSays)
-    } else if is_running_in_flatpak() {
-        LIBRARY_DIRECTORIES
-            .iter()
-            .find_map(|directory| existing_library(&Path::new(directory).join(written_library)))
-            .map(RuntimeLibrary::ElsewhereInTheSandbox)
-    } else {
-        Some(RuntimeLibrary::WhereTheManifestSays)
-    }
-}
-
-fn existing_library(library: &Path) -> Option<PathBuf> {
-    paths::resolved_on_host_os(library).filter(|library| library.is_file())
-}
-
-fn mesa_egl_vendor() -> Option<PathBuf> {
-    EGL_VENDOR_DIRECTORIES.iter().find_map(|directory| {
-        let mut vendors: Vec<PathBuf> = fs::read_dir(directory)
-            .ok()?
-            .filter_map(|entry| Some(entry.ok()?.path()))
-            .filter(|path| {
-                path.file_name()
-                    .and_then(|name| name.to_str())
-                    .is_some_and(|name| name.contains("mesa") && name.ends_with(".json"))
-            })
-            .collect();
-        vendors.sort();
-        vendors.into_iter().next()
     })
 }
 
@@ -453,30 +460,88 @@ fn mesa_egl_vendor() -> Option<PathBuf> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn only_steamvr_needs_vulkan_drivers_to_show_opengl_frames() {
-        assert!(hands_frames_over_with_vulkan("SteamVR"));
-        assert!(!hands_frames_over_with_vulkan("WiVRn"));
+    fn mesa_graphics() -> GraphicsFacts {
+        GraphicsFacts {
+            gpus: Vec::new(),
+            vulkan_drivers: vec!["radeon_icd.x86_64.json".to_owned()],
+            mesa_egl_vendor: Some(PathBuf::from("/usr/share/glvnd/egl_vendor.d/50_mesa.json")),
+        }
+    }
+
+    fn manual_settings() -> VrSettings {
+        VrSettings {
+            mirror: true,
+            render_scale: 100,
+            zink: false,
+            auto_setup: false,
+            profiles: VrProfiles::default(),
+            graphics: Some(mesa_graphics()),
+            eye_size: None,
+        }
     }
 
     #[test]
-    fn a_running_steamvr_comes_before_the_configured_runtime() {
-        let order = |running| {
-            in_order_of_preference(
-                Some(PathBuf::from("chosen")),
-                running,
-                vec![PathBuf::from("steamvr")],
-                vec![PathBuf::from("configured")],
-            )
+    fn only_steamvr_hands_frames_over_with_vulkan() {
+        assert!(hands_frames_over_with_vulkan(RuntimeKind::SteamVr));
+        assert!(!hands_frames_over_with_vulkan(RuntimeKind::Wivrn));
+        assert!(!hands_frames_over_with_vulkan(RuntimeKind::Monado));
+    }
+
+    #[test]
+    fn a_chosen_setup_is_left_alone() {
+        let resolved = manual_settings().resolved_for(RuntimeKind::SteamVr);
+
+        assert_eq!(resolved.render_scale, 100);
+        assert!(!resolved.zink);
+    }
+
+    #[test]
+    fn an_automatic_setup_uses_the_recommendation_for_the_runtime() {
+        let settings = VrSettings {
+            auto_setup: true,
+            ..manual_settings()
+        };
+
+        let steamvr = settings.resolved_for(RuntimeKind::SteamVr);
+        let wivrn = settings.resolved_for(RuntimeKind::Wivrn);
+
+        assert!(steamvr.zink);
+        assert_eq!(steamvr.render_scale, 70);
+        assert!(!wivrn.zink);
+    }
+
+    #[test]
+    fn a_runtime_profile_beats_the_recommendation() {
+        let mut profiles = VrProfiles::default();
+        profiles.set(VrProfile::new(RuntimeKind::SteamVr, 55, false, true));
+        let settings = VrSettings {
+            auto_setup: true,
+            profiles,
+            ..manual_settings()
+        };
+
+        let resolved = settings.resolved_for(RuntimeKind::SteamVr);
+
+        assert_eq!(resolved.render_scale, 55);
+        assert!(resolved.zink);
+        assert!(!resolved.mirror);
+    }
+
+    #[test]
+    fn a_setup_reads_back_as_the_renderer_and_scale_it_uses() {
+        let setup = VrSetup {
+            runtime: RuntimeKind::SteamVr,
+            source: SetupSource::Recommended,
+            zink: true,
+            render_scale: 70,
+            mirror: false,
+            reasons: vec!["SteamVR composites through Vulkan.".to_owned()],
         };
 
         assert_eq!(
-            order(true),
-            ["chosen", "steamvr", "configured"].map(PathBuf::from)
+            setup.described(),
+            "OpenGL through zink (Vulkan), render scale 70%, headset only"
         );
-        assert_eq!(
-            order(false),
-            ["chosen", "configured", "steamvr"].map(PathBuf::from)
-        );
+        assert_eq!(setup.source.label(), "recommended");
     }
 }

@@ -1,0 +1,9 @@
+id = "org.quadra.examples.launch-notifier"
+name = "Launch Notifier"
+description = "Reports launch attempts and launch failures with the client name and error."
+author = "Quadra examples"
+version = "1.0.0"
+api = 1
+entry = ["python3", "main.py"]
+permissions = ["session.events", "notifications.create"]
+subscriptions = ["roblox.launch_started", "roblox.launch_failed"]

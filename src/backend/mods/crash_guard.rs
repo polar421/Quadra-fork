@@ -1,3 +1,4 @@
+use super::units;
 use crate::backend::paths;
 use crate::utils::create_parent_directory;
 use serde::{Deserialize, Serialize};
@@ -7,14 +8,14 @@ use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const SETTLE_AFTER: Duration = Duration::from_secs(300);
-const DISABLED_SUFFIX: &str = ".disabled";
-const IGNORED_NAMES: [&str; 2] = ["README.txt", ".DS_Store"];
+const DISABLED_SUFFIX: &str = units::DISABLED_SUFFIX;
 
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Guard {
     session: Option<Session>,
     last_good: Option<Vec<String>>,
+    set_aside: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -23,24 +24,22 @@ struct Session {
     started: u64,
 }
 
-pub fn active_units(mods_directory: &Path) -> Vec<String> {
-    names_in(mods_directory)
-        .into_iter()
-        .filter(|name| !IGNORED_NAMES.contains(&name.as_str()) && !name.ends_with(DISABLED_SUFFIX))
-        .collect()
-}
-
 pub fn disabled_units(mods_directory: &Path) -> Vec<String> {
-    names_in(mods_directory)
+    load()
+        .set_aside
         .into_iter()
-        .filter_map(|name| name.strip_suffix(DISABLED_SUFFIX).map(str::to_owned))
+        .filter(|unit| {
+            mods_directory
+                .join(format!("{unit}{DISABLED_SUFFIX}"))
+                .exists()
+        })
         .collect()
 }
 
-pub fn begin_session(mods_directory: &Path) {
+pub fn begin_session(units: &[String]) {
     let mut guard = load();
     guard.session = Some(Session {
-        units: active_units(mods_directory),
+        units: units.to_vec(),
         started: now(),
     });
     save(&guard);
@@ -70,40 +69,35 @@ pub fn end_session(mods_directory: &Path, crashed: bool) -> Vec<String> {
         (None, true) => {}
         (_, false) => guard.last_good = Some(session.units),
     }
+    let mut kept: Vec<String> = guard
+        .set_aside
+        .drain(..)
+        .filter(|unit| {
+            mods_directory
+                .join(format!("{unit}{DISABLED_SUFFIX}"))
+                .exists()
+        })
+        .collect();
+    for unit in set_aside {
+        if !kept.contains(&unit) {
+            kept.push(unit);
+        }
+    }
+    guard.set_aside = kept.clone();
     save(&guard);
-    set_aside
+    kept
 }
 
 pub fn enable(mods_directory: &Path, unit: &str) -> io::Result<()> {
-    let disabled = mods_directory.join(format!("{unit}{DISABLED_SUFFIX}"));
-    let enabled = mods_directory.join(unit);
-    if enabled.exists() {
-        return Err(io::Error::new(
-            io::ErrorKind::AlreadyExists,
-            format!("{unit} already exists in the modifications folder."),
-        ));
-    }
-    fs::rename(disabled, enabled)
+    units::set_enabled(mods_directory, unit, true)?;
+    let mut guard = load();
+    guard.set_aside.retain(|kept| kept != unit);
+    save(&guard);
+    Ok(())
 }
 
 fn disable(mods_directory: &Path, unit: &str) -> io::Result<()> {
-    let enabled = mods_directory.join(unit);
-    let disabled = mods_directory.join(format!("{unit}{DISABLED_SUFFIX}"));
-    if disabled.exists() {
-        return Err(io::Error::from(io::ErrorKind::AlreadyExists));
-    }
-    fs::rename(enabled, disabled)
-}
-
-fn names_in(directory: &Path) -> Vec<String> {
-    let mut names: Vec<String> = fs::read_dir(directory)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|entry| entry.file_name().into_string().ok())
-        .collect();
-    names.sort();
-    names
+    units::set_enabled(mods_directory, unit, false)
 }
 
 fn now() -> u64 {

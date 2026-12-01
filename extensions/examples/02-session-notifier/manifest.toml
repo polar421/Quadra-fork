@@ -1,0 +1,9 @@
+id = "org.quadra.examples.session-notifier"
+name = "Session Notifier"
+description = "Writes an in-app notice when Roblox starts and when it closes, including crashes."
+author = "Quadra examples"
+version = "1.0.0"
+api = 1
+entry = ["python3", "main.py"]
+permissions = ["session.events", "notifications.create"]
+subscriptions = ["roblox.running", "roblox.closed"]

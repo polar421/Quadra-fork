@@ -101,6 +101,12 @@ fn is_font(path: &Path) -> bool {
         })
 }
 
+pub fn family_of_file(file: &Path) -> Option<String> {
+    let bytes = fs::read(file).ok()?;
+    let face = ttf_parser::Face::parse(&bytes, 0).ok()?;
+    family_of(&face)
+}
+
 fn read_font(file: &Path) -> anyhow::Result<ImportedFont> {
     let bytes = fs::read(file).with_context(|| format!("Couldn't read {}", file.display()))?;
     let face = ttf_parser::Face::parse(&bytes, 0).context("It isn't a font Quadra can read")?;
