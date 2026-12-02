@@ -2061,7 +2061,7 @@ fn settings<'a>(app: &'a Overlay) -> Element<'a, Message> {
                         .font(style::font())
                         .size(sized(10.5, s))
                         .color(style::text()),
-                    text("This is how Fishstrap notifications look.")
+                    text("This is how overlay notifications look.")
                         .font(style::font())
                         .size(sized(9.0, s))
                         .color(style::text_tertiary()),

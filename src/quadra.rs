@@ -14,7 +14,6 @@ use crate::components::grid_bulge::grid_bulge;
 use crate::components::header::bar;
 use crate::components::icon::app_icon_rgba;
 use crate::components::launch_window::{self, Pulse};
-use crate::components::layout;
 use crate::components::line_field_backdrop::line_field_backdrop;
 use crate::components::logs::LiveLog;
 use crate::components::play_action::PlayAction;
@@ -29,7 +28,7 @@ use crate::pages::home::home_page;
 use crate::pages::servers::{Servers, ServersMessage};
 use crate::pages::settings::{self, Settings, SettingsMessage};
 use crate::single_instance;
-use crate::state::{Animations, AppState, Client, LaunchMode, Layout, LogChange, Theme};
+use crate::state::{Animations, AppState, Client, LaunchMode, LogChange, Theme};
 use crate::utils::{BUNDLED_FONTS, PRESET_FONTS, open_with_default_app};
 use iced::futures::StreamExt;
 use iced::widget::{Column, column, container, image, scrollable, space, stack, text_editor};
@@ -204,7 +203,6 @@ pub struct Quadra {
     grabbed_window: Option<window::Id>,
     loaded_fonts: HashSet<String>,
     main_window_is_maximized: bool,
-    main_window_width: f32,
     button_layout: ButtonLayout,
 }
 
@@ -280,7 +278,6 @@ impl Quadra {
             grabbed_window: None,
             loaded_fonts: HashSet::new(),
             main_window_is_maximized: false,
-            main_window_width: MAIN_WINDOW_SIZE.width,
             button_layout: ButtonLayout::parse(""),
         };
         quadra.restyle();
@@ -376,12 +373,7 @@ impl Quadra {
                 }
                 Task::none()
             }
-            Message::WindowResized(id, size) => {
-                if Some(id) == self.main_window {
-                    self.main_window_width = size.width;
-                }
-                Task::none()
-            }
+            Message::WindowResized(_, _) => Task::none(),
             Message::WindowMaximized(id, maximized) => {
                 if Some(id) == self.main_window {
                     self.main_window_is_maximized = maximized;
@@ -756,7 +748,6 @@ impl Quadra {
 
     fn exit(&mut self) -> Task<Message> {
         self.state.save_pending_changes();
-        backend::extensions_shutdown(&self.state);
         self.tray_icon.take();
         iced::exit()
     }
@@ -857,44 +848,25 @@ impl Quadra {
         };
 
         let page_content = match page {
-            Page::Home => home_page(state, look, state.layout()),
+            Page::Home => home_page(state, look),
             Page::Servers => self.servers.view(state, look),
             Page::Settings => self.settings.view(state, look),
         };
-        let layout_pages = if state.layout() == Layout::Quadra {
-            pages.clone()
-        } else {
-            Vec::new()
-        };
-        let body = if state.layout() == Layout::Quadra {
-            stack![
-                Column::new()
-                    .push(update_banner(state, look))
-                    .push(page_content)
-            ]
-            .into()
-        } else {
-            layout::body(
-                state,
-                look,
-                page,
-                &pages,
-                column![update_banner(state, look), page_content].into(),
-                self.main_window_width,
-            )
-        };
+        let body: Element<'_, Message> = stack![
+            Column::new()
+                .push(update_banner(state, look))
+                .push(page_content)
+        ]
+        .into();
         let dialog_layer = self
             .dialogs
             .last()
             .map(|dialog| dialog::view(dialog, &self.live_log, look));
 
         let Some(window) = self.main_window.filter(|_| self.uses_own_title_bar()) else {
-            let content = if state.layout() == Layout::Quadra {
-                column![bar(look, page, &pages), body].into()
-            } else {
-                body
-            };
-            let mut layers = stack![].push(self.background()).push(content);
+            let mut layers = stack![]
+                .push(self.background())
+                .push(column![bar(look, page, &pages), body]);
             if let Some(dialog) = dialog_layer {
                 layers = layers.push(dialog);
             }
@@ -905,7 +877,7 @@ impl Quadra {
             window,
             look,
             shown: page,
-            pages: layout_pages,
+            pages,
             layout: &self.button_layout,
             is_maximized: self.main_window_is_maximized,
             is_grabbed: self.grabbed_window == Some(window),
@@ -1138,6 +1110,7 @@ fn window_settings(size: Size, resizable: bool, decorations: bool) -> window::Se
         min_size: resizable.then_some(MAIN_WINDOW_MINIMUM_SIZE),
         resizable,
         decorations,
+        level: window::Level::Normal,
         exit_on_close_request: false,
         icon: app_icon_rgba()
             .and_then(|(rgba, width, height)| window::icon::from_rgba(rgba, width, height).ok()),

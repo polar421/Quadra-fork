@@ -1,9 +1,0 @@
-id = "org.quadra.examples.ui-panel"
-name = "Status Panel"
-description = "Adds a read-only panel to the Extensions settings page with Roblox versions and launch state."
-author = "Quadra examples"
-version = "1.0.0"
-api = 1
-entry = ["python3", "main.py"]
-permissions = ["app.read", "roblox.read", "ui.contribute"]
-subscriptions = ["app.ready"]

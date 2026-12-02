@@ -17,7 +17,6 @@ mod discord_access;
 mod discord_ipc;
 mod discord_presence;
 mod download;
-mod extensions;
 mod fast_flag_allowlist;
 pub mod fast_flag_catalog;
 mod fast_flag_configs;
@@ -80,10 +79,6 @@ pub use controller_access::{
 pub use desktop_entries::Shortcut;
 pub use desktop_settings::{load_layout as load_window_button_layout, load_motion_preference};
 pub use discord_access::missing as missing_discord_access;
-pub use extensions::{
-    API_VERSION as EXTENSION_API_VERSION, ExtensionEvent, ExtensionInfo, ExtensionState,
-    ExtensionsReport,
-};
 pub use fast_flag_allowlist::Allowlist as FlagAllowlist;
 pub use fast_flag_configs::{
     apply_game as apply_flag_game, forget_game as forget_flag_game,
@@ -180,19 +175,16 @@ pub fn initialize(state: &AppState) {
         |_| (),
     );
     refresh_desktop_entries();
+    run_quietly(
+        || -> anyhow::Result<()> {
+            overlay::refresh_kwin_script_if_installed();
+            Ok(())
+        },
+        |_| (),
+    );
     if state.first_launch() {
         prefer_an_installed_runner(state);
     }
-    state.connect_property_notify("renderer", extensions::renderer_changed);
-    extensions::start_enabled(state);
-    extensions::fire(
-        state,
-        ExtensionEvent::AppReady,
-        serde_json::json!({
-            "quadra_version": env!("CARGO_PKG_VERSION"),
-            "api_version": EXTENSION_API_VERSION,
-        }),
-    );
 }
 
 pub fn refresh(state: &AppState) {
@@ -212,13 +204,6 @@ pub fn refresh(state: &AppState) {
         .as_ref()
         .map(|release| release.version.clone())
         .unwrap_or_default();
-    if !player_version.is_empty() && player_version != state.roblox_version() {
-        extensions::fire(
-            state,
-            ExtensionEvent::RobloxVersionChanged,
-            serde_json::json!({"client": "player", "version": player_version}),
-        );
-    }
     state.set_roblox_installed(installed_roblox.is_some());
     state.set_roblox_version(player_version);
 
@@ -227,13 +212,6 @@ pub fn refresh(state: &AppState) {
         .as_ref()
         .map(|release| release.version.clone())
         .unwrap_or_default();
-    if !studio_version.is_empty() && studio_version != state.studio_version() {
-        extensions::fire(
-            state,
-            ExtensionEvent::RobloxVersionChanged,
-            serde_json::json!({"client": "studio", "version": studio_version}),
-        );
-    }
     state.set_studio_installed(installed_studio.is_some());
     state.set_studio_version(studio_version);
 
@@ -478,17 +456,7 @@ pub fn refresh_vr_report(state: &AppState) {
         move || Ok(vr_status::collect(rosemary.as_deref(), &last_failure)),
         move |collected| match collected {
             Ok(report) => {
-                let runtime = report
-                    .active_runtime()
-                    .map(|runtime| runtime.name.clone())
-                    .unwrap_or_default();
-                let enabled = state.vr();
                 state.set_vr_report(report);
-                extensions::fire(
-                    &state,
-                    ExtensionEvent::VrModeChanged,
-                    serde_json::json!({"enabled": enabled, "runtime": runtime}),
-                );
             }
             Err(error) => eprintln!("Couldn't look at the VR setup: {error:#}"),
         },
@@ -670,9 +638,7 @@ fn start_playing(state: &AppState, destination: Destination) {
                 state.set_last_vr_graphics_report(graphics_report.clone());
             }
             if let Some(Err(reason)) = &vr_session {
-                state.report_error(&format!(
-                    "VR couldn't start, so Roblox will launch in desktop mode: {reason}"
-                ));
+                eprintln!("VR couldn't start, so Roblox will launch in desktop mode: {reason}");
             }
             report_graphics_fallback(state, &graphics_report);
             if graphics_report.backend.is_none() {
@@ -1029,50 +995,6 @@ pub fn repair_all_health(state: &AppState, repairs: Vec<HealthRepair>) {
             refresh_health(state);
         },
     );
-}
-
-pub fn refresh_extensions(state: &AppState) {
-    extensions::refresh(state);
-}
-
-pub fn install_extension(state: &AppState, source: PathBuf) {
-    extensions::install(state, source);
-}
-
-pub fn update_extension(state: &AppState, id: String, source: PathBuf) {
-    extensions::update(state, id, source);
-}
-
-pub fn remove_extension(state: &AppState, id: String) {
-    extensions::remove(state, id);
-}
-
-pub fn set_extension_enabled(state: &AppState, id: &str, enabled: bool) {
-    extensions::set_enabled(state, id, enabled);
-}
-
-pub fn grant_extension_permissions(state: &AppState, id: &str) {
-    extensions::grant_and_enable(state, id);
-}
-
-pub fn open_extensions_folder() {
-    extensions::open_folder();
-}
-
-pub fn extensions_folder() -> PathBuf {
-    extensions::extensions_folder()
-}
-
-pub fn extensions_shutdown(state: &AppState) {
-    extensions::shutdown(state);
-}
-
-pub(crate) fn notify_config_saved(state: &AppState) {
-    extensions::configuration_saved(state);
-}
-
-pub fn extension_log_path(id: &str) -> PathBuf {
-    extensions::log_path(id)
 }
 
 pub fn refresh_backups(state: &AppState) {

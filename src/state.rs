@@ -7,7 +7,6 @@ mod fast_flag_configs;
 mod fast_flags;
 mod graphics;
 mod launch_mode;
-mod layout;
 mod mods;
 mod regions;
 mod rosemary_options;
@@ -32,7 +31,6 @@ pub use fast_flag_configs::{Difference, FastFlagConfigs, GameFlags, change_summa
 pub use fast_flags::{FastFlagValue, FastFlags};
 pub use graphics::{Availability, GraphicsBackend, GraphicsCapabilities, GraphicsReport};
 pub use launch_mode::LaunchMode;
-pub use layout::Layout;
 pub use mods::{CursorStyle, DeathSound, FontStyle, ModGame, ModLibrary, ModProfile};
 pub use regions::{Region, Regions, country_and_city_of};
 pub use rosemary_options::{CommandKey, PresentationMode, Renderer, SwapInterval, TitleBar};
@@ -49,9 +47,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use crate::backend::{
-    BackupEntry, ExtensionsReport, HealthReport, ModReport, VrProfiles, VrReport,
-};
+use crate::backend::{BackupEntry, HealthReport, ModReport, VrProfiles, VrReport};
 use crate::components::imported_theme::ImportedTheme;
 use crate::main_loop::{self, Source};
 use crate::utils::config_directory;
@@ -79,7 +75,6 @@ const SAVED_PROPERTIES: &[&str] = &[
     "opengl-swap-interval",
     "title-bar",
     "show-menu-bar",
-    "layout",
     "command-key",
     "ctrl-for-edit-shortcuts",
     "plain-ctrl-click",
@@ -493,7 +488,6 @@ struct SavedSettings {
     accent_color: String,
     advanced_settings_visible: bool,
     system_title_bar: bool,
-    layout: Layout,
 }
 
 impl Default for SavedSettings {
@@ -570,7 +564,6 @@ impl Default for SavedSettings {
             accent_color: String::new(),
             advanced_settings_visible: false,
             system_title_bar: false,
-            layout: Layout::default(),
         }
     }
 }
@@ -679,8 +672,6 @@ properties! {
     health_note set_health_note: String = "health-note",
     backups set_backups: Vec<BackupEntry> = "backups",
     backup_note set_backup_note: String = "backup-note",
-    extensions set_extensions: ExtensionsReport = "extensions-report",
-    extensions_note set_extensions_note: String = "extensions-note",
     hide_launcher_while_playing set_hide_launcher_while_playing: bool = "hide-launcher-while-playing",
     open_after_exit set_open_after_exit: bool = "open-after-exit",
     show_playtime set_show_playtime: bool = "show-playtime",
@@ -697,7 +688,6 @@ properties! {
     compatibility_status set_compatibility_status: String = "compatibility-status",
     compatibility_community set_compatibility_community: Option<CompatibilityOverview> = "compatibility-community",
     compatibility_community_status set_compatibility_community_status: String = "compatibility-community-status",
-    layout set_layout: Layout = "layout",
     advanced_settings_visible set_advanced_settings_visible: bool = "advanced-settings-visible",
     available_update set_available_update: String = "available-update",
     update_status set_update_status: String = "update-status",
@@ -978,7 +968,6 @@ impl AppState {
         properties
             .system_title_bar
             .replace(settings.system_title_bar);
-        properties.layout.replace(settings.layout);
         properties.first_launch.replace(first_launch);
         properties.cursor_effect.replace(cursor_effect);
         properties.font_style.replace(font_style);
@@ -1329,7 +1318,6 @@ impl AppState {
             background_dimming: self.background_dimming(),
             advanced_settings_visible: self.advanced_settings_visible(),
             system_title_bar: self.system_title_bar(),
-            layout: self.layout(),
         }
     }
 
@@ -1342,7 +1330,6 @@ impl AppState {
                 settings_path().display()
             );
         }
-        crate::backend::notify_config_saved(self);
     }
 
     fn apply_settings_keys(&self, settings: &SavedSettings, keys: &[&str]) {
@@ -1460,7 +1447,6 @@ impl AppState {
                     self.set_advanced_settings_visible(settings.advanced_settings_visible)
                 }
                 "system_title_bar" => self.set_system_title_bar(settings.system_title_bar),
-                "layout" => self.set_layout(settings.layout),
                 "background_speed" => self.set_background_speed(settings.background_speed),
                 "background_intensity" => {
                     self.set_background_intensity(settings.background_intensity)
@@ -1814,56 +1800,6 @@ mod tests {
         let (settings, problem) = parse_settings("compatibility_opt_in = true\n");
         assert!(problem.is_none());
         assert!(settings.compatibility_opt_in);
-    }
-
-    #[test]
-    fn layout_defaults_to_quadra_and_loads_known_values() {
-        assert_eq!(parse_settings("").0.layout, Layout::Quadra);
-        assert_eq!(
-            parse_settings("layout = \"modern\"\n").0.layout,
-            Layout::Modern
-        );
-        assert_eq!(
-            parse_settings("layout = \"bootstrapper\"\n").0.layout,
-            Layout::Bootstrapper
-        );
-    }
-
-    #[test]
-    fn changing_layout_keeps_the_theme_and_other_settings() {
-        let state = AppState::default();
-        let theme = state.theme();
-        let text_size = state.text_size();
-        let show_playtime = state.show_playtime();
-        state.set_layout(Layout::Modern);
-        assert_eq!(state.theme(), theme);
-        assert_eq!(state.text_size(), text_size);
-        assert_eq!(state.show_playtime(), show_playtime);
-        state.set_layout(Layout::Bootstrapper);
-        assert_eq!(state.theme(), theme);
-        assert_eq!(state.layout(), Layout::Bootstrapper);
-    }
-
-    #[test]
-    fn layout_survives_a_saved_settings_round_trip() {
-        let saved = SavedSettings {
-            layout: Layout::Bootstrapper,
-            ..SavedSettings::default()
-        };
-        let contents = toml::to_string(&saved).unwrap();
-        let (loaded, problem) = parse_settings(&contents);
-        assert!(problem.is_none());
-        assert_eq!(loaded.layout, Layout::Bootstrapper);
-    }
-
-    #[test]
-    fn an_unknown_layout_falls_back_without_losing_other_settings() {
-        let (settings, problem) = parse_settings("mangohud = true\nlayout = \"neon\"\n");
-        assert!(settings.mangohud);
-        assert_eq!(settings.layout, Layout::Quadra);
-        assert!(
-            matches!(problem, Some(SettingsProblem::InvalidValues(names)) if names == ["layout"])
-        );
     }
 
     #[test]

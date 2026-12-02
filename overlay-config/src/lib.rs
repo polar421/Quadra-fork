@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::error::Error;
 
-pub mod fishstrap;
+pub mod roblox;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -225,7 +225,8 @@ pub enum ThemePreset {
     Paper,
     Phosphor,
     Prism,
-    Fishstrap,
+    #[serde(alias = "fishstrap")]
+    Roblox,
     Custom,
 }
 
@@ -240,7 +241,7 @@ impl ThemePreset {
         ThemePreset::Paper,
         ThemePreset::Phosphor,
         ThemePreset::Prism,
-        ThemePreset::Fishstrap,
+        ThemePreset::Roblox,
         ThemePreset::Custom,
     ];
 
@@ -255,7 +256,7 @@ impl ThemePreset {
             ThemePreset::Paper => "Paper",
             ThemePreset::Phosphor => "Phosphor",
             ThemePreset::Prism => "Prism",
-            ThemePreset::Fishstrap => "Fishstrap",
+            ThemePreset::Roblox => "Roblox",
             ThemePreset::Custom => "Custom",
         }
     }
@@ -311,8 +312,12 @@ impl ThemeSettings {
         self.dock = sanitize_color(&self.dock, &defaults.dock);
         self.notification = sanitize_color(&self.notification, &defaults.notification);
         self.shadow = sanitize_color(&self.shadow, &defaults.shadow);
-        if self.preset == ThemePreset::Fishstrap && !fishstrap::is_stock(self) {
-            self.preset = ThemePreset::Custom;
+        if self.preset == ThemePreset::Roblox && !roblox::is_stock(self) {
+            if roblox::is_legacy_stock(self) {
+                *self = roblox::theme();
+            } else {
+                self.preset = ThemePreset::Custom;
+            }
         }
     }
 }
@@ -327,7 +332,8 @@ pub enum AnimationStyle {
     Scale,
     ScaleFade,
     SlideFade,
-    Fishstrap,
+    #[serde(alias = "fishstrap")]
+    Combined,
 }
 
 impl AnimationStyle {
@@ -339,7 +345,7 @@ impl AnimationStyle {
         AnimationStyle::Scale,
         AnimationStyle::ScaleFade,
         AnimationStyle::SlideFade,
-        AnimationStyle::Fishstrap,
+        AnimationStyle::Combined,
     ];
 
     pub fn label(self) -> &'static str {
@@ -351,7 +357,7 @@ impl AnimationStyle {
             AnimationStyle::Scale => "Scale",
             AnimationStyle::ScaleFade => "Scale + fade",
             AnimationStyle::SlideFade => "Slide + fade",
-            AnimationStyle::Fishstrap => "Fishstrap combined",
+            AnimationStyle::Combined => "Combined",
         }
     }
 
@@ -361,7 +367,7 @@ impl AnimationStyle {
             AnimationStyle::Fade
                 | AnimationStyle::ScaleFade
                 | AnimationStyle::SlideFade
-                | AnimationStyle::Fishstrap
+                | AnimationStyle::Combined
         )
     }
 }
@@ -461,8 +467,8 @@ impl Default for AnimationSettings {
     fn default() -> Self {
         Self {
             enabled: true,
-            open: AnimationStyle::Fishstrap,
-            close: AnimationStyle::Fishstrap,
+            open: AnimationStyle::Combined,
+            close: AnimationStyle::Combined,
             duration_ms: 240,
             easing: Easing::EaseOut,
             stagger: true,
@@ -951,8 +957,10 @@ mod tests {
 
     #[test]
     fn schema_seven_upgrades_legacy_border_defaults_but_keeps_custom_width() {
-        let mut legacy = OverlaySettings::default();
-        legacy.schema = 6;
+        let mut legacy = OverlaySettings {
+            schema: 6,
+            ..OverlaySettings::default()
+        };
         legacy.appearance.border_width = 1.0;
         legacy.appearance.border_opacity = 0.16;
         legacy.appearance.corner_radius = 8.0;
@@ -962,8 +970,10 @@ mod tests {
         assert_eq!(legacy.appearance.border_opacity, 0.24);
         assert_eq!(legacy.appearance.corner_radius, 10.0);
 
-        let mut custom = OverlaySettings::default();
-        custom.schema = 6;
+        let mut custom = OverlaySettings {
+            schema: 6,
+            ..OverlaySettings::default()
+        };
         custom.appearance.border_width = 3.0;
         custom.appearance.border_opacity = 0.16;
         custom.appearance.corner_radius = 8.0;
@@ -987,7 +997,7 @@ dock_visible = true
         settings.migrate();
         assert_eq!(settings.schema, SCHEMA);
         assert_eq!(settings.animation.duration_ms, 240);
-        assert_eq!(settings.animation.open, AnimationStyle::Fishstrap);
+        assert_eq!(settings.animation.open, AnimationStyle::Combined);
         assert_eq!(settings.theme.accent, "#6c93ff");
         assert_eq!(settings.dock.position, DockPosition::Bottom);
         assert_eq!(settings.appearance.font_family, "");
@@ -1037,10 +1047,10 @@ dock_visible = true
     }
 
     #[test]
-    fn fishstrap_theme_round_trips_with_its_own_palette() {
-        let theme = fishstrap::theme();
-        assert_eq!(theme.preset, ThemePreset::Fishstrap);
-        assert_eq!(ThemePreset::Fishstrap.label(), "Fishstrap");
+    fn roblox_theme_round_trips_with_its_own_palette() {
+        let theme = roblox::theme();
+        assert_eq!(theme.preset, ThemePreset::Roblox);
+        assert_eq!(ThemePreset::Roblox.label(), "Roblox");
         for (name, value) in [
             ("panel", &theme.panel),
             ("card", &theme.card),
@@ -1054,53 +1064,129 @@ dock_visible = true
             ("notification", &theme.notification),
             ("shadow", &theme.shadow),
         ] {
-            assert!(
-                valid_color(value),
-                "Fishstrap has an invalid {name}: {value}"
-            );
+            assert!(valid_color(value), "Roblox has an invalid {name}: {value}");
         }
-        assert_eq!(theme.panel, fishstrap::PANEL);
-        assert_eq!(theme.card, fishstrap::SURFACE);
-        assert_eq!(theme.accent, fishstrap::ACCENT);
-        assert!(valid_color(fishstrap::HEADER));
-        assert_ne!(fishstrap::HEADER, fishstrap::PANEL);
-        let mut settings = OverlaySettings::default();
-        settings.theme = theme.clone();
-        let path = std::env::temp_dir().join(format!(
-            "quadra-fishstrap-theme-{}.toml",
-            std::process::id()
-        ));
+        assert_eq!(theme.panel, roblox::PANEL);
+        assert_eq!(theme.card, roblox::SURFACE);
+        assert_eq!(theme.accent, roblox::ACCENT);
+        assert!(valid_color(roblox::HEADER));
+        assert_ne!(roblox::HEADER, roblox::PANEL);
+        let settings = OverlaySettings {
+            theme: theme.clone(),
+            ..OverlaySettings::default()
+        };
+        let path =
+            std::env::temp_dir().join(format!("quadra-roblox-theme-{}.toml", std::process::id()));
         settings.save_to(&path).unwrap();
         let saved = OverlaySettings::load_from(&path).unwrap();
         let _ = fs::remove_file(path);
-        assert_eq!(saved.theme.preset, ThemePreset::Fishstrap);
+        assert_eq!(saved.theme.preset, ThemePreset::Roblox);
         assert_eq!(saved.theme.panel, theme.panel);
         assert_eq!(saved.theme.accent, theme.accent);
         assert_eq!(ThemePreset::ALL.len(), 11);
-        assert!(fishstrap::is_stock(&theme));
+        assert!(roblox::is_stock(&theme));
 
         let export = OverlayThemeExport::from_settings(&saved);
         let mut imported = OverlaySettings::default();
         export.apply_to(&mut imported);
-        assert_eq!(imported.theme.preset, ThemePreset::Fishstrap);
+        assert_eq!(imported.theme.preset, ThemePreset::Roblox);
         let mut altered = export.clone();
         altered.theme.accent = "#123456".to_owned();
         altered.apply_to(&mut imported);
         assert_eq!(imported.theme.preset, ThemePreset::Custom);
-        assert!(!fishstrap::is_stock(&imported.theme));
+        assert!(!roblox::is_stock(&imported.theme));
+    }
+
+    #[test]
+    fn legacy_fishstrap_theme_and_animation_load_as_roblox_and_combined() {
+        let theme: ThemeSettings = toml::from_str("preset = \"fishstrap\"").unwrap();
+        assert_eq!(theme.preset, ThemePreset::Roblox);
+        let animation: AnimationSettings =
+            toml::from_str("open = \"fishstrap\"\nclose = \"fishstrap\"").unwrap();
+        assert_eq!(animation.open, AnimationStyle::Combined);
+        assert_eq!(animation.close, AnimationStyle::Combined);
+        assert_eq!(AnimationStyle::Combined.label(), "Combined");
+
+        let mut legacy = ThemeSettings {
+            preset: ThemePreset::Roblox,
+            panel: "#202020".to_owned(),
+            card: "#2d2d2d".to_owned(),
+            border: "#6b6b6b".to_owned(),
+            text: "#ffffff".to_owned(),
+            secondary_text: "#c7c7c7".to_owned(),
+            accent: "#3b8f6a".to_owned(),
+            button: "#323232".to_owned(),
+            button_hover: "#3e3e3e".to_owned(),
+            dock: "#181818".to_owned(),
+            notification: "#262626".to_owned(),
+            shadow: "#000000".to_owned(),
+        };
+        legacy.normalize();
+        assert_eq!(legacy.preset, ThemePreset::Roblox);
+        assert_eq!(legacy.panel, roblox::PANEL);
+        assert_eq!(legacy.accent, roblox::ACCENT);
+
+        legacy.accent = "#123456".to_owned();
+        legacy.normalize();
+        assert_eq!(legacy.preset, ThemePreset::Custom);
+        assert_eq!(legacy.accent, "#123456");
+    }
+
+    #[test]
+    fn a_legacy_overlay_file_loads_as_roblox_through_the_real_settings_path() {
+        let legacy = r##"
+schema = 7
+shortcut = "Ctrl+Alt+L"
+appearance = {}
+toast = {}
+panels = []
+dock_visible = true
+
+[theme]
+preset = "fishstrap"
+panel = "#202020"
+card = "#2d2d2d"
+border = "#6b6b6b"
+text = "#ffffff"
+secondary_text = "#c7c7c7"
+accent = "#3b8f6a"
+button = "#323232"
+button_hover = "#3e3e3e"
+dock = "#181818"
+notification = "#262626"
+shadow = "#000000"
+
+[animation]
+open = "fishstrap"
+close = "fishstrap"
+"##;
+        let path =
+            std::env::temp_dir().join(format!("quadra-legacy-overlay-{}.toml", std::process::id()));
+        fs::write(&path, legacy).unwrap();
+        let settings = OverlaySettings::load_from(&path).unwrap();
+        let _ = fs::remove_file(path);
+        assert_eq!(settings.schema, SCHEMA);
+        assert_eq!(settings.theme.preset, ThemePreset::Roblox);
+        assert_eq!(settings.theme.panel, roblox::PANEL);
+        assert_eq!(settings.theme.accent, roblox::ACCENT);
+        assert_eq!(settings.animation.open, AnimationStyle::Combined);
+        assert_eq!(settings.animation.close, AnimationStyle::Combined);
     }
 
     #[test]
     fn theme_exports_contain_no_session_or_panel_data() {
-        let mut settings = OverlaySettings::default();
-        settings.favorites = vec![42];
-        settings.shortcut = "Ctrl+Shift+O".to_owned();
+        let settings = OverlaySettings {
+            favorites: vec![42],
+            shortcut: "Ctrl+Shift+O".to_owned(),
+            theme: roblox::theme(),
+            ..OverlaySettings::default()
+        };
         let export = OverlayThemeExport::from_settings(&settings);
         let text = toml::to_string_pretty(&export).unwrap();
         assert!(!text.contains("favorites"));
         assert!(!text.contains("shortcut"));
         assert!(!text.contains("panels"));
-        assert!(text.contains("Fishstrap") || text.contains("fishstrap"));
+        assert!(text.contains("Roblox") || text.contains("roblox"));
         let read: OverlayThemeExport = toml::from_str(&text).unwrap();
         assert_eq!(read.theme.accent, settings.theme.accent);
     }

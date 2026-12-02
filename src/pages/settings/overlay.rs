@@ -938,7 +938,7 @@ impl OverlayPage {
             .push(choice_row(
                 look,
                 "Opening style",
-                "Fishstrap combined fades, scales and lifts the panels",
+                "Choose how the overlay enters and leaves the screen",
                 AnimationStyle::ALL
                     .iter()
                     .map(|style| style.label())
@@ -1218,8 +1218,8 @@ fn preset_theme(state: &AppState, preset: ThemePreset, current: &ThemeSettings) 
         theme.preset = ThemePreset::Custom;
         return theme;
     }
-    if preset == ThemePreset::Fishstrap {
-        return overlay_config::fishstrap::theme();
+    if preset == ThemePreset::Roblox {
+        return overlay_config::roblox::theme();
     }
     let Some(look) = preset_look(state, preset) else {
         return current.clone();
@@ -1240,7 +1240,7 @@ fn preset_look(state: &AppState, preset: ThemePreset) -> Option<Look> {
         ThemePreset::Paper => Theme::Paper,
         ThemePreset::Phosphor => Theme::Phosphor,
         ThemePreset::Prism => Theme::Prism,
-        ThemePreset::Fishstrap | ThemePreset::Custom => return None,
+        ThemePreset::Roblox | ThemePreset::Custom => return None,
     };
     Some(Look::for_theme(theme))
 }
@@ -1278,8 +1278,8 @@ fn mini_preview<'a>(
     appearance: &Appearance,
     look: Look,
 ) -> Element<'a, Message> {
-    if theme.preset == ThemePreset::Fishstrap {
-        return fishstrap_preview(theme, look);
+    if theme.preset == ThemePreset::Roblox {
+        return roblox_preview(theme, look);
     }
     let panel = color_of(&theme.panel, look.window);
     let card = color_of(&theme.card, look.card);
@@ -1431,22 +1431,22 @@ fn mini_preview<'a>(
         .into()
 }
 
-fn fishstrap_preview<'a>(theme: &ThemeSettings, look: Look) -> Element<'a, Message> {
-    use overlay_config::fishstrap;
+fn roblox_preview<'a>(theme: &ThemeSettings, look: Look) -> Element<'a, Message> {
+    use overlay_config::roblox;
 
     let panel = color_of(&theme.panel, look.window);
     let card = color_of(&theme.card, look.card);
-    let header = color_of(fishstrap::HEADER, panel);
-    let elevated = color_of(fishstrap::ELEVATED, card);
+    let header = color_of(roblox::HEADER, panel);
+    let elevated = color_of(roblox::ELEVATED, card);
     let border = color_of(&theme.border, look.border);
     let text_color = color_of(&theme.text, look.text);
     let secondary = color_of(&theme.secondary_text, look.dimmed);
-    let disabled = color_of(fishstrap::TEXT_DISABLED, secondary);
+    let disabled = color_of(roblox::TEXT_DISABLED, secondary);
     let accent = color_of(&theme.accent, look.accent);
     let dock = color_of(&theme.dock, look.dialog);
     let shadow = color_of(&theme.shadow, Color::BLACK);
-    let radius = fishstrap::CORNER_RADIUS * 0.7;
-    let border_width = fishstrap::BORDER_WIDTH;
+    let radius = roblox::CORNER_RADIUS * 0.7;
+    let border_width = roblox::BORDER_WIDTH;
     let line = |width: f32, color: Color| {
         container(Space::new().width(width).height(3.0)).style(move |_| container::Style {
             background: Some(Background::Color(color)),
@@ -1488,8 +1488,8 @@ fn fishstrap_preview<'a>(theme: &ThemeSettings, look: Look) -> Element<'a, Messa
                 6.0
             ),
         ]
-        .spacing(fishstrap::SPACING * 0.75)
-        .padding(fishstrap::SPACING * 0.75),
+        .spacing(roblox::SPACING * 0.75)
+        .padding(roblox::SPACING * 0.75),
     )
     .width(32.0)
     .height(Length::Fill)
@@ -1545,8 +1545,8 @@ fn fishstrap_preview<'a>(theme: &ThemeSettings, look: Look) -> Element<'a, Messa
                     }
                 }),
             ]
-            .spacing(fishstrap::SPACING * 0.625)
-            .padding(fishstrap::SPACING),
+            .spacing(roblox::SPACING * 0.625)
+            .padding(roblox::SPACING),
         )
         .width(Length::Fill)
         .height(Length::Fill)
@@ -1559,15 +1559,15 @@ fn fishstrap_preview<'a>(theme: &ThemeSettings, look: Look) -> Element<'a, Messa
             },
             shadow: Shadow {
                 color: Color { a: 0.32, ..shadow },
-                offset: Vector::new(0.0, fishstrap::ELEVATION),
-                blur_radius: fishstrap::ELEVATION * 3.0,
+                offset: Vector::new(0.0, roblox::ELEVATION),
+                blur_radius: roblox::ELEVATION * 3.0,
             },
             ..container::Style::default()
         }),
         row![
             container(line(24.0, secondary))
                 .width(Length::Fill)
-                .padding(fishstrap::SPACING * 0.75)
+                .padding(roblox::SPACING * 0.75)
                 .style(move |_| container::Style {
                     background: Some(Background::Color(elevated)),
                     border: Border {
@@ -1579,7 +1579,7 @@ fn fishstrap_preview<'a>(theme: &ThemeSettings, look: Look) -> Element<'a, Messa
                 }),
             container(line(24.0, secondary))
                 .width(Length::Fill)
-                .padding(fishstrap::SPACING * 0.75)
+                .padding(roblox::SPACING * 0.75)
                 .style(move |_| container::Style {
                     background: Some(Background::Color(elevated)),
                     border: Border {
@@ -1590,16 +1590,16 @@ fn fishstrap_preview<'a>(theme: &ThemeSettings, look: Look) -> Element<'a, Messa
                     ..container::Style::default()
                 }),
         ]
-        .spacing(fishstrap::SPACING * 0.625)
+        .spacing(roblox::SPACING * 0.625)
         .height(20.0),
     ]
-    .spacing(fishstrap::SPACING * 0.625)
+    .spacing(roblox::SPACING * 0.625)
     .height(Length::Fill);
     container(
         column![
             title,
             row![nav, content]
-                .spacing(fishstrap::SPACING * 0.75)
+                .spacing(roblox::SPACING * 0.75)
                 .height(Length::Fill),
             container(
                 row![
@@ -1622,8 +1622,8 @@ fn fishstrap_preview<'a>(theme: &ThemeSettings, look: Look) -> Element<'a, Messa
                 ..container::Style::default()
             }),
         ]
-        .spacing(fishstrap::SPACING * 0.5)
-        .padding(fishstrap::SPACING * 0.75),
+        .spacing(roblox::SPACING * 0.5)
+        .padding(roblox::SPACING * 0.75),
     )
     .width(Length::Fill)
     .height(Length::Fill)
@@ -1651,24 +1651,57 @@ fn live_preview<'a>(settings: &'a OverlaySettings, look: Look) -> Element<'a, Me
     let hover_strength = settings.animation.hover_intensity.clamp(0.0, 1.5);
     let dock_icon = settings.dock.icon_size / 28.0;
     let dock_gap = settings.dock.spacing;
+    let roblox = theme.preset == ThemePreset::Roblox;
     let panel = color_of(&theme.panel, look.window);
     let card = color_of(&theme.card, look.card);
     let border = color_of(&theme.border, look.border);
     let text_color = color_of(&theme.text, look.text);
     let secondary = color_of(&theme.secondary_text, look.dimmed);
+    let header = roblox.then(|| color_of(overlay_config::roblox::HEADER, panel));
+    let disabled = if roblox {
+        color_of(overlay_config::roblox::TEXT_DISABLED, secondary)
+    } else {
+        secondary
+    };
     let accent = color_of(&theme.accent, look.accent);
-    let button_color = color_of(&theme.button, look.raised);
+    let button_color = if roblox {
+        color_of(overlay_config::roblox::ELEVATED, look.raised)
+    } else {
+        color_of(&theme.button, look.raised)
+    };
     let dock_color = color_of(&theme.dock, look.dialog);
     let notification = color_of(&theme.notification, look.dialog);
     let radius = appearance.corner_radius;
+    let card_header = move |title: &'static str,
+                            detail: &'static str,
+                            detail_color: Color|
+          -> Element<'a, Message> {
+        let content = row![
+            text(title).font(font).size(11.0).color(text_color),
+            Space::new().width(Length::Fill),
+            text(detail).font(font).size(8.0).color(detail_color),
+        ]
+        .width(Length::Fill);
+        match header {
+            Some(header) => container(content)
+                .width(Length::Fill)
+                .padding([4, 7])
+                .style(move |_: &iced::Theme| container::Style {
+                    background: Some(Background::Color(header)),
+                    border: Border {
+                        radius: 4.0.into(),
+                        ..Border::default()
+                    },
+                    ..container::Style::default()
+                })
+                .into(),
+            None => content.into(),
+        }
+    };
     let panel_card = move || {
         container(
             column![
-                row![
-                    text("Servers").font(font).size(11.0).color(text_color),
-                    Space::new().width(Length::Fill),
-                    text("LIVE").font(font).size(8.0).color(accent),
-                ],
+                card_header("Servers", "LIVE", accent),
                 row![
                     container(Space::new().width(24.0).height(24.0)).style(move |_| {
                         container::Style {
@@ -1739,11 +1772,7 @@ fn live_preview<'a>(settings: &'a OverlaySettings, look: Look) -> Element<'a, Me
     let first = panel_card();
     let second = container(
         column![
-            row![
-                text("Games").font(font).size(11.0).color(text_color),
-                Space::new().width(Length::Fill),
-                text("Favourites").font(font).size(8.0).color(secondary),
-            ],
+            card_header("Games", "Favourites", secondary),
             row![
                 button(text("Play").font(font).size(9.0).color(text_color))
                     .padding([4, 9])
@@ -1896,7 +1925,7 @@ fn live_preview<'a>(settings: &'a OverlaySettings, look: Look) -> Element<'a, Me
                 hover_strength,
                 font,
                 text_color,
-                secondary,
+                disabled,
                 border,
             ),
             hover_chip(
@@ -1905,7 +1934,7 @@ fn live_preview<'a>(settings: &'a OverlaySettings, look: Look) -> Element<'a, Me
                 hover_strength,
                 font,
                 text_color,
-                secondary,
+                disabled,
                 border,
             ),
             hover_chip(
@@ -1914,7 +1943,7 @@ fn live_preview<'a>(settings: &'a OverlaySettings, look: Look) -> Element<'a, Me
                 hover_strength,
                 font,
                 text_color,
-                secondary,
+                disabled,
                 border,
             ),
         ]
@@ -2236,10 +2265,10 @@ mod tests {
         let state = AppState::default();
         assert_eq!(ThemePreset::ALL.len(), Theme::ALL.len() + 3);
         assert!(ThemePreset::ALL.contains(&ThemePreset::FollowQuadra));
-        assert!(ThemePreset::ALL.contains(&ThemePreset::Fishstrap));
+        assert!(ThemePreset::ALL.contains(&ThemePreset::Roblox));
         assert!(ThemePreset::ALL.contains(&ThemePreset::Custom));
         assert!(preset_look(&state, ThemePreset::FollowQuadra).is_some());
-        assert!(preset_look(&state, ThemePreset::Fishstrap).is_none());
+        assert!(preset_look(&state, ThemePreset::Roblox).is_none());
         assert!(preset_look(&state, ThemePreset::Custom).is_none());
         let mut panels = std::collections::HashSet::new();
         for theme in Theme::ALL {
@@ -2292,12 +2321,12 @@ mod tests {
     }
 
     #[test]
-    fn fishstrap_is_a_readable_distinct_overlay_palette() {
-        let theme = overlay_config::fishstrap::theme();
-        assert_eq!(theme.preset, ThemePreset::Fishstrap);
-        assert_eq!(theme.panel, overlay_config::fishstrap::PANEL);
-        assert_eq!(theme.card, overlay_config::fishstrap::SURFACE);
-        assert_eq!(theme.accent, overlay_config::fishstrap::ACCENT);
+    fn roblox_is_a_readable_distinct_overlay_palette() {
+        let theme = overlay_config::roblox::theme();
+        assert_eq!(theme.preset, ThemePreset::Roblox);
+        assert_eq!(theme.panel, overlay_config::roblox::PANEL);
+        assert_eq!(theme.card, overlay_config::roblox::SURFACE);
+        assert_eq!(theme.accent, overlay_config::roblox::ACCENT);
         assert_ne!(theme.panel, ThemeSettings::default().panel);
         assert_ne!(theme.card, ThemeSettings::default().card);
         assert_ne!(theme.accent, ThemeSettings::default().accent);
@@ -2316,7 +2345,7 @@ mod tests {
         ] {
             assert!(
                 overlay_config::valid_color(color),
-                "invalid Fishstrap color: {color}"
+                "invalid Roblox color: {color}"
             );
         }
         let panel = parse_color(&theme.panel).unwrap();
@@ -2328,26 +2357,26 @@ mod tests {
     }
 
     #[test]
-    fn switching_themes_keeps_appearance_preferences_and_restores_fishstrap() {
+    fn switching_themes_keeps_appearance_preferences_and_restores_roblox() {
         let state = AppState::default();
         let mut page = OverlayPage::default();
         page.draft.appearance.corner_radius = 14.0;
         page.draft.appearance.border_width = 3.0;
-        let _ = page.update(&state, OverlayMessage::Preset(ThemePreset::Fishstrap));
-        assert_eq!(page.draft.theme.preset, ThemePreset::Fishstrap);
-        assert_eq!(page.draft.theme.accent, overlay_config::fishstrap::ACCENT);
+        let _ = page.update(&state, OverlayMessage::Preset(ThemePreset::Roblox));
+        assert_eq!(page.draft.theme.preset, ThemePreset::Roblox);
+        assert_eq!(page.draft.theme.accent, overlay_config::roblox::ACCENT);
         assert_eq!(page.draft.appearance.corner_radius, 14.0);
         assert_eq!(page.draft.appearance.border_width, 3.0);
-        let fishstrap = page.draft.theme.clone();
+        let roblox = page.draft.theme.clone();
         let _ = page.update(&state, OverlayMessage::Preset(ThemePreset::Dark));
         assert_eq!(page.draft.theme.preset, ThemePreset::Dark);
-        assert_ne!(page.draft.theme.accent, fishstrap.accent);
+        assert_ne!(page.draft.theme.accent, roblox.accent);
         assert_eq!(page.draft.appearance.corner_radius, 14.0);
         assert_eq!(page.draft.appearance.border_width, 3.0);
-        let _ = page.update(&state, OverlayMessage::Preset(ThemePreset::Fishstrap));
-        assert_eq!(page.draft.theme.preset, ThemePreset::Fishstrap);
-        assert_eq!(page.draft.theme.panel, fishstrap.panel);
-        assert_eq!(page.draft.theme.accent, fishstrap.accent);
+        let _ = page.update(&state, OverlayMessage::Preset(ThemePreset::Roblox));
+        assert_eq!(page.draft.theme.preset, ThemePreset::Roblox);
+        assert_eq!(page.draft.theme.panel, roblox.panel);
+        assert_eq!(page.draft.theme.accent, roblox.accent);
         assert_eq!(page.draft.appearance.corner_radius, 14.0);
         assert_eq!(page.draft.appearance.border_width, 3.0);
     }

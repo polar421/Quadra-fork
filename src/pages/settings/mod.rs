@@ -9,7 +9,6 @@ mod custom_flags;
 mod diagnostics;
 mod discord_access;
 mod environment_variables;
-mod extensions;
 mod fast_flags;
 mod general;
 mod health;
@@ -17,6 +16,7 @@ mod integration;
 mod launch_wrapper;
 mod mangohud;
 mod mods;
+mod navigation;
 mod network;
 mod overlay;
 mod privacy;
@@ -32,36 +32,28 @@ mod vr_access;
 
 use crate::backend::{self, Handler, Shortcut};
 use crate::components::file_dialog;
-use crate::components::icon::{self, Symbol};
-use crate::components::layout;
-use crate::components::preferences::{
-    MAXIMUM_CONTENT_WIDTH, caption, heading, page, page_in, searching,
-};
+use crate::components::preferences::{caption, heading, page_in, searching};
 use crate::components::scene_backdrop::Scene;
 use crate::components::style::{self, Look};
 use crate::components::theme_backdrop::chosen_scene;
 use crate::quadra::Message;
-use crate::state::{AppState, Client, Layout, QUADRA_PREFIX};
+use crate::state::{AppState, Client, QUADRA_PREFIX};
 use crate::utils::is_running_in_flatpak;
 use bound_rows::keep_named_choice_valid;
 use custom_flags::CustomFlags;
 use environment_variables::EnvironmentVariableRows;
-use iced::widget::{
-    button, column, container, responsive, row, scrollable, space, text, text_input,
-};
+use iced::widget::{column, container, responsive, row, scrollable};
 use iced::{Element, Length, Task};
+use navigation::{SEARCH_WIDTH, navigation, search_field, tab_strip};
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
 
 pub use custom_flags::{EXPORT_FILE_NAME, export_dialog, import_flags, save_exported};
 
-pub const SEARCH_WIDTH: f32 = 200.0;
-const TAB_SPACING: f32 = 4.0;
-const TAB_HORIZONTAL_PADDING: f32 = 20.0;
-const TAB_GLYPH_RATIO: f32 = 0.62;
-const HEADER_INSET: f32 = 38.0;
-const SEARCH_FIELD: &str = "settings-search";
+const NAV_WIDTH: f32 = 208.0;
+const CONTENT_WIDTH: f32 = 760.0;
+const SIDEBAR_BREAKPOINT: f32 = 700.0;
 const SCROLLER: &str = "settings-scroller";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -74,12 +66,23 @@ pub enum Tab {
     Integration,
     Health,
     Backups,
-    Extensions,
     Diagnostics,
     Advanced,
 }
 
 impl Tab {
+    pub const ALL: [Self; 9] = [
+        Self::General,
+        Self::Mods,
+        Self::Vr,
+        Self::Overlay,
+        Self::Integration,
+        Self::Health,
+        Self::Backups,
+        Self::Diagnostics,
+        Self::Advanced,
+    ];
+
     fn title(self) -> &'static str {
         match self {
             Self::General => "General",
@@ -89,7 +92,6 @@ impl Tab {
             Self::Integration => "Integration",
             Self::Health => "Health",
             Self::Backups => "Backups",
-            Self::Extensions => "Extensions",
             Self::Diagnostics => "Diagnostics",
             Self::Advanced => "Advanced",
         }
@@ -103,7 +105,6 @@ impl Tab {
             Self::Integration => !is_running_in_flatpak(),
             Self::Health => true,
             Self::Backups => true,
-            Self::Extensions => true,
             Self::Diagnostics => true,
             Self::Advanced => state.advanced_settings_visible(),
         }
@@ -126,7 +127,6 @@ pub enum SettingsMessage {
     Mods(mods::ModsPageMessage),
     Health(health::HealthMessage),
     Backups(backups::BackupsMessage),
-    Extensions(extensions::ExtensionsMessage),
     ToggleShortcut(Shortcut),
     ToggleHandler(Handler, bool),
     Studio(theme_studio::StudioMessage),
@@ -157,7 +157,6 @@ pub enum SettingsMessage {
     ExportBackgroundProfilesPicked(Option<PathBuf>),
     ImportBackgroundProfiles,
     ImportBackgroundProfilesPicked(Option<PathBuf>),
-    ChooseLayout(Layout),
     Overlay(overlay::OverlayMessage),
     Diagnostics(diagnostics::DiagnosticsMessage),
     OverlaySyncTick,
@@ -175,7 +174,6 @@ pub struct Settings {
     cleared_cache_bytes: Rc<Cell<Option<u64>>>,
     mods: mods::ModsPage,
     backups: backups::BackupsPage,
-    extensions: extensions::ExtensionsPage,
     added_shortcuts: Vec<Shortcut>,
     enabled_handlers: Vec<Handler>,
     butter_access_command: Option<String>,
@@ -202,7 +200,6 @@ impl Settings {
             cleared_cache_bytes: Rc::default(),
             mods: mods::ModsPage::default(),
             backups: backups::BackupsPage::default(),
-            extensions: extensions::ExtensionsPage::default(),
             added_shortcuts: Vec::new(),
             enabled_handlers: Vec::new(),
             butter_access_command: backend::missing_butter_access(),
@@ -245,7 +242,6 @@ impl Settings {
                     Tab::Vr => backend::refresh_vr_report(state),
                     Tab::Health => backend::refresh_health(state),
                     Tab::Backups => backend::refresh_backups(state),
-                    Tab::Extensions => backend::refresh_extensions(state),
                     Tab::Diagnostics => self.diagnostics.opened(),
                     Tab::General | Tab::Advanced => {}
                 }
@@ -317,7 +313,6 @@ impl Settings {
                 }
             }
             SettingsMessage::RemoveFont(family) => backend::remove_font(state, &family),
-            SettingsMessage::ChooseLayout(layout) => state.set_layout(layout),
             SettingsMessage::Studio(message) => return self.studio.update(state, message),
             SettingsMessage::Diagnostics(message) => {
                 return self.diagnostics.update(state, message);
@@ -436,9 +431,6 @@ impl Settings {
             SettingsMessage::Backups(message) => {
                 return backups::update(&mut self.backups, state, message);
             }
-            SettingsMessage::Extensions(message) => {
-                return extensions::update(&mut self.extensions, state, message);
-            }
             SettingsMessage::ToggleShortcut(shortcut) => {
                 if backend::has_shortcut(shortcut) {
                     backend::remove_shortcut(state, shortcut);
@@ -488,74 +480,75 @@ impl Settings {
     fn view_at<'a>(&'a self, width: f32, state: &AppState, look: Look) -> Element<'a, Message> {
         let shown_tab = self.shown_tab(state);
         let is_searching = !self.search.trim().is_empty();
-        let shown_tabs: Vec<Tab> = [
-            Tab::General,
-            Tab::Mods,
-            Tab::Vr,
-            Tab::Overlay,
-            Tab::Integration,
-            Tab::Health,
-            Tab::Backups,
-            Tab::Extensions,
-            Tab::Diagnostics,
-            Tab::Advanced,
-        ]
-        .into_iter()
-        .filter(|tab| tab.is_shown(state))
-        .collect();
-        if state.layout() != Layout::Quadra {
-            return self.layout_view_at(width, state, look, shown_tab, is_searching, &shown_tabs);
-        }
-        let available = (width.min(MAXIMUM_CONTENT_WIDTH) - HEADER_INSET).max(160.0);
-        let rows = column(
-            tab_rows(&shown_tabs, look, available)
-                .iter()
-                .map(|row_tabs| {
-                    row(row_tabs.iter().map(|&tab| {
-                        button(text(tab.title()).font(look.font).size(look.sized(13.0)))
-                            .padding([5, 10])
-                            .style(style::tab(look, tab == shown_tab && !is_searching))
-                            .on_press(Message::Settings(SettingsMessage::ShowTab(tab)))
-                            .into()
-                    }))
-                    .spacing(TAB_SPACING)
-                    .into()
-                }),
-        )
-        .spacing(TAB_SPACING);
-        let tabs: Element<'a, Message> = container(rows).padding(3).style(style::card(look)).into();
-        let search = text_input("Search settings", &self.search)
-            .id(SEARCH_FIELD)
-            .font(look.font)
-            .size(look.sized(13.0))
-            .padding([6, 12])
-            .width(Length::Fixed(SEARCH_WIDTH))
-            .style(style::input(look, true))
-            .on_input(|query| Message::Settings(SettingsMessage::Search(query)));
-        let header: Element<'a, Message> = column![
-            tabs,
-            row![space::horizontal(), search].align_y(iced::Alignment::Center),
-        ]
-        .spacing(8)
-        .into();
-        let header = container(
-            container(header)
-                .max_width(MAXIMUM_CONTENT_WIDTH)
-                .padding(iced::padding::top(12).left(16).right(16)),
-        )
-        .center_x(Length::Fill);
-
+        let shown_tabs: Vec<Tab> = Tab::ALL
+            .into_iter()
+            .filter(|tab| tab.is_shown(state))
+            .collect();
         let sections = self.visible_sections(state, look, shown_tab, &shown_tabs, is_searching);
 
+        if width >= SIDEBAR_BREAKPOINT {
+            return row![
+                container(
+                    scrollable(navigation(look, &shown_tabs, shown_tab, is_searching))
+                        .width(Length::Fill)
+                        .height(Length::Fill)
+                        .style(style::scrollbar(look)),
+                )
+                .width(Length::Fixed(NAV_WIDTH))
+                .height(Length::Fill)
+                .padding(iced::padding::top(14).left(16).right(8).bottom(16)),
+                column![
+                    container(search_field(
+                        &self.search,
+                        look,
+                        Length::Fixed(SEARCH_WIDTH)
+                    ))
+                    .width(Length::Fill)
+                    .padding(iced::padding::top(10).left(8).right(16)),
+                    scrollable(page_in(CONTENT_WIDTH, sections))
+                        .id(SCROLLER)
+                        .width(Length::Fill)
+                        .height(Length::Fill)
+                        .style(style::scrollbar(look)),
+                ]
+                .width(Length::Fill)
+                .height(Length::Fill),
+            ]
+            .height(Length::Fill)
+            .into();
+        }
+
         column![
-            header,
-            scrollable(page(sections))
+            container(search_field(&self.search, look, Length::Fill))
+                .padding(iced::padding::top(8).left(12).right(12)),
+            container(tab_strip(&shown_tabs, shown_tab, is_searching, look, width))
+                .padding(iced::padding::top(4).left(10).right(10)),
+            scrollable(page_in(CONTENT_WIDTH, sections))
                 .id(SCROLLER)
                 .width(Length::Fill)
                 .height(Length::Fill)
-                .style(style::scrollbar(look))
+                .style(style::scrollbar(look)),
         ]
         .into()
+    }
+
+    fn sections_of<'a>(
+        &'a self,
+        tab: Tab,
+        state: &AppState,
+        look: Look,
+    ) -> Vec<Element<'a, Message>> {
+        match tab {
+            Tab::General => general::general_section(self, state, look),
+            Tab::Mods => mods::mods_section(self, state, look),
+            Tab::Vr => vr::vr_section(state, look),
+            Tab::Overlay => self.overlay.sections(state, look),
+            Tab::Integration => integration::integration_section(self, look),
+            Tab::Health => health::health_section(state, look),
+            Tab::Backups => backups::backups_section(&self.backups, state, look),
+            Tab::Diagnostics => diagnostics::diagnostics_section(&self.diagnostics, state, look),
+            Tab::Advanced => advanced::advanced_section(self, state, look),
+        }
     }
 }
 
@@ -591,131 +584,6 @@ impl Settings {
             matches
         } else {
             self.sections_of(shown_tab, state, look)
-        }
-    }
-
-    fn layout_view_at<'a>(
-        &'a self,
-        width: f32,
-        state: &AppState,
-        look: Look,
-        shown_tab: Tab,
-        is_searching: bool,
-        shown_tabs: &[Tab],
-    ) -> Element<'a, Message> {
-        let sections = self.visible_sections(state, look, shown_tab, shown_tabs, is_searching);
-
-        let search = text_input("Search settings", &self.search)
-            .id(SEARCH_FIELD)
-            .font(look.font)
-            .size(look.sized(13.0))
-            .padding([6, 12])
-            .width(Length::Fill)
-            .style(style::input(look, true))
-            .on_input(|query| Message::Settings(SettingsMessage::Search(query)));
-
-        let navigation: Element<'a, Message> = if width >= 700.0 {
-            let mut items = column![caption(look, "SETTINGS").size(look.sized(10.0))].spacing(3);
-            for &tab in shown_tabs {
-                let selected = tab == shown_tab && !is_searching;
-                items = items.push(
-                    button(
-                        row![
-                            text(tab.title()).font(look.font).size(look.sized(13.0)),
-                            space::horizontal(),
-                            selected.then(|| icon::tinted(Symbol::Check, look.selected_text())),
-                        ]
-                        .align_y(iced::Alignment::Center),
-                    )
-                    .padding([8, 10])
-                    .width(Length::Fill)
-                    .style(style::tab(look, selected))
-                    .on_press(Message::Settings(SettingsMessage::ShowTab(tab))),
-                );
-            }
-            container(items)
-                .padding(8)
-                .width(Length::Fixed(190.0))
-                .style(style::card(look))
-                .into()
-        } else {
-            let available = (width - 52.0).max(160.0);
-            let tabs = column(
-                tab_rows(shown_tabs, look, available)
-                    .iter()
-                    .map(|row_tabs| {
-                        row(row_tabs.iter().map(|&tab| {
-                            let selected = tab == shown_tab && !is_searching;
-                            button(
-                                row![
-                                    text(tab.title()).font(look.font).size(look.sized(12.0)),
-                                    selected.then(|| {
-                                        icon::tinted(Symbol::Check, look.selected_text())
-                                    }),
-                                ]
-                                .spacing(4)
-                                .align_y(iced::Alignment::Center),
-                            )
-                            .padding([5, 9])
-                            .style(style::tab(look, selected))
-                            .on_press(Message::Settings(SettingsMessage::ShowTab(tab)))
-                            .into()
-                        }))
-                        .spacing(TAB_SPACING)
-                        .into()
-                    }),
-            )
-            .spacing(TAB_SPACING);
-            container(tabs)
-                .padding(3)
-                .width(Length::Fill)
-                .style(style::card(look))
-                .into()
-        };
-
-        let content = scrollable(page_in(layout::content_width(state.layout()), sections))
-            .id(SCROLLER)
-            .width(Length::Fill)
-            .height(Length::Fill)
-            .style(style::scrollbar(look));
-
-        if width >= 700.0 {
-            column![
-                container(search)
-                    .padding(iced::padding::top(12).left(16).right(16))
-                    .max_width(layout::content_width(state.layout())),
-                row![navigation, content]
-                    .spacing(14)
-                    .padding(iced::padding::right(16)),
-            ]
-            .into()
-        } else {
-            column![
-                container(navigation).padding(iced::padding::top(8).left(10).right(10)),
-                container(search).padding(iced::padding::top(8).left(16).right(16)),
-                content,
-            ]
-            .into()
-        }
-    }
-
-    fn sections_of<'a>(
-        &'a self,
-        tab: Tab,
-        state: &AppState,
-        look: Look,
-    ) -> Vec<Element<'a, Message>> {
-        match tab {
-            Tab::General => general::general_section(self, state, look),
-            Tab::Mods => mods::mods_section(self, state, look),
-            Tab::Vr => vr::vr_section(state, look),
-            Tab::Overlay => self.overlay.sections(state, look),
-            Tab::Integration => integration::integration_section(self, look),
-            Tab::Health => health::health_section(state, look),
-            Tab::Backups => backups::backups_section(&self.backups, state, look),
-            Tab::Extensions => extensions::extensions_section(state, look),
-            Tab::Diagnostics => diagnostics::diagnostics_section(&self.diagnostics, state, look),
-            Tab::Advanced => advanced::advanced_section(self, state, look),
         }
     }
 }
@@ -759,107 +627,20 @@ fn is_quadra_prefix(state: &AppState) -> bool {
     state.prefix() == QUADRA_PREFIX
 }
 
-fn tab_width(tab: Tab, look: Look) -> f32 {
-    let size = look.sized(13.0);
-    tab.title().chars().count() as f32 * size * TAB_GLYPH_RATIO + TAB_HORIZONTAL_PADDING
-}
-
-fn tab_rows(tabs: &[Tab], look: Look, available: f32) -> Vec<Vec<Tab>> {
-    let mut rows: Vec<Vec<Tab>> = Vec::new();
-    let mut current: Vec<Tab> = Vec::new();
-    let mut used = 0.0;
-    for &tab in tabs {
-        let width = tab_width(tab, look);
-        let needed = if current.is_empty() {
-            width
-        } else {
-            TAB_SPACING + width
-        };
-        let limit = available.max(width);
-        if !current.is_empty() && used + needed > limit {
-            rows.push(std::mem::take(&mut current));
-            used = width;
-        } else {
-            used += needed;
-        }
-        current.push(tab);
-    }
-    if !current.is_empty() {
-        rows.push(current);
-    }
-    rows
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::state::Theme;
 
-    fn all_tabs() -> Vec<Tab> {
-        vec![
-            Tab::General,
-            Tab::Mods,
-            Tab::Vr,
-            Tab::Overlay,
-            Tab::Integration,
-            Tab::Health,
-            Tab::Backups,
-            Tab::Extensions,
-            Tab::Diagnostics,
-            Tab::Advanced,
-        ]
-    }
-
     #[test]
-    fn tab_strip_wraps_instead_of_clipping_at_360_px() {
-        let look = Look::for_theme(Theme::GridDark);
-        let available = 360.0 - HEADER_INSET;
-        let rows = tab_rows(&all_tabs(), look, available);
-        assert!(rows.len() > 1, "the strip has to wrap at 360 px");
-        let mut seen = Vec::new();
-        for row_tabs in &rows {
-            let used: f32 = row_tabs
-                .iter()
-                .map(|&tab| tab_width(tab, look))
-                .sum::<f32>()
-                + TAB_SPACING * row_tabs.len().saturating_sub(1) as f32;
-            assert!(used <= available + 0.01, "row is too wide: {used}");
-            seen.extend(row_tabs.iter().copied());
-        }
-        assert_eq!(seen, all_tabs());
-    }
-
-    #[test]
-    fn tab_strip_wraps_within_the_settings_content_width() {
-        let look = Look::for_theme(Theme::GridDark);
-        let available = (MAXIMUM_CONTENT_WIDTH - HEADER_INSET).max(160.0);
-        let rows = tab_rows(&all_tabs(), look, available);
-        assert!(rows.len() > 1, "ten tabs cannot fit the content width");
-        let mut seen = Vec::new();
-        for row_tabs in &rows {
-            let used: f32 = row_tabs
-                .iter()
-                .map(|&tab| tab_width(tab, look))
-                .sum::<f32>()
-                + TAB_SPACING * row_tabs.len().saturating_sub(1) as f32;
-            assert!(used <= available + 0.01, "row is too wide: {used}");
-            seen.extend(row_tabs.iter().copied());
-        }
-        assert_eq!(seen, all_tabs());
-    }
-
-    #[test]
-    fn every_settings_tab_builds_in_every_layout_and_width() {
+    fn every_settings_tab_builds_at_every_width() {
         let state = AppState::default();
         let look = Look::for_theme(Theme::GridDark);
         let mut settings = Settings::new(&state);
-        for tab in all_tabs() {
+        for tab in Tab::ALL {
             settings.tab = tab;
-            for layout in Layout::ALL {
-                state.set_layout(layout);
-                for width in [360.0, 800.0, 1100.0] {
-                    let _ = settings.view_at(width, &state, look);
-                }
+            for width in [360.0, 800.0, 1100.0] {
+                let _ = settings.view_at(width, &state, look);
             }
         }
     }

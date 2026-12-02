@@ -68,6 +68,21 @@ pub fn preview() -> Result<&'static str, String> {
     Ok("preview")
 }
 
+pub(super) fn refresh_kwin_script_if_installed() {
+    let Some(directory) = dirs::data_dir().map(|directory| {
+        directory
+            .join("kwin")
+            .join("scripts")
+            .join("quadra-overlay")
+    }) else {
+        return;
+    };
+    if !directory.join("metadata.json").is_file() {
+        return;
+    }
+    let _ = install_kwin_script();
+}
+
 /// Installs the KWin helper through the overlay binary so the app and overlay
 /// share one script generator. The overlay reads its saved shortcut and
 /// display settings before writing the script.

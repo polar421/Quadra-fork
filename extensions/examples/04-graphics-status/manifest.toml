@@ -1,9 +1,0 @@
-id = "org.quadra.examples.graphics-status"
-name = "Graphics Status"
-description = "Logs the selected renderer and whether Vulkan, OpenGL and Zink were detected."
-author = "Quadra examples"
-version = "1.0.0"
-api = 1
-entry = ["python3", "main.py"]
-permissions = ["app.read", "graphics.read", "logs.write"]
-subscriptions = ["app.ready", "graphics.renderer_changed"]

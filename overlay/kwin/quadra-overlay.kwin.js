@@ -3,6 +3,7 @@
 // panel window above other applications, and binds the toggle shortcut.
 
 const APP_ID = "org.quadrahq.QuadraOverlay";
+const MAIN_APP_ID = "org.quadrahq.Quadra";
 const PANEL_PREFIX = APP_ID + ".";
 const NOTIFICATION_ID = APP_ID + ".notifications";
 const SHORTCUT = "Ctrl+Alt+L";
@@ -29,6 +30,16 @@ function targetScreen() {
 
 function classOf(client) {
     return String(client.resourceClass || "");
+}
+
+function releaseMainWindow(client) {
+    if (classOf(client) !== MAIN_APP_ID) {
+        return false;
+    }
+    client.keepAbove = false;
+    client.skipTaskbar = false;
+    client.skipSwitcher = false;
+    return true;
 }
 
 function panelId(client) {
@@ -173,6 +184,9 @@ function toggle() {
 }
 
 function apply(client) {
+    if (releaseMainWindow(client)) {
+        return;
+    }
     if (!applyPanel(client) && !applyNotification(client)) {
         pin(client);
     }

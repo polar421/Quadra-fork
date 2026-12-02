@@ -69,10 +69,10 @@ pub fn general_section<'a>(
     );
 
     let mut sections = vec![
-        theme_studio::studio_group(settings, state, look),
+        quadra_group.into(),
         appearance_group(state, look),
         background_group(settings, state, look),
-        quadra_group.into(),
+        theme_studio::studio_group(settings, state, look),
         discord_group.into(),
     ];
     sections.extend(runtime_section(settings, state, look));

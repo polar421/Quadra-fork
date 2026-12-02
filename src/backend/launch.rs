@@ -1,4 +1,3 @@
-use super::extensions::{self, ExtensionEvent};
 use super::graphics;
 use super::launch_request::StudioTarget;
 use super::runners::Runner;
@@ -150,28 +149,9 @@ fn run(
     end_when_quadra_ends(&mut command);
     let started_at = Instant::now();
 
-    extensions::fire(
-        state,
-        match client {
-            Client::Player => ExtensionEvent::RobloxLaunchStarted,
-            Client::Studio => ExtensionEvent::StudioLaunchStarted,
-        },
-        serde_json::json!({"client": client_label(client)}),
-    );
     let mut child = match command.spawn() {
         Ok(child) => child,
         Err(error) => {
-            extensions::fire(
-                state,
-                match client {
-                    Client::Player => ExtensionEvent::RobloxLaunchFailed,
-                    Client::Studio => ExtensionEvent::StudioLaunchFailed,
-                },
-                serde_json::json!({
-                    "client": client_label(client),
-                    "error": error.to_string(),
-                }),
-            );
             return Err(error)
                 .with_context(|| format!("Couldn't start {}", command.get_program().display()));
         }
@@ -184,14 +164,6 @@ fn run(
     state.set_roblox_graphics_started(false);
     state.set_running_client(client);
     state.set_running(true);
-    extensions::fire(
-        state,
-        match client {
-            Client::Player => ExtensionEvent::RobloxRunning,
-            Client::Studio => ExtensionEvent::StudioLaunched,
-        },
-        serde_json::json!({"client": client_label(client), "process_id": child.id()}),
-    );
 
     let roblox_exited = Arc::new(AtomicBool::new(false));
     live_log::follow(state, log_reader, roblox_exited.clone());
@@ -228,29 +200,10 @@ fn run(
         state.set_stopping(false);
         state.set_running(false);
         state.set_roblox_graphics_started(false);
-        extensions::fire(
-            &state,
-            match client {
-                Client::Player => ExtensionEvent::RobloxClosed,
-                Client::Studio => ExtensionEvent::StudioClosed,
-            },
-            serde_json::json!({
-                "client": client_label(client),
-                "crashed": crashed,
-                "seconds": started_at.elapsed().as_secs(),
-            }),
-        );
         super::refresh(&state);
     });
 
     Ok(())
-}
-
-fn client_label(client: Client) -> &'static str {
-    match client {
-        Client::Player => "player",
-        Client::Studio => "studio",
-    }
 }
 
 fn start_web_window(

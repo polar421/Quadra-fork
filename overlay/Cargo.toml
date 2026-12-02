@@ -2,7 +2,7 @@
 name = "quadra-overlay"
 version = "0.1.0"
 edition = "2024"
-description = "The Fishstrap-style in-game overlay for Quadra"
+description = "The native in-game overlay for Quadra"
 
 [dependencies]
 async-channel = "2.5.0"

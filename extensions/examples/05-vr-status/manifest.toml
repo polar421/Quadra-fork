@@ -1,9 +1,0 @@
-id = "org.quadra.examples.vr-status"
-name = "VR Status"
-description = "Notifies when VR mode is selected and reports the active OpenXR runtime."
-author = "Quadra examples"
-version = "1.0.0"
-api = 1
-entry = ["python3", "main.py"]
-permissions = ["app.read", "vr.read", "notifications.create"]
-subscriptions = ["app.ready", "vr.mode_changed"]

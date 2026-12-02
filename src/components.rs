@@ -17,7 +17,6 @@ pub mod icon;
 pub mod ignored_flag_icon;
 pub mod imported_theme;
 pub mod launch_window;
-pub mod layout;
 pub mod line_field_backdrop;
 pub mod logs;
 pub mod picker;

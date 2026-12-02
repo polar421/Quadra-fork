@@ -21,26 +21,19 @@
 > Quadra release.** The active branch is `iced-ui`, which replaces the GTK4
 > interface with iced and adds the native overlay in [`overlay/`](overlay/).
 
-## Developer Resources
-
-**Building extensions or integrating with Quadra?**
-
-Read the [Quadra Developer Wiki](DEV_WIKI.md) for the public API, hooks,
-extension development, permissions, examples and compatibility limits. It is the
-single authoritative reference for the extension platform.
-
 ## What this fork adds
 
 - **iced user interface** — the GTK4 interface is replaced by a native Rust/
   iced UI with the existing launcher, settings, accounts, mods and VR paths.
-- **Native in-game overlay** — a Fishstrap-style overlay with Servers, Badges,
+- **Native in-game overlay** — a native Roblox overlay with Servers, Badges,
   Games, Notes, History, Settings and a bottom dock. It runs as the
   `quadra-overlay` workspace crate and uses KWin for keep-above and the global
   shortcut.
-- **Built-in Fishstrap overlay theme** — the native overlay ships with a permanent
-  graphite/jade Fluent preset alongside its existing themes. Pick it in
+- **Built-in Roblox overlay theme** — the native overlay ships with a permanent
+  Roblox dark-mode preset alongside its existing themes: ink panels, layered
+  charcoal cards, white type and Roblox blue accents. Pick it in
   Settings › Overlay › Overlay Appearance; it needs no CSS import or setup. See
-  [FISHSTRAP_OVERLAY_THEME.md](FISHSTRAP_OVERLAY_THEME.md).
+  [ROBLOX_OVERLAY_THEME.md](ROBLOX_OVERLAY_THEME.md).
 - **Live Roblox data** — the overlay reads Quadra's existing authenticated
   session and Roblox/Quadra data for public and private servers, badges and
   earned dates, experience search, online friends, persisted favorites and
@@ -52,19 +45,12 @@ single authoritative reference for the extension platform.
   finding explains what is wrong and what a repair would change, keeps a copy
   of anything it replaces, verifies the result afterwards and never runs
   administrator commands.
-- **Extensions** — Settings → Extensions installs third-party extensions that
-  run in their own process, ask for explicit permissions, receive documented
-  hooks and can add read-only panels. See [`DEV_WIKI.md`](DEV_WIKI.md).
 - **Backups** — Settings → Backups writes one folder with your settings,
   FastFlags, mod configurations and files, graphics profiles, VR configuration,
   launcher preferences and the safe account details (preferred region and
   account names, never sign-in sessions). Any part can be restored on its own:
   the current settings are copied to the repair backups first, replaced mod
   files move aside, and Quadra checks the result afterwards.
-- **Three application layouts** — Quadra keeps the original interface;
-  Bootstrapper adds a compact side-navigation launcher layout and Modern adds a
-  dashboard-oriented one. Switch in Settings › General › Appearance › Layout without
-  restarting or changing the theme. See [LAYOUT_SYSTEM.md](LAYOUT_SYSTEM.md).
 - **Animated shader backgrounds** — Warp, Rain, Lava, Silk, Snow, Petals,
   Horizon and nine older GPU scenes, with editable colours, speed, intensity,
   density, dimming, quality modes and saved presets. See
@@ -194,21 +180,6 @@ Flake input:
 - `~/.config/quadra/themes`: Themes you imported from CSS files
 - `~/.config/quadra/fonts`: Fonts you imported for Quadra's own text
 - `~/.local/share/butter/runners` and `~/.var/app/io.github.microlift.butter/data/butter/runners`: Butter runner directories that Quadra also detects runners from
-
-## Layouts
-
-Settings › General › Appearance › Layout offers three preview cards: **Quadra**, the original
-title-bar interface and the default for existing installations;
-**Bootstrapper**, a compact launcher with side navigation and grouped settings;
-and **Modern**, a dashboard-oriented interface with a wider navigation column.
-The choice applies immediately and is saved as `layout` in Quadra's settings
-file. Missing or invalid values fall back to Quadra. Layouts only change
-navigation and composition, so themes, mods, FastFlags, VR settings, accounts
-and launch behaviour stay exactly as they were. `Alt+1`, `Alt+2` and `Alt+3`
-switch pages from any layout.
-
-See [LAYOUT_SYSTEM.md](LAYOUT_SYSTEM.md) for the component architecture and for
-adding another layout.
 
 ## Background picture
 

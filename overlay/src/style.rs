@@ -62,25 +62,24 @@ impl Palette {
         let text = parse_color(&theme.text).unwrap_or(Color::from_rgb(0.925, 0.925, 0.945));
         let secondary =
             parse_color(&theme.secondary_text).unwrap_or(Color::from_rgb(0.66, 0.66, 0.70));
-        let fishstrap = theme.preset == ThemePreset::Fishstrap;
+        let roblox = theme.preset == ThemePreset::Roblox;
         let accent = parse_color(&theme.accent).unwrap_or(Color::from_rgb(0.424, 0.576, 1.0));
         let notification =
             parse_color(&theme.notification).unwrap_or(Color::from_rgba(0.075, 0.076, 0.09, 1.0));
-        let elevated = if fishstrap {
-            parse_color(overlay_config::fishstrap::ELEVATED).unwrap_or(card)
+        let elevated = if roblox {
+            parse_color(overlay_config::roblox::ELEVATED).unwrap_or(card)
         } else {
             Color {
                 a: (card.a + 0.04).min(1.0),
                 ..card
             }
         };
-        let header =
-            fishstrap.then(|| parse_color(overlay_config::fishstrap::HEADER).unwrap_or(panel));
-        let disabled = fishstrap.then(|| {
-            parse_color(overlay_config::fishstrap::TEXT_DISABLED)
+        let header = roblox.then(|| parse_color(overlay_config::roblox::HEADER).unwrap_or(panel));
+        let disabled = roblox.then(|| {
+            parse_color(overlay_config::roblox::TEXT_DISABLED)
                 .unwrap_or_else(|| tertiary_color(panel, secondary, text))
         });
-        let samples = if fishstrap {
+        let samples = if roblox {
             [accent, elevated, Color { a: 0.55, ..accent }]
         } else {
             [
@@ -928,18 +927,31 @@ mod tests {
     }
 
     #[test]
-    fn fishstrap_elevated_and_disabled_tokens_reach_live_controls() {
+    fn roblox_elevated_and_disabled_tokens_reach_live_controls() {
         let _guard = THEME_GUARD.lock().unwrap();
         install_theme(
-            &overlay_config::fishstrap::theme(),
+            &overlay_config::roblox::theme(),
             &Appearance {
                 opacity: 1.0,
                 ..Appearance::default()
             },
             &AnimationSettings::default(),
         );
-        let disabled = color(overlay_config::fishstrap::TEXT_DISABLED);
-        assert_eq!(elevated(), color(overlay_config::fishstrap::ELEVATED));
+        let disabled = color(overlay_config::roblox::TEXT_DISABLED);
+        for (surface, value) in [
+            ("panel", overlay_config::roblox::PANEL),
+            ("header", overlay_config::roblox::HEADER),
+            ("surface", overlay_config::roblox::SURFACE),
+            ("elevated", overlay_config::roblox::ELEVATED),
+            ("button", overlay_config::roblox::BUTTON),
+            ("button hover", overlay_config::roblox::BUTTON_HOVER),
+            ("dock", overlay_config::roblox::DOCK),
+            ("notification", overlay_config::roblox::NOTIFICATION),
+        ] {
+            let ratio = contrast_ratio(disabled, color(value));
+            assert!(ratio >= 4.5, "{surface} contrast was {ratio}");
+        }
+        assert_eq!(elevated(), color(overlay_config::roblox::ELEVATED));
         assert_eq!(
             quiet_button(&Theme::Dark, button::Status::Disabled).text_color,
             disabled
@@ -970,22 +982,20 @@ mod tests {
         );
         assert_eq!(
             segment(true)(&Theme::Dark, button::Status::Active).background,
-            Some(Background::Color(color(
-                overlay_config::fishstrap::ELEVATED
-            )))
+            Some(Background::Color(color(overlay_config::roblox::ELEVATED)))
         );
         assert!(matches!(
             title_bar_style()(&Theme::Dark).background,
             Some(Background::Color(header))
-                if header == color(overlay_config::fishstrap::HEADER)
+                if header == color(overlay_config::roblox::HEADER)
         ));
     }
 
     #[test]
-    fn fishstrap_title_strip_fades_with_panel_opacity() {
+    fn roblox_title_strip_fades_with_panel_opacity() {
         let _guard = THEME_GUARD.lock().unwrap();
         install_theme(
-            &overlay_config::fishstrap::theme(),
+            &overlay_config::roblox::theme(),
             &Appearance {
                 opacity: 0.35,
                 ..Appearance::default()
@@ -999,19 +1009,19 @@ mod tests {
     }
 
     #[test]
-    fn notification_samples_follow_fishstrap_and_keep_the_previous_colors_elsewhere() {
+    fn notification_samples_follow_roblox_and_keep_the_previous_colors_elsewhere() {
         let _guard = THEME_GUARD.lock().unwrap();
         install_theme(
-            &overlay_config::fishstrap::theme(),
+            &overlay_config::roblox::theme(),
             &Appearance::default(),
             &AnimationSettings::default(),
         );
-        let accent = color(overlay_config::fishstrap::ACCENT);
+        let accent = color(overlay_config::roblox::ACCENT);
         assert_eq!(
             notification_samples(),
             [
                 accent,
-                color(overlay_config::fishstrap::ELEVATED),
+                color(overlay_config::roblox::ELEVATED),
                 Color { a: 0.55, ..accent },
             ]
         );
@@ -1031,10 +1041,10 @@ mod tests {
     }
 
     #[test]
-    fn presets_other_than_fishstrap_keep_the_previous_disabled_colors() {
+    fn presets_other_than_roblox_keep_the_previous_disabled_colors() {
         let _guard = THEME_GUARD.lock().unwrap();
         for preset in ThemePreset::ALL {
-            if preset == ThemePreset::Fishstrap {
+            if preset == ThemePreset::Roblox {
                 continue;
             }
             let theme = ThemeSettings {
@@ -1118,11 +1128,11 @@ mod tests {
             ("Phosphor", "#030805", "#12361d", "#a6ffbf", "#39ff7a"),
             ("Prism", "#0d0e22", "#969fff", "#e9ebff", "#6f7bff"),
             (
-                "Fishstrap",
-                overlay_config::fishstrap::PANEL,
-                overlay_config::fishstrap::BORDER,
-                overlay_config::fishstrap::TEXT,
-                overlay_config::fishstrap::ACCENT,
+                "Roblox",
+                overlay_config::roblox::PANEL,
+                overlay_config::roblox::BORDER,
+                overlay_config::roblox::TEXT,
+                overlay_config::roblox::ACCENT,
             ),
         ];
         for (name, panel, border, text, accent) in presets {

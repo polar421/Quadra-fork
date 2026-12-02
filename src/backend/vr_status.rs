@@ -35,6 +35,13 @@ impl VrReport {
             .or_else(|| self.runtimes.iter().find(|runtime| runtime.is_usable()))
     }
 
+    pub fn headset_ready(&self) -> bool {
+        match &self.probe {
+            Some(probe) => probe.headset,
+            None => self.active_runtime().is_some_and(|runtime| runtime.running),
+        }
+    }
+
     pub fn installed_kinds(&self) -> Vec<RuntimeKind> {
         let mut kinds: Vec<RuntimeKind> = self
             .runtimes
@@ -81,6 +88,12 @@ impl VrReport {
                     "{} is plugged in; test the runtime to confirm it's ready",
                     device.name
                 ),
+                None if self
+                    .active_runtime()
+                    .is_some_and(|runtime| !runtime.running) =>
+                {
+                    "The runtime isn't running; start it and connect the headset".to_owned()
+                }
                 None => "Not detected yet; test a runtime once a headset is connected".to_owned(),
             },
         }
@@ -294,6 +307,50 @@ mod tests {
             report.controllers(),
             "Valve Index Controller ×1 (Valve, USB); they start tracking when a session runs"
         );
+    }
+
+    #[test]
+    fn a_runtime_without_a_headset_is_not_ready() {
+        let mut report = VrReport {
+            scanned: true,
+            runtimes: vec![runtime(RuntimeKind::Wivrn, true, true)],
+            ..VrReport::default()
+        };
+        report.probe = Some(ProbeResult {
+            instance: true,
+            headset: false,
+            ..ProbeResult::default()
+        });
+
+        assert!(!report.headset_ready());
+        report.probe = Some(ProbeResult {
+            instance: true,
+            headset: true,
+            ..ProbeResult::default()
+        });
+        assert!(report.headset_ready());
+    }
+
+    #[test]
+    fn a_runtime_that_is_not_running_is_not_ready_without_a_probe() {
+        let report = VrReport {
+            scanned: true,
+            runtimes: vec![runtime(RuntimeKind::SteamVr, false, true)],
+            ..VrReport::default()
+        };
+
+        assert!(!report.headset_ready());
+    }
+
+    #[test]
+    fn a_running_runtime_is_ready_without_a_probe() {
+        let report = VrReport {
+            scanned: true,
+            runtimes: vec![runtime(RuntimeKind::Wivrn, true, true)],
+            ..VrReport::default()
+        };
+
+        assert!(report.headset_ready());
     }
 
     #[test]

@@ -5,12 +5,11 @@ use crate::components::gpu_or::gpu_or;
 use crate::components::gradient_backdrop::gradient_backdrop;
 use crate::components::icon::{self, Symbol};
 use crate::components::imported_theme::{hex, parse_color};
-use crate::components::layout;
 use crate::components::picker::{
     Card, Opener, adding_card, card_button, choosing, picker_card, picker_grid, picker_row,
 };
 use crate::components::preferences::{
-    caption, icon_button, preference_group, preference_row, push_button, searchable, title,
+    icon_button, preference_group, preference_row, push_button, searchable,
 };
 use crate::components::scene_backdrop::Scene;
 use crate::components::style::{self, ARCHIVO, JETBRAINS_MONO, Look};
@@ -24,11 +23,11 @@ use crate::state::{
     BACKGROUND_DIMMINGS, BACKGROUND_EFFECT_DIMMING_STEP, BACKGROUND_EFFECT_DIMMINGS,
     BACKGROUND_INTENSITIES, BACKGROUND_INTENSITY_STEP, BACKGROUND_SPEED_STEP, BACKGROUND_SPEEDS,
     BackgroundAnimation, BackgroundProfile, CURSOR_EFFECT_SIZE_STEP, CURSOR_EFFECT_SIZES, Choice,
-    CursorEffect, Layout, MAX_BACKGROUND_PROFILES, Picker, TEXT_SIZE_STEP, TEXT_SIZES, Theme,
+    CursorEffect, MAX_BACKGROUND_PROFILES, Picker, TEXT_SIZE_STEP, TEXT_SIZES, Theme,
 };
 use crate::utils::{PRESET_FONTS, lasting_name};
 use iced::font::Weight;
-use iced::widget::{button, column, container, responsive, row, space, stack, text, text_input};
+use iced::widget::{button, column, container, row, space, stack, text, text_input};
 use iced::{Alignment, Background, Border, Color, Element, Font, Length};
 
 const COLOR_INPUT_WIDTH: f32 = 96.0;
@@ -104,19 +103,6 @@ impl ThemeOption {
 pub fn appearance_group<'a>(state: &AppState, look: Look) -> Element<'a, Message> {
     let group = preference_group(look)
         .title("Appearance")
-        .push(searchable(
-            column![
-                title(look, "Layout", 16.0),
-                caption(
-                    look,
-                    "Choose how Quadra arranges its navigation and pages. Your colour theme and settings stay the same.",
-                )
-                .size(look.sized(12.0)),
-                layout_choices(state, look),
-            ]
-            .spacing(8),
-            "layout appearance quadra bootstrapper modern interface",
-        ))
         .push(searchable(
             gallery(state, look),
             "App theme gallery import css",
@@ -518,59 +504,6 @@ fn background_profile_is_active(state: &AppState, profile: &BackgroundProfile) -
         && settings.density == profile.density
         && settings.quality == profile.quality
         && settings.dimming == profile.dimming
-}
-
-fn layout_choices(state: &AppState, look: Look) -> Element<'static, Message> {
-    let chosen = state.layout();
-    responsive(move |size| layout_choices_at(size.width, chosen, look))
-        .width(Length::Fill)
-        .height(Length::Shrink)
-        .into()
-}
-
-fn layout_choices_at(width: f32, chosen: Layout, look: Look) -> Element<'static, Message> {
-    let cards: Vec<Element<'static, Message>> = Layout::ALL
-        .iter()
-        .map(|&layout| layout_card(layout, layout == chosen, look))
-        .collect();
-    if width >= 400.0 {
-        return picker_grid(cards, 3);
-    }
-    let mut cards = cards.into_iter();
-    let mut rows = column![].spacing(CARD_SPACING);
-    if let (Some(first), Some(second)) = (cards.next(), cards.next()) {
-        rows = rows.push(row![first, second].spacing(CARD_SPACING));
-    }
-    if let Some(last) = cards.next() {
-        rows = rows.push(last);
-    }
-    container(rows).padding(12).width(Length::Fill).into()
-}
-
-fn layout_card<'a>(layout: Layout, selected: bool, look: Look) -> Element<'a, Message> {
-    let preview = layout::preview(layout, look);
-    let marker = selected.then(|| icon::tinted(Symbol::Check, look.accent_text));
-    button(
-        column![
-            container(preview)
-                .height(Length::Fixed(78.0))
-                .width(Length::Fill)
-                .clip(true)
-                .style(style::raised(look)),
-            row![
-                title(look, layout::name(layout), 14.0).width(Length::Fill),
-                marker
-            ]
-            .align_y(Alignment::Center),
-            caption(look, layout::description(layout)).size(look.sized(11.0)),
-        ]
-        .spacing(5),
-    )
-    .padding(5)
-    .width(Length::Fill)
-    .style(card_button(look, selected))
-    .on_press(Message::Settings(SettingsMessage::ChooseLayout(layout)))
-    .into()
 }
 
 fn has_picture(state: &AppState) -> bool {

@@ -42,6 +42,16 @@ fn vr_group<'a>(state: &AppState, look: Look) -> Element<'a, Message> {
     let automatic = state.vr_auto_setup();
     let setup = backend::effective_setup(state);
     let manual = vr_enabled && !automatic;
+    let report = state.vr_report();
+    let runtime_found = report.active_runtime().is_some();
+    let headset_ready = report.headset_ready();
+    let mirror_subtitle = if report.scanned && !runtime_found {
+        "No VR runtime was detected, so Roblox opens in its desktop window"
+    } else if report.scanned && !headset_ready {
+        "VR isn't running, so Roblox opens in its desktop window"
+    } else {
+        "Mirrors what the headset shows into Roblox's window"
+    };
 
     let render_scale_subtitle = match (&setup, automatic) {
         (Some(setup), true) => format!("Chosen automatically: {}%", setup.render_scale),
@@ -114,9 +124,9 @@ fn vr_group<'a>(state: &AppState, look: Look) -> Element<'a, Message> {
                 "Show the game in its window too",
                 state.vr_mirror(),
                 |state, on| state.set_vr_mirror(on),
-                vr_enabled,
+                vr_enabled && (!report.scanned || (runtime_found && headset_ready)),
             )
-            .subtitle("Mirrors what the headset shows into Roblox's window"),
+            .subtitle(mirror_subtitle),
         )
         .into()
 }

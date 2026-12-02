@@ -2487,7 +2487,7 @@ fn panel_motion(style: AnimationStyle, reveal: f32) -> (f32, f32) {
         AnimationStyle::Scale => (0.0, 0.96 + 0.04 * reveal),
         AnimationStyle::ScaleFade => (0.0, 0.96 + 0.04 * reveal),
         AnimationStyle::SlideFade => (missing * 24.0, 1.0),
-        AnimationStyle::Fishstrap => (missing * 20.0, 0.965 + 0.035 * reveal),
+        AnimationStyle::Combined => (missing * 20.0, 0.965 + 0.035 * reveal),
     }
 }
 
@@ -2810,12 +2810,12 @@ mod animation_tests {
     }
 
     #[test]
-    fn fishstrap_lifts_scales_and_fades_at_the_same_time() {
-        let (offset, scale) = panel_motion(AnimationStyle::Fishstrap, 0.0);
+    fn combined_lifts_scales_and_fades_at_the_same_time() {
+        let (offset, scale) = panel_motion(AnimationStyle::Combined, 0.0);
         assert!(offset > 0.0);
         assert!(scale < 1.0);
-        assert!(AnimationStyle::Fishstrap.fades());
-        let (offset, scale) = panel_motion(AnimationStyle::Fishstrap, 1.0);
+        assert!(AnimationStyle::Combined.fades());
+        let (offset, scale) = panel_motion(AnimationStyle::Combined, 1.0);
         assert!(offset.abs() < 0.001);
         assert!((scale - 1.0).abs() < 0.001);
     }

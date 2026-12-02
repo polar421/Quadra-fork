@@ -1,14 +1,12 @@
 # Quadra overlay
 
-A native Rust/iced recreation of the Fishstrap Roblox overlay for Linux and KDE
-Plasma Wayland. It is a workspace crate (`quadra-overlay`) inside the Quadra
-repository and is designed to ship with Quadra rather than as a separate app.
+A native Rust/iced Roblox overlay for Linux and KDE Plasma Wayland. It is a
+workspace crate (`quadra-overlay`) inside the Quadra repository and is designed
+to ship with Quadra rather than as a separate app.
 
-Visual reference: the Fishstrap overlay screenshot supplied with the task and
-the overlay implementation in
-[fishstrap/fishstrap#1507](https://github.com/fishstrap/fishstrap/pull/1507).
-The pinned WPF UI revision used by Fishstrap was inspected for styling only; no
-WPF UI code runs on Linux.
+The overlay uses a dark Roblox surface hierarchy, Fluent System Icons and native
+iced controls. Its origin and required attributions are recorded in
+`THIRD_PARTY_NOTICES.md`; no WPF UI code runs on Linux.
 
 ## Status
 
@@ -75,9 +73,9 @@ are unchanged.
 ## Themes
 
 Overlay appearance is a preset system, separate from Quadra's own CSS themes.
-Fishstrap is a permanent built-in preset with a graphite Fluent surface hierarchy,
-white text and a jade accent. It is saved as `preset = "fishstrap"` and needs no
-CSS import. See [../FISHSTRAP_OVERLAY_THEME.md](../FISHSTRAP_OVERLAY_THEME.md).
+Roblox is a permanent built-in preset with ink panels, layered charcoal cards,
+white text and Roblox blue accents. It is saved as `preset = "roblox"` and needs
+no CSS import. See [../ROBLOX_OVERLAY_THEME.md](../ROBLOX_OVERLAY_THEME.md).
 
 ## Live data and the Roblox session
 
@@ -136,8 +134,8 @@ Optional environment variables:
 - `QUADRA_OVERLAY_WINDOWED=1` — make the window resizable (development).
 - `QUADRA_OVERLAY_HIDDEN=1` — reserved for launching without showing the shell.
 
-`--preview` uses the original Fishstrap-style sample dataset and labels it
-**Preview data**. Without it, the panes use the live sources above.
+`--preview` uses a sample dataset and labels it **Preview data**. Without it, the
+panes use the live sources above.
 
 The AppImage recipe builds and deploys both `quadra` and `quadra-overlay` into
 the same AppDir, with the overlay's own graphics dependencies resolved by
@@ -208,7 +206,7 @@ cargo run -p quadra-overlay -- --preview --screenshot /tmp/quadra-overlay.png
 The output is a 1600×900 PNG with an alpha channel; pixels outside the panels
 and dock are transparent. Side-by-side copies are in `docs/`:
 
-- `docs/reference-1600x900.png` — the supplied Fishstrap reference.
+- `docs/reference-1600x900.png` — the original overlay reference.
 - `docs/quadra-overlay-1600x900.png` — the current shell as a transparent
   capture, so it can be inspected over any desktop.
 - `docs/quadra-overlay-flat-1600x900.png` — the same capture over a neutral
@@ -218,7 +216,7 @@ and dock are transparent. Side-by-side copies are in `docs/`:
 - `docs/compare-before-after-1600x900.png` — the previous capture on the left
   and the current flat capture on the right.
 - `docs/compare-1600x900.png` — the current flat capture on the left and the
-  Fishstrap reference on the right.
+  original reference on the right.
 - `docs/icons-before-1920x1080.png` and `docs/icons-after-1920x1080.png` — the
   full overlay before and after the Fluent icon replacement, at 1920×1080.
 - `docs/icons-before-settings.png`, `docs/icons-after-settings.png` and

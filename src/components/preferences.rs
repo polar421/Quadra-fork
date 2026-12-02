@@ -17,7 +17,6 @@ const ROW_PADDING: Padding = Padding {
     left: 14.0,
 };
 const GROUP_SPACING: f32 = 6.0;
-pub const MAXIMUM_CONTENT_WIDTH: f32 = 640.0;
 pub const STACK_BELOW_WIDTH: f32 = 560.0;
 
 pub fn stacked_below<'a>(
@@ -472,10 +471,6 @@ impl<'a> From<PreferenceGroup<'a>> for Element<'a, Message> {
         }
         group_column.into()
     }
-}
-
-pub fn page<'a>(sections: impl IntoIterator<Item = Element<'a, Message>>) -> Element<'a, Message> {
-    page_in(MAXIMUM_CONTENT_WIDTH, sections)
 }
 
 pub fn page_in<'a>(

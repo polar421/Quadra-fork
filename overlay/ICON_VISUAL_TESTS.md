@@ -112,9 +112,9 @@ Contact sheet: `docs/icons-themes-grid.jpg`.
 **Follow Quadra** resolves to the active Quadra theme rather than being a
 separate palette; the eight built-in palettes cover its possible targets.
 **Custom** is represented by every generated theme above because each temp
-config sets individual color values rather than a preset. **Fishstrap** is an
-animation style (`AnimationStyle::Fishstrap`), not a color theme, so it has no
-separate icon palette; it inherits the selected theme colors.
+config sets individual color values rather than a preset. **Roblox** was added
+after these captures and uses its own dark palette; icon colors follow whichever
+preset is applied.
 
 Success, warning, danger and muted tokens are used by the icon registry. The
 warning token is visible in the favorite stars; the toast badge uses its

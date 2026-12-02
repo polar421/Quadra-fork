@@ -481,6 +481,7 @@ pub fn script(shortcut: &str, display: &str) -> String {
 // panel window above other applications, and binds the toggle shortcut.
 
 const APP_ID = "{APP_ID}";
+const MAIN_APP_ID = "org.quadrahq.Quadra";
 const PANEL_PREFIX = APP_ID + ".";
 const NOTIFICATION_ID = APP_ID + ".notifications";
 const SHORTCUT = "{shortcut}";
@@ -490,6 +491,16 @@ const DISPLAY = "{display}";
 
 function classOf(client) {{
     return String(client.resourceClass || "");
+}}
+
+function releaseMainWindow(client) {{
+    if (classOf(client) !== MAIN_APP_ID) {{
+        return false;
+    }}
+    client.keepAbove = false;
+    client.skipTaskbar = false;
+    client.skipSwitcher = false;
+    return true;
 }}
 
 function panelId(client) {{
@@ -634,6 +645,9 @@ function toggle() {{
 }}
 
 function apply(client) {{
+    if (releaseMainWindow(client)) {{
+        return;
+    }}
     if (!applyPanel(client) && !applyNotification(client)) {{
         pin(client);
     }}
@@ -654,7 +668,7 @@ pub fn metadata() -> &'static str {
         "Id": "quadra-overlay",
         "Name": "Quadra Overlay",
         "Description": "Keeps Quadra's overlay and pinned panel windows above Roblox, and binds its shortcut.",
-        "Version": "1.1",
+        "Version": "1.2",
         "License": "GPL-3.0-or-later",
         "EnabledByDefault": false
     },
@@ -672,9 +686,7 @@ pub fn refresh_script(shortcut: &str, display: &str) {
     if !base.join("metadata.json").is_file() {
         return;
     }
-    if install_script(shortcut, display).is_ok() {
-        reconfigure();
-    }
+    let _ = install_script(shortcut, display);
 }
 
 pub fn install_script(shortcut: &str, display: &str) -> Result<PathBuf, String> {
@@ -684,6 +696,7 @@ pub fn install_script(shortcut: &str, display: &str) -> Result<PathBuf, String> 
     fs::write(base.join("metadata.json"), metadata()).map_err(|error| error.to_string())?;
     fs::write(code.join("main.js"), script(shortcut, display))
         .map_err(|error| error.to_string())?;
+    reconfigure();
     Ok(base)
 }
 
@@ -726,6 +739,9 @@ mod tests {
         assert!(source.contains("screens[index].name === DISPLAY"));
         assert!(source.contains("workspace.sendClientToScreen(client, screen)"));
         assert!(source.contains("const APP_ID = \"org.quadrahq.QuadraOverlay\";"));
+        assert!(source.contains("const MAIN_APP_ID = \"org.quadrahq.Quadra\";"));
+        assert!(source.contains("function releaseMainWindow"));
+        assert!(source.contains("client.keepAbove = false"));
     }
 
     #[test]

@@ -88,25 +88,28 @@ pub struct VrSettings {
 
 impl VrSettings {
     pub fn wanted_by(state: &AppState) -> Option<Self> {
-        state.vr().then(|| {
-            let report = state.vr_report();
-            Self {
-                mirror: state.vr_mirror(),
-                render_scale: state.vr_render_scale(),
-                zink: state.vr_zink(),
-                auto_setup: state.vr_auto_setup(),
-                profiles: state.vr_profiles(),
-                graphics: report
-                    .graphics
-                    .has_vulkan()
-                    .then(|| report.graphics.clone())
-                    .or_else(|| {
-                        (report.graphics.mesa_egl_vendor.is_some()
-                            || !report.graphics.gpus.is_empty())
+        if !state.vr() {
+            return None;
+        }
+        let report = state.vr_report();
+        if report.scanned && (report.active_runtime().is_none() || !report.headset_ready()) {
+            return None;
+        }
+        Some(Self {
+            mirror: state.vr_mirror(),
+            render_scale: state.vr_render_scale(),
+            zink: state.vr_zink(),
+            auto_setup: state.vr_auto_setup(),
+            profiles: state.vr_profiles(),
+            graphics: report
+                .graphics
+                .has_vulkan()
+                .then(|| report.graphics.clone())
+                .or_else(|| {
+                    (report.graphics.mesa_egl_vendor.is_some() || !report.graphics.gpus.is_empty())
                         .then(|| report.graphics.clone())
-                    }),
-                eye_size: report.probe.as_ref().and_then(ProbeResult::eye_size),
-            }
+                }),
+            eye_size: report.probe.as_ref().and_then(ProbeResult::eye_size),
         })
     }
 
@@ -463,6 +466,8 @@ fn usable_runtime(manifest: &Path) -> Option<OpenXrRuntime> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::vr_runtimes::RuntimeCandidate;
+    use super::super::vr_status::VrReport;
     use super::*;
 
     fn mesa_graphics() -> GraphicsFacts {
@@ -530,6 +535,94 @@ mod tests {
         assert_eq!(resolved.render_scale, 55);
         assert!(resolved.zink);
         assert!(!resolved.mirror);
+    }
+
+    #[test]
+    fn a_scan_without_a_runtime_does_not_request_vr() {
+        let state = AppState::default();
+        state.set_vr(true);
+        state.set_vr_report(VrReport {
+            scanned: true,
+            ..VrReport::default()
+        });
+
+        assert!(VrSettings::wanted_by(&state).is_none());
+    }
+
+    #[test]
+    fn an_installed_runtime_that_is_not_running_does_not_request_vr() {
+        let state = AppState::default();
+        state.set_vr(true);
+        state.set_vr_report(VrReport {
+            scanned: true,
+            runtimes: vec![RuntimeCandidate {
+                name: "SteamVR".to_owned(),
+                manifest: PathBuf::from("/usr/share/openxr/1/steamvr.json"),
+                kind: RuntimeKind::SteamVr,
+                library: "/usr/lib/libopenvr_api.so".to_owned(),
+                running: false,
+                active: true,
+                problem: None,
+            }],
+            ..VrReport::default()
+        });
+
+        assert!(VrSettings::wanted_by(&state).is_none());
+    }
+
+    #[test]
+    fn an_installed_runtime_without_a_headset_does_not_request_vr() {
+        let state = AppState::default();
+        state.set_vr(true);
+        state.set_vr_report(VrReport {
+            scanned: true,
+            runtimes: vec![RuntimeCandidate {
+                name: "Monado".to_owned(),
+                manifest: PathBuf::from("/usr/share/openxr/1/monado.json"),
+                kind: RuntimeKind::Monado,
+                library: "/usr/lib/libmonado.so".to_owned(),
+                running: true,
+                active: true,
+                problem: None,
+            }],
+            probe: Some(ProbeResult {
+                instance: true,
+                headset: false,
+                ..ProbeResult::default()
+            }),
+            ..VrReport::default()
+        });
+
+        assert!(VrSettings::wanted_by(&state).is_none());
+    }
+
+    #[test]
+    fn an_installed_runtime_with_a_headset_keeps_mirroring() {
+        let state = AppState::default();
+        state.set_vr(true);
+        state.set_vr_mirror(true);
+        state.set_vr_report(VrReport {
+            scanned: true,
+            runtimes: vec![RuntimeCandidate {
+                name: "Monado".to_owned(),
+                manifest: PathBuf::from("/usr/share/openxr/1/monado.json"),
+                kind: RuntimeKind::Monado,
+                library: "/usr/lib/libmonado.so".to_owned(),
+                running: true,
+                active: true,
+                problem: None,
+            }],
+            probe: Some(ProbeResult {
+                instance: true,
+                headset: true,
+                ..ProbeResult::default()
+            }),
+            ..VrReport::default()
+        });
+
+        let settings = VrSettings::wanted_by(&state).unwrap();
+
+        assert!(settings.mirror);
     }
 
     #[test]
