@@ -31,8 +31,7 @@ was changed with `kscreen-doctor` and explicitly restored.
 | `bash -n build/appimage/build.sh` | Pass; packaging installs the notices, Fluent MIT text and every referenced license text under `/usr/share/licenses/quadra/` |
 | AppImage packaging | Pass; rebuilt to a temporary output path, launched there offline, and the installed AppImage was deliberately left untouched |
 
-The only compiler warning is unrelated pre-existing dead code
-(`cli::windowed` is never used). No icon or SVG warning is emitted.
+No icon or SVG warning is emitted.
 
 ## Before and after
 

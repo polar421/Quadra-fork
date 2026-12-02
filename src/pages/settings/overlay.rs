@@ -634,10 +634,7 @@ impl OverlayPage {
                 look,
                 "Opacity",
                 "Lower values show more of the game",
-                appearance.opacity * 100.0,
-                2.0,
-                35.0,
-                100.0,
+                appearance.opacity * 100.0,NumberLimits { step: 2.0, low: 35.0, high: 100.0 },
                 |value| format!("{value:.0}%"),
                 |value| OverlayMessage::PanelOpacity(value / 100.0),
             ))
@@ -645,10 +642,7 @@ impl OverlayPage {
                 look,
                 "Corner radius",
                 "Rounded panel corners",
-                appearance.corner_radius,
-                1.0,
-                0.0,
-                20.0,
+                appearance.corner_radius,NumberLimits { step: 1.0, low: 0.0, high: 20.0 },
                 |value| format!("{value:.0} px"),
                 OverlayMessage::PanelRadius,
             ))
@@ -656,10 +650,7 @@ impl OverlayPage {
                 look,
                 "Border thickness",
                 "0 hides the panel border",
-                appearance.border_width,
-                1.0,
-                0.0,
-                4.0,
+                appearance.border_width,NumberLimits { step: 1.0, low: 0.0, high: 4.0 },
                 |value| format!("{value:.0} px"),
                 OverlayMessage::BorderWidth,
             ))
@@ -667,10 +658,7 @@ impl OverlayPage {
                 look,
                 "Border opacity",
                 "How strongly the border shows against the game",
-                appearance.border_opacity * 100.0,
-                5.0,
-                0.0,
-                100.0,
+                appearance.border_opacity * 100.0,NumberLimits { step: 5.0, low: 0.0, high: 100.0 },
                 |value| format!("{value:.0}%"),
                 |value| OverlayMessage::BorderOpacity(value / 100.0),
             ))
@@ -678,10 +666,7 @@ impl OverlayPage {
                 look,
                 "Header height",
                 "The title row at the top of each panel",
-                appearance.header_height,
-                2.0,
-                22.0,
-                56.0,
+                appearance.header_height,NumberLimits { step: 2.0, low: 22.0, high: 56.0 },
                 |value| format!("{value:.0} px"),
                 OverlayMessage::HeaderHeight,
             ))
@@ -703,10 +688,7 @@ impl OverlayPage {
                 look,
                 "Acrylic blur intensity",
                 "Softens the translucent panel wash. KWin controls real backdrop blur on or off.",
-                appearance.blur_intensity * 100.0,
-                5.0,
-                0.0,
-                100.0,
+                appearance.blur_intensity * 100.0,NumberLimits { step: 5.0, low: 0.0, high: 100.0 },
                 |value| format!("{value:.0}%"),
                 |value| OverlayMessage::BlurIntensity(value / 100.0),
             ));
@@ -767,9 +749,11 @@ impl OverlayPage {
                 "Text scale",
                 "Scales labels, icons and controls inside the overlay",
                 appearance.text_scale * 100.0,
-                5.0,
-                85.0,
-                125.0,
+                NumberLimits {
+                    step: 5.0,
+                    low: 85.0,
+                    high: 125.0,
+                },
                 |value| format!("{value:.0}%"),
                 |value| OverlayMessage::TextScale(value / 100.0),
             ))
@@ -786,9 +770,11 @@ impl OverlayPage {
                 "Dock opacity",
                 "Keep the game visible behind the dock",
                 dock.opacity * 100.0,
-                2.0,
-                20.0,
-                100.0,
+                NumberLimits {
+                    step: 2.0,
+                    low: 20.0,
+                    high: 100.0,
+                },
                 |value| format!("{value:.0}%"),
                 |value| OverlayMessage::DockOpacity(value / 100.0),
             ))
@@ -797,9 +783,11 @@ impl OverlayPage {
                 "Dock scale",
                 "Makes the whole dock larger or smaller",
                 dock.scale * 100.0,
-                5.0,
-                75.0,
-                130.0,
+                NumberLimits {
+                    step: 5.0,
+                    low: 75.0,
+                    high: 130.0,
+                },
                 |value| format!("{value:.0}%"),
                 |value| OverlayMessage::DockScale(value / 100.0),
             ))
@@ -808,9 +796,11 @@ impl OverlayPage {
                 "Dock width",
                 "Sets the dock width; Auto fits the dock's contents",
                 dock.width,
-                25.0,
-                0.0,
-                1200.0,
+                NumberLimits {
+                    step: 25.0,
+                    low: 0.0,
+                    high: 1200.0,
+                },
                 |value| {
                     if value < 1.0 {
                         "Auto".to_owned()
@@ -825,9 +815,11 @@ impl OverlayPage {
                 "Dock height",
                 "Sets the dock height; Auto fits the dock's contents",
                 dock.height,
-                2.0,
-                0.0,
-                120.0,
+                NumberLimits {
+                    step: 2.0,
+                    low: 0.0,
+                    high: 120.0,
+                },
                 |value| {
                     if value < 1.0 {
                         "Auto".to_owned()
@@ -842,9 +834,11 @@ impl OverlayPage {
                 "Dock icon size",
                 "Avatars, place art and dock action buttons",
                 dock.icon_size,
-                1.0,
-                18.0,
-                40.0,
+                NumberLimits {
+                    step: 1.0,
+                    low: 18.0,
+                    high: 40.0,
+                },
                 |value| format!("{value:.0} px"),
                 OverlayMessage::DockIconSize,
             ))
@@ -853,9 +847,11 @@ impl OverlayPage {
                 "Dock spacing",
                 "Gap between dock sections",
                 dock.spacing,
-                1.0,
-                2.0,
-                24.0,
+                NumberLimits {
+                    step: 1.0,
+                    low: 2.0,
+                    high: 24.0,
+                },
                 |value| format!("{value:.0} px"),
                 OverlayMessage::DockSpacing,
             ))
@@ -868,9 +864,11 @@ impl OverlayPage {
                 } else {
                     dock.radius
                 },
-                4.0,
-                0.0,
-                40.0,
+                NumberLimits {
+                    step: 4.0,
+                    low: 0.0,
+                    high: 40.0,
+                },
                 |value| {
                     if self.draft.dock.radius >= 100.0 {
                         "Pill".to_owned()
@@ -969,10 +967,7 @@ impl OverlayPage {
                 look,
                 "Duration",
                 "Suggested: 120, 180, 240, 320 or 450 ms",
-                animation.duration_ms as f32,
-                20.0,
-                40.0,
-                900.0,
+                animation.duration_ms as f32,NumberLimits { step: 20.0, low: 40.0, high: 900.0 },
                 |value| format!("{value:.0} ms"),
                 |value| OverlayMessage::Duration(value.round() as u32),
             ))
@@ -998,10 +993,7 @@ impl OverlayPage {
                 look,
                 "Stagger delay",
                 "A small delay between each panel and the dock",
-                animation.stagger_ms as f32,
-                5.0,
-                0.0,
-                120.0,
+                animation.stagger_ms as f32,NumberLimits { step: 5.0, low: 0.0, high: 120.0 },
                 |value| format!("{value:.0} ms"),
                 |value| OverlayMessage::StaggerDelay(value.round() as u32),
             ))
@@ -1044,10 +1036,7 @@ impl OverlayPage {
                 look,
                 "Hover strength",
                 "How strongly hover highlights tint the control",
-                animation.hover_intensity * 100.0,
-                5.0,
-                0.0,
-                150.0,
+                animation.hover_intensity * 100.0,NumberLimits { step: 5.0, low: 0.0, high: 150.0 },
                 |value| format!("{value:.0}%"),
                 |value| OverlayMessage::HoverIntensity(value / 100.0),
             ))
@@ -1064,9 +1053,11 @@ impl OverlayPage {
                 "Notification opacity",
                 "Background transparency of each toast",
                 toast.opacity * 100.0,
-                2.0,
-                35.0,
-                100.0,
+                NumberLimits {
+                    step: 2.0,
+                    low: 35.0,
+                    high: 100.0,
+                },
                 |value| format!("{value:.0}%"),
                 |value| OverlayMessage::ToastOpacity(value / 100.0),
             ))
@@ -1089,9 +1080,11 @@ impl OverlayPage {
                 "Notification size",
                 "Scale of the toast card",
                 toast.scale * 100.0,
-                5.0,
-                80.0,
-                140.0,
+                NumberLimits {
+                    step: 5.0,
+                    low: 80.0,
+                    high: 140.0,
+                },
                 |value| format!("{value:.0}%"),
                 |value| OverlayMessage::ToastScale(value / 100.0),
             ))
@@ -1100,9 +1093,11 @@ impl OverlayPage {
                 "Notification duration",
                 "How long each toast stays visible",
                 toast.duration_seconds as f32,
-                1.0,
-                3.0,
-                15.0,
+                NumberLimits {
+                    step: 1.0,
+                    low: 3.0,
+                    high: 15.0,
+                },
                 |value| format!("{value:.0} s"),
                 |value| OverlayMessage::ToastDuration(value.round() as u32),
             ))
@@ -1754,7 +1749,7 @@ fn live_preview<'a>(settings: &'a OverlaySettings, look: Look) -> Element<'a, Me
                     .padding([4, 9])
                     .style(move |_, _| button::Style {
                         background: Some(Background::Color(button_color)),
-                        text_color: text_color,
+                        text_color,
                         border: Border {
                             radius: 4.0.into(),
                             ..Border::default()
@@ -2125,17 +2120,22 @@ fn adjust_channel(theme: &mut ThemeSettings, slot: ColorSlot, channel: usize, de
     );
 }
 
+struct NumberLimits {
+    step: f32,
+    low: f32,
+    high: f32,
+}
+
 fn number_row<'a>(
     look: Look,
     title: &'a str,
     subtitle: &'a str,
     value: f32,
-    step: f32,
-    low: f32,
-    high: f32,
+    limits: NumberLimits,
     display: impl Fn(f32) -> String + 'a,
     set: impl Fn(f32) -> OverlayMessage + 'a,
 ) -> Element<'a, Message> {
+    let NumberLimits { step, low, high } = limits;
     let lower = (value - step).max(low);
     let higher = (value + step).min(high);
     let can_lower = value > low + f32::EPSILON;

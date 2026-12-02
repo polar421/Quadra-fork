@@ -30,7 +30,3 @@ pub fn preview() -> bool {
         .skip(1)
         .any(|argument| argument == "--preview")
 }
-
-pub fn windowed() -> bool {
-    screenshot().is_some() || std::env::var_os("QUADRA_OVERLAY_WINDOWED").is_some()
-}

@@ -198,7 +198,10 @@ mod tests {
         }
         fs::create_dir_all(sandbox.0.join("prefix")).unwrap();
 
-        prune_in(&sandbox.0.join("repair-backups"), &[sandbox.0.clone()]);
+        prune_in(
+            &sandbox.0.join("repair-backups"),
+            std::slice::from_ref(&sandbox.0),
+        );
 
         assert!(sandbox.0.join("prefix-before-repair-8").is_dir());
         assert!(!sandbox.0.join("prefix-before-repair-3").exists());
@@ -273,7 +276,7 @@ mod tests {
         fs::create_dir_all(sandbox.0.join("prefix")).unwrap();
         fs::write(sandbox.0.join("prefix/not-a-backup"), vec![0; 100]).unwrap();
 
-        let usage = usage_in(&backups, &[sandbox.0.clone()]);
+        let usage = usage_in(&backups, std::slice::from_ref(&sandbox.0));
 
         assert_eq!(usage.backup_folders, 1);
         assert_eq!(usage.backup_bytes, 25);

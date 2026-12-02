@@ -31,7 +31,7 @@ const CAPABILITY_CACHE_TTL: Duration = Duration::from_secs(5 * 60);
 pub fn detect() -> GraphicsCapabilities {
     #[cfg(test)]
     {
-        return detect_uncached();
+        detect_uncached()
     }
     #[cfg(not(test))]
     {

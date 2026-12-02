@@ -1056,7 +1056,7 @@ impl AppState {
             .background_dimming
             .replace(settings.background_dimming.min(*BACKGROUND_DIMMINGS.end()));
 
-        state.connect_properties_notify(&SAVED_PROPERTIES, Self::schedule_save);
+        state.connect_properties_notify(SAVED_PROPERTIES, Self::schedule_save);
         state.follow_properties(&PROPERTIES_THAT_DECIDE_CAN_PLAY, Self::update_can_play);
         state.follow_properties(&["background-animation"], Self::load_animation_colors);
 
@@ -1882,14 +1882,16 @@ mod tests {
             let touched = touched.clone();
             state.connect_property_notify(property, move |_| touched.borrow_mut().push(property));
         }
-        let mut settings = SavedSettings::default();
-        settings.runner = "not-the-selected-runner".to_owned();
-        settings.prefix = "not-the-prefix".to_owned();
-        settings.renderer = Some(if state.renderer() == Renderer::OpenGl {
-            Renderer::Metal
-        } else {
-            Renderer::OpenGl
-        });
+        let settings = SavedSettings {
+            runner: "not-the-selected-runner".to_owned(),
+            prefix: "not-the-prefix".to_owned(),
+            renderer: Some(if state.renderer() == Renderer::OpenGl {
+                Renderer::Metal
+            } else {
+                Renderer::OpenGl
+            }),
+            ..SavedSettings::default()
+        };
 
         state.apply_settings_keys(&settings, crate::backend::BackupCategory::Graphics.keys());
 

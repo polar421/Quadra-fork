@@ -129,15 +129,9 @@ every layout.
 
 ## Screenshots
 
-These are captures of the running application at 800 × 600 with a clean
-configuration:
-
-| Layout | Home | Settings |
-| --- | --- | --- |
-| Quadra | ![Quadra Home](layout-screenshots/quadra-home.png) | ![Quadra Settings](layout-screenshots/quadra-settings.png) |
-| Bootstrapper | ![Bootstrapper Home](layout-screenshots/bootstrapper-home.png) | ![Bootstrapper Settings](layout-screenshots/bootstrapper-settings.png) |
-| Modern | ![Modern Home](layout-screenshots/modern-home.png) | ![Modern Settings](layout-screenshots/modern-settings.png) |
-
+Layout captures are not included in this tree. The 0.52 build's captures
+predate the merged Health, Backups and Extensions settings tabs, so they are not
+presented as current 0.53 evidence.
 ## Tests
 
 `src/state/layout.rs` tests the stable identifiers and the default layout.

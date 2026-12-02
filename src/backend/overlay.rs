@@ -193,12 +193,14 @@ mod tests {
     use overlay_config::{ThemePreset, ThemeSettings};
 
     fn sample_export() -> OverlayThemeExport {
-        let mut settings = OverlaySettings::default();
-        settings.theme = ThemeSettings {
-            preset: ThemePreset::Custom,
-            panel: "#123456".to_owned(),
-            accent: "#00ffaa".to_owned(),
-            ..ThemeSettings::default()
+        let mut settings = OverlaySettings {
+            theme: ThemeSettings {
+                preset: ThemePreset::Custom,
+                panel: "#123456".to_owned(),
+                accent: "#00ffaa".to_owned(),
+                ..ThemeSettings::default()
+            },
+            ..OverlaySettings::default()
         };
         settings.appearance.font_family = "DejaVu Sans".to_owned();
         settings.appearance.blur_intensity = 0.25;

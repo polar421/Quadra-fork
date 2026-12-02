@@ -277,7 +277,6 @@ mod tests {
             gpu_model: "0x73ff".to_owned(),
             gpu_driver: "amdgpu".to_owned(),
             gpu_driver_version: "6.15.4".to_owned(),
-            ..HostProfile::default()
         });
         state
     }

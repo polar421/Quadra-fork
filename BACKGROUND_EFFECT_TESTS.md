@@ -5,12 +5,11 @@
 Run from the repository root:
 
 ```sh
-CARGO_TARGET_DIR=/home/polar/.cache/quadra-audit-target \
+CARGO_TARGET_DIR=target \
   cargo test -p quadra --bin quadra --offline
 
-CARGO_TARGET_DIR=/home/polar/.cache/quadra-audit-target \
-  cargo clippy -p quadra --bin quadra --offline -- \
-  -D warnings -A clippy::too_many_arguments -A clippy::redundant_field_names
+CARGO_TARGET_DIR=target \
+  cargo clippy -p quadra --bin quadra --offline -- -D warnings
 ```
 
 Results on 2026-11-30:
@@ -61,11 +60,11 @@ The unit tests do not create a real window. They cover the scene registry, WGSL 
 Run the ignored evidence renderer:
 
 ```sh
-CARGO_TARGET_DIR=/home/polar/.cache/quadra-audit-target \
+CARGO_TARGET_DIR=target \
   cargo test -p quadra --bin quadra --offline \
   renders_background_evidence -- --ignored --nocapture
 
-QUADRA_BACKGROUND_VIDEO=1 CARGO_TARGET_DIR=/home/polar/.cache/quadra-audit-target \
+QUADRA_BACKGROUND_VIDEO=1 CARGO_TARGET_DIR=target \
   cargo test -p quadra --bin quadra --offline \
   renders_background_evidence -- --ignored --nocapture
 ```
@@ -154,7 +153,7 @@ The app screenshots were taken from an isolated headless Weston compositor with 
 
 ```sh
 git status --short
-CARGO_TARGET_DIR=/home/polar/.cache/quadra-audit-target \
+CARGO_TARGET_DIR=target \
   cargo test -p quadra --bin quadra --offline
 ```
 

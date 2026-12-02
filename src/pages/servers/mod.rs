@@ -93,6 +93,11 @@ impl Servers {
     }
 }
 
+fn can_join(state: &AppState) -> bool {
+    let action = PlayAction::for_client(state, Client::Player);
+    action == PlayAction::Play(Client::Player) && action.is_available(state)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -109,9 +114,4 @@ mod tests {
             let _ = servers.view(&state, look);
         }
     }
-}
-
-fn can_join(state: &AppState) -> bool {
-    let action = PlayAction::for_client(state, Client::Player);
-    action == PlayAction::Play(Client::Player) && action.is_available(state)
 }

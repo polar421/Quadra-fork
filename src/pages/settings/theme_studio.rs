@@ -267,19 +267,10 @@ impl fmt::Display for PatternKind {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct ThemeStudio {
     draft: Option<ThemeDraft>,
     clear_overrides_armed: bool,
-}
-
-impl Default for ThemeStudio {
-    fn default() -> Self {
-        Self {
-            draft: None,
-            clear_overrides_armed: false,
-        }
-    }
 }
 
 impl ThemeStudio {
@@ -389,10 +380,10 @@ impl ThemeStudio {
                 }
             }
             StudioMessage::BackgroundStop(index, colour) => {
-                if let Some(draft) = &mut self.draft {
-                    if let Some(stop) = draft.background_stops.get_mut(index) {
-                        stop.colour = colour.chars().take(40).collect();
-                    }
+                if let Some(draft) = &mut self.draft
+                    && let Some(stop) = draft.background_stops.get_mut(index)
+                {
+                    stop.colour = colour.chars().take(40).collect();
                 }
             }
             StudioMessage::AddBackgroundStop => {
@@ -401,13 +392,12 @@ impl ThemeStudio {
                 }
             }
             StudioMessage::RemoveBackgroundStop(index) => {
-                if let Some(draft) = &mut self.draft {
-                    if draft.background_stops.len() > 2
-                        && index > 0
-                        && index + 1 < draft.background_stops.len()
-                    {
-                        draft.background_stops.remove(index);
-                    }
+                if let Some(draft) = &mut self.draft
+                    && draft.background_stops.len() > 2
+                    && index > 0
+                    && index + 1 < draft.background_stops.len()
+                {
+                    draft.background_stops.remove(index);
                 }
             }
             StudioMessage::BackgroundAngle(angle) => {
@@ -431,10 +421,10 @@ impl ThemeStudio {
                 }
             }
             StudioMessage::AnimationColour(index, colour) => {
-                if let Some(draft) = &mut self.draft {
-                    if let Some(slot) = draft.animation_colours.get_mut(index) {
-                        *slot = colour.chars().take(40).collect();
-                    }
+                if let Some(draft) = &mut self.draft
+                    && let Some(slot) = draft.animation_colours.get_mut(index)
+                {
+                    *slot = colour.chars().take(40).collect();
                 }
             }
             StudioMessage::Save => self.save(state),
@@ -988,9 +978,11 @@ pub fn studio_group<'a>(
                         "Corner radius",
                         "How round cards, buttons and fields are",
                         draft.radius,
-                        0..=40,
-                        1,
-                        "px",
+                        SpinSpec {
+                            range: 0..=40,
+                            step: 1,
+                            unit: "px",
+                        },
                         StudioMessage::Radius,
                     ),
                     "theme studio radius corners shape",
@@ -1001,9 +993,11 @@ pub fn studio_group<'a>(
                         "Border width",
                         "0 removes borders; up to 4 px draws heavier outlines",
                         draft.border_width,
-                        0..=4,
-                        1,
-                        "px",
+                        SpinSpec {
+                            range: 0..=4,
+                            step: 1,
+                            unit: "px",
+                        },
                         StudioMessage::BorderWidth,
                     ),
                     "theme studio border width outline",
@@ -1014,9 +1008,11 @@ pub fn studio_group<'a>(
                         "Panel opacity",
                         "Fades cards and dialogs so gradients, patterns and shaders show through",
                         draft.panel_opacity,
-                        10..=100,
-                        5,
-                        "%",
+                        SpinSpec {
+                            range: 10..=100,
+                            step: 5,
+                            unit: "%",
+                        },
                         StudioMessage::PanelOpacity,
                     ),
                     "theme studio transparency opacity glass panels window",
@@ -1038,9 +1034,11 @@ pub fn studio_group<'a>(
                         "Font weight",
                         "400 is regular, 600 semibold and 700 bold",
                         draft.font_weight,
-                        100..=900,
-                        100,
-                        "",
+                        SpinSpec {
+                            range: 100..=900,
+                            step: 100,
+                            unit: "",
+                        },
                         StudioMessage::FontWeight,
                     ),
                     "theme studio typography font weight bold light",
@@ -1361,16 +1359,21 @@ fn quick_swatch<'a>(rgb: u32, slot: ColorSlot, look: Look) -> Element<'a, Messag
     .into()
 }
 
+struct SpinSpec<'a> {
+    range: std::ops::RangeInclusive<u32>,
+    step: u32,
+    unit: &'a str,
+}
+
 fn studio_spin_row<'a>(
     look: Look,
     title: &'a str,
     subtitle: &'a str,
     value: u32,
-    range: std::ops::RangeInclusive<u32>,
-    step: u32,
-    unit: &'a str,
+    spec: SpinSpec<'a>,
     message: impl Fn(u32) -> StudioMessage + 'a,
 ) -> Element<'a, Message> {
+    let SpinSpec { range, step, unit } = spec;
     let (lowest, highest) = (*range.start(), *range.end());
     let lower = value.saturating_sub(step).max(lowest);
     let higher = value.saturating_add(step).min(highest);
@@ -1506,19 +1509,18 @@ fn backdrop_rows<'a>(draft: &ThemeDraft, look: Look) -> Vec<Element<'a, Message>
                     .stack_suffixes()
                     .into(),
             );
-            rows.push(
-                studio_spin_row(
-                    look,
-                    "Gradient angle",
-                    "0° points up, 180° points down",
-                    draft.background_angle,
-                    0..=360,
-                    15,
-                    "°",
-                    StudioMessage::BackgroundAngle,
-                )
-                .into(),
-            );
+            rows.push(studio_spin_row(
+                look,
+                "Gradient angle",
+                "0° points up, 180° points down",
+                draft.background_angle,
+                SpinSpec {
+                    range: 0..=360,
+                    step: 15,
+                    unit: "°",
+                },
+                StudioMessage::BackgroundAngle,
+            ));
             rows
         }
         BackdropKind::Pattern => {
