@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::error::Error;
+
+pub mod fishstrap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -223,11 +225,12 @@ pub enum ThemePreset {
     Paper,
     Phosphor,
     Prism,
+    Fishstrap,
     Custom,
 }
 
 impl ThemePreset {
-    pub const ALL: [ThemePreset; 10] = [
+    pub const ALL: [ThemePreset; 11] = [
         ThemePreset::FollowQuadra,
         ThemePreset::Dark,
         ThemePreset::Light,
@@ -237,6 +240,7 @@ impl ThemePreset {
         ThemePreset::Paper,
         ThemePreset::Phosphor,
         ThemePreset::Prism,
+        ThemePreset::Fishstrap,
         ThemePreset::Custom,
     ];
 
@@ -251,12 +255,13 @@ impl ThemePreset {
             ThemePreset::Paper => "Paper",
             ThemePreset::Phosphor => "Phosphor",
             ThemePreset::Prism => "Prism",
+            ThemePreset::Fishstrap => "Fishstrap",
             ThemePreset::Custom => "Custom",
         }
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ThemeSettings {
     pub preset: ThemePreset,
@@ -306,6 +311,9 @@ impl ThemeSettings {
         self.dock = sanitize_color(&self.dock, &defaults.dock);
         self.notification = sanitize_color(&self.notification, &defaults.notification);
         self.shadow = sanitize_color(&self.shadow, &defaults.shadow);
+        if self.preset == ThemePreset::Fishstrap && !fishstrap::is_stock(self) {
+            self.preset = ThemePreset::Custom;
+        }
     }
 }
 
@@ -1026,6 +1034,60 @@ dock_visible = true
         assert_eq!(sanitize_font_family("  DejaVu Sans  "), "DejaVu Sans");
         assert_eq!(sanitize_font_family("\u{7}"), "");
         assert_eq!(OverlaySettings::default().appearance.font_family, "");
+    }
+
+    #[test]
+    fn fishstrap_theme_round_trips_with_its_own_palette() {
+        let theme = fishstrap::theme();
+        assert_eq!(theme.preset, ThemePreset::Fishstrap);
+        assert_eq!(ThemePreset::Fishstrap.label(), "Fishstrap");
+        for (name, value) in [
+            ("panel", &theme.panel),
+            ("card", &theme.card),
+            ("border", &theme.border),
+            ("text", &theme.text),
+            ("secondary text", &theme.secondary_text),
+            ("accent", &theme.accent),
+            ("button", &theme.button),
+            ("button hover", &theme.button_hover),
+            ("dock", &theme.dock),
+            ("notification", &theme.notification),
+            ("shadow", &theme.shadow),
+        ] {
+            assert!(
+                valid_color(value),
+                "Fishstrap has an invalid {name}: {value}"
+            );
+        }
+        assert_eq!(theme.panel, fishstrap::PANEL);
+        assert_eq!(theme.card, fishstrap::SURFACE);
+        assert_eq!(theme.accent, fishstrap::ACCENT);
+        assert!(valid_color(fishstrap::HEADER));
+        assert_ne!(fishstrap::HEADER, fishstrap::PANEL);
+        let mut settings = OverlaySettings::default();
+        settings.theme = theme.clone();
+        let path = std::env::temp_dir().join(format!(
+            "quadra-fishstrap-theme-{}.toml",
+            std::process::id()
+        ));
+        settings.save_to(&path).unwrap();
+        let saved = OverlaySettings::load_from(&path).unwrap();
+        let _ = fs::remove_file(path);
+        assert_eq!(saved.theme.preset, ThemePreset::Fishstrap);
+        assert_eq!(saved.theme.panel, theme.panel);
+        assert_eq!(saved.theme.accent, theme.accent);
+        assert_eq!(ThemePreset::ALL.len(), 11);
+        assert!(fishstrap::is_stock(&theme));
+
+        let export = OverlayThemeExport::from_settings(&saved);
+        let mut imported = OverlaySettings::default();
+        export.apply_to(&mut imported);
+        assert_eq!(imported.theme.preset, ThemePreset::Fishstrap);
+        let mut altered = export.clone();
+        altered.theme.accent = "#123456".to_owned();
+        altered.apply_to(&mut imported);
+        assert_eq!(imported.theme.preset, ThemePreset::Custom);
+        assert!(!fishstrap::is_stock(&imported.theme));
     }
 
     #[test]

@@ -15,6 +15,14 @@ use std::process::ExitCode;
 const APP_ID: &str = "org.quadrahq.Quadra";
 
 fn main() -> ExitCode {
+    if backend::vr_probe_requested() {
+        return backend::run_vr_probe();
+    }
+
+    if backend::graphics_probe_requested() {
+        return backend::run_graphics_probe();
+    }
+
     let invocation = Invocation::of_this_process();
     if let Some(exit_code) = command_line::run_report_if_requested(&invocation) {
         return exit_code;

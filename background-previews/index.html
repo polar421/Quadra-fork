@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quadra background effects — evidence</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0d12;
+      --card: #151923;
+      --line: #2a3040;
+      --text: #eef2ff;
+      --muted: #9aa6c2;
+      --accent: #8f7dff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at 20% 0%, #1a1530, var(--bg) 45%);
+      color: var(--text);
+      font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    main { width: min(1240px, calc(100% - 40px)); margin: 0 auto; padding: 48px 0 72px; }
+    header { margin-bottom: 36px; }
+    h1 { font-size: clamp(28px, 5vw, 48px); line-height: 1.05; margin: 0 0 12px; letter-spacing: -.03em; }
+    h2 { font-size: 22px; margin: 48px 0 16px; letter-spacing: -.02em; }
+    p { margin: 0 0 14px; color: var(--muted); max-width: 78ch; }
+    code { color: #cfc8ff; background: #1c2030; padding: 1px 5px; border-radius: 5px; }
+    .badge {
+      display: inline-block; padding: 5px 10px; border: 1px solid var(--line);
+      border-radius: 999px; color: var(--accent); font-size: 12px;
+      letter-spacing: .08em; text-transform: uppercase; margin-bottom: 18px;
+    }
+    .grid { display: grid; gap: 16px; }
+    .effects { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+    .shots { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+    .card {
+      background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+      overflow: hidden; box-shadow: 0 18px 50px #0005;
+    }
+    .card video, .card img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #05060a; }
+    .card .body { padding: 13px 15px 15px; }
+    .card h3 { margin: 0 0 3px; font-size: 16px; }
+    .card p { margin: 0; font-size: 13px; }
+    .wide { grid-column: 1 / -1; }
+    .wide img { aspect-ratio: auto; }
+    .note {
+      border: 1px solid #3a3550; background: #19172a; border-radius: 12px;
+      padding: 14px 16px; color: #cfc8ff;
+    }
+    .note strong { color: #fff; }
+    footer { margin-top: 52px; border-top: 1px solid var(--line); padding-top: 18px; color: var(--muted); font-size: 13px; }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="badge">GPU evidence · RTX 3060 · Vulkan</div>
+    <h1>Quadra background effects</h1>
+    <p>Seven real WGSL scenes, custom palettes, quality modes and saved presets. Everything below was rendered by the production scene pipelines or captured from a Quadra window running in an isolated headless Weston session. No video files, static artwork or mockups are used for the effects themselves.</p>
+    <p class="note"><strong>Not a screenshot of the user's desktop.</strong> The app shots come from private headless Weston sessions with a temporary config, including a 2× display-scale run. The stills and videos were rendered offscreen by <code>renders_background_evidence</code> at 960×540 and 640×360.</p>
+  </header>
+
+  <h2>The seven effects</h2>
+  <div class="grid effects">
+    <article class="card"><video src="warp.webm" poster="warp.png" autoplay loop muted playsinline></video><div class="body"><h3>Warp</h3><p>Radial star streaks, a soft nebula, depth and speed.</p></div></article>
+    <article class="card"><video src="rain.webm" poster="rain.png" autoplay loop muted playsinline></video><div class="body"><h3>Rain</h3><p>Layered rain, drifting mist and occasional lightning.</p></div></article>
+    <article class="card"><video src="lava.webm" poster="lava.png" autoplay loop muted playsinline></video><div class="body"><h3>Lava</h3><p>Domain-warped molten bodies with bright veins.</p></div></article>
+    <article class="card"><video src="silk.webm" poster="silk.png" autoplay loop muted playsinline></video><div class="body"><h3>Silk</h3><p>Layered folds, slow drift and moving sheen.</p></div></article>
+    <article class="card"><video src="snow.webm" poster="snow.png" autoplay loop muted playsinline></video><div class="body"><h3>Snow</h3><p>Multiple depths, varied flake sizes and large soft near flakes.</p></div></article>
+    <article class="card"><video src="petals.webm" poster="petals.png" autoplay loop muted playsinline></video><div class="body"><h3>Petals</h3><p>Rotated petal motes, flutter and a blush haze.</p></div></article>
+    <article class="card"><video src="horizon.webm" poster="horizon.png" autoplay loop muted playsinline></video><div class="body"><h3>Horizon</h3><p>Striped sun, atmospheric glow and a moving perspective grid.</p></div></article>
+  </div>
+
+  <h2>In the app</h2>
+  <div class="grid shots">
+    <article class="card wide"><img src="ui-gallery.png" alt="Quadra background gallery with Warp, Rain, Lava, Silk, Snow, Petals and Horizon cards"><div class="body"><h3>Live shader gallery</h3><p>Every card renders the actual scene as a still until hovered. Bokeh and Warp share the first row; Rain, Lava, Silk, Snow, Petals, Horizon, Lines and Facets follow. The selected card carries a check mark.</p></div></article>
+    <article class="card"><img src="ui-gallery-360.png" alt="Two-column background gallery at 360 pixels wide with Warp, Rain, Lava and more"><div class="body"><h3>Gallery at 360 px</h3><p>Two columns keep every card and its selected check inside the smallest supported window; shader stills are real renders, not artwork.</p></div></article>
+    <article class="card"><img src="ui-gallery-per-effect.png" alt="Lava selected while the Warp card shows Warp's stored green palette"><div class="body"><h3>Per-effect preview colours</h3><p>Lava is selected, but the Warp card still uses the green test palette stored for Warp, not the active effect's or the theme's colours.</p></div></article>
+    <article class="card"><img src="ui-save-row-360.png" alt="Save current background row at 360 pixels with the name field and Save button below the description"><div class="body"><h3>Save row at 360 px</h3><p>The name field and Save button stack below the description instead of squeezing it into a word-wide column.</p></div></article>
+    <article class="card"><img src="ui-warp-settings.png" alt="Quadra settings with Warp behind the Background effects controls"><div class="body"><h3>Warp behind Settings (pre-floor)</h3><p>Opaque cards keep controls readable while the effect shows through the page. This capture predates the 30% dimming floor, so its row still shows 15%.</p></div></article>
+    <article class="card"><img src="ui-color-edit.png" alt="Warp nebula colour changed to #4c6fff"><div class="body"><h3>Colour editing</h3><p>Warp’s nebula set to <code>#4c6fff</code>. The swatch and shader update immediately.</p></div></article>
+    <article class="card"><img src="ui-saved-preset.png" alt="Saved My Blue Warp preset and its rename controls"><div class="body"><h3>Saved preset</h3><p>“My Blue Warp” stored with its effect, colours, motion, quality and dimming. The row offers apply, rename, duplicate and delete.</p></div></article>
+    <article class="card"><img src="ui-low-quality-live.png" alt="Warp at Low quality with fewer stars and a custom palette"><div class="body"><h3>Low quality, applied live</h3><p>Fewer particles, coarser glow and lower pacing. The selected quality and the custom palette are visible without a restart.</p></div></article>
+    <article class="card"><img src="ui-color-picker.png" alt="Quick colour palette opened under a colour row"><div class="body"><h3>Quick colour picker</h3><p>Click a swatch to open ten quick colours or return to the theme colour. Picking one applies immediately.</p></div></article>
+    <article class="card"><img src="ui-effect-colors.png" alt="Lava with its own palette while a saved Warp profile is listed"><div class="body"><h3>Per-effect palettes</h3><p>Lava shows its own default colours after Warp was customised; the saved Warp profile remains available.</p></div></article>
+    <article class="card"><img src="ui-theme-safe.png" alt="Aurora theme with Warp's custom purple palette still applied"><div class="body"><h3>Themes stay separate</h3><p>Aurora applied while Warp's custom palette, selected effect and saved profile remain unchanged.</p></div></article>
+  </div>
+
+  <h2>Readability</h2>
+  <div class="grid shots">
+    <article class="card wide"><img src="ui-home-lava.png" alt="Quadra Home with a Lava background at 30 percent dimming and a translucent content panel"><div class="body"><h3>Home over Lava, 30% dimming</h3><p>The new translucent content panel protects the title, status and secondary links at the default dimming.</p></div></article>
+    <article class="card"><img src="ui-persisted.png" alt="Quadra Home after restarting with Warp, its custom palette and Low quality"><div class="body"><h3>Persisted across restart</h3><p>Warp, its custom palette, speed, Low quality and the saved profile reload from <code>config.toml</code>.</p></div></article>
+    <article class="card"><img src="ui-home-readable.png" alt="Quadra Home over blue Lava at 45 percent dimming"><div class="body"><h3>Stronger dimming</h3><p>The same layout at 45% dimming, with a custom blue first light.</p></div></article>
+    <article class="card"><img src="ui-home-small.png" alt="Quadra Home at 720 by 520"><div class="body"><h3>720×520 window</h3><p>Navigation, panel and controls still fit at a small window size.</p></div></article>
+    <article class="card"><img src="ui-settings-small.png" alt="Quadra settings controls at 720 by 520"><div class="body"><h3>Settings at 720×520</h3><p>Background controls, dropdowns and spinner buttons remain usable.</p></div></article>
+    <article class="card wide"><img src="ui-home-lava-scale2.png" alt="Quadra Home at 2x display scale over bright Lava at 30 percent dimming"><div class="body"><h3>2× display scale</h3><p>The Lava scene fills the physical window at 1600×1200 while the 800×600 logical layout stays usable. At 150% intensity and the 30% dimming floor, the Home panel and its text remain readable.</p></div></article>
+  </div>
+
+  <h2>Custom colours and quality</h2>
+  <div class="grid shots">
+    <article class="card"><img src="custom-blue-warp.png" alt="Blue and purple Warp"><div class="body"><h3>Blue Warp</h3><p><code>#4c6fff</code>, <code>#b388ff</code>, <code>#e8f0ff</code>.</p></div></article>
+    <article class="card"><img src="custom-pink-silk.png" alt="Pink and purple Silk"><div class="body"><h3>Pink Silk</h3><p><code>#ff4fc8</code>, <code>#7b5cff</code>, <code>#ffe0f4</code>.</p></div></article>
+    <article class="card"><img src="custom-monochrome-snow.png" alt="Monochrome Snow"><div class="body"><h3>Monochrome Snow</h3><p>White flakes with a cool grey drift.</p></div></article>
+    <article class="card"><img src="low-quality-warp.png" alt="Low quality Warp still"><div class="body"><h3>Low-quality Warp</h3><p>Low mode uses half the motes and a coarser glow texture.</p></div></article>
+  </div>
+
+  <footer>
+    Rendered with wgpu 27 through the production <code>ScenePipeline</code>. Still images: 960×540. Videos: 640×360, 24 fps, 3 seconds. UI captures: 800×600, 1024×700 and 720×520 from a private headless Weston session. Full test and limitation notes are in <a href="../BACKGROUND_EFFECT_TESTS.md">BACKGROUND_EFFECT_TESTS.md</a>.
+  </footer>
+</main>
+</body>
+</html>

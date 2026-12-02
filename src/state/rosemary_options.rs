@@ -4,19 +4,42 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Renderer {
     #[default]
-    #[serde(rename = "metal")]
+    #[serde(rename = "automatic")]
+    Automatic,
+    #[serde(rename = "metal", alias = "vulkan")]
     Metal,
     #[serde(rename = "opengl")]
     OpenGl,
+    #[serde(rename = "zink")]
+    Zink,
 }
 
 impl Choice for Renderer {
-    const ALL: &'static [Self] = &[Self::Metal, Self::OpenGl];
+    const ALL: &'static [Self] = &[Self::Automatic, Self::Metal, Self::OpenGl, Self::Zink];
 
     fn label(self) -> &'static str {
         match self {
-            Self::Metal => "Metal (via Vulkan)",
+            Self::Automatic => "Automatic",
+            Self::Metal => "Vulkan (native)",
             Self::OpenGl => "OpenGL",
+            Self::Zink => "OpenGL via Zink",
+        }
+    }
+}
+
+impl Renderer {
+    pub fn explanation(self) -> &'static str {
+        match self {
+            Self::Automatic => {
+                "Picks Vulkan for normal gameplay and OpenGL through Zink for VR when supported. \
+                 Falls back to native OpenGL when Vulkan is unavailable."
+            }
+            Self::Metal => "Roblox's Metal renderer through Rosemary's Vulkan backend.",
+            Self::OpenGl => "The system's native OpenGL driver, without Zink.",
+            Self::Zink => {
+                "Roblox's OpenGL renderer through Mesa's Vulkan-backed Zink driver. \
+                 Roblox Player only; Studio uses native OpenGL."
+            }
         }
     }
 }

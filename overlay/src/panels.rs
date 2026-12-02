@@ -2231,6 +2231,7 @@ fn notification_preview<'a>(app: &'a Overlay) -> Element<'a, Message> {
     let s = app.scale;
     let style = &app.settings.toast;
     let radius = style.corner_radius;
+    let [accent, neutral, faded_accent] = style::notification_samples();
     container(
         column![
             row![
@@ -2238,7 +2239,7 @@ fn notification_preview<'a>(app: &'a Overlay) -> Element<'a, Message> {
                     .width(Length::Fill)
                     .height(Length::Fixed(sized(28.0, s)))
                     .style(move |_theme| container::Style {
-                        background: Some(Background::Color(Color::from_rgb8(0xD9, 0x8A, 0x38))),
+                        background: Some(Background::Color(accent)),
                         border: Border {
                             radius: 4.0.into(),
                             ..Border::default()
@@ -2249,7 +2250,7 @@ fn notification_preview<'a>(app: &'a Overlay) -> Element<'a, Message> {
                     .width(Length::Fill)
                     .height(Length::Fixed(sized(28.0, s)))
                     .style(move |_theme| container::Style {
-                        background: Some(Background::Color(Color::from_rgb8(0x2A, 0x2A, 0x2E))),
+                        background: Some(Background::Color(neutral)),
                         border: Border {
                             radius: 4.0.into(),
                             ..Border::default()
@@ -2260,7 +2261,7 @@ fn notification_preview<'a>(app: &'a Overlay) -> Element<'a, Message> {
                     .width(Length::Fill)
                     .height(Length::Fixed(sized(28.0, s)))
                     .style(move |_theme| container::Style {
-                        background: Some(Background::Color(Color::from_rgb8(0xE0, 0xBF, 0x5A))),
+                        background: Some(Background::Color(faded_accent)),
                         border: Border {
                             radius: 4.0.into(),
                             ..Border::default()
@@ -2276,7 +2277,7 @@ fn notification_preview<'a>(app: &'a Overlay) -> Element<'a, Message> {
                     .center_x(Length::Fixed(sized(28.0, s)))
                     .center_y(Length::Fixed(sized(28.0, s)))
                     .style(|_theme| container::Style {
-                        background: Some(Background::Color(Color::from_rgba(1.0, 1.0, 1.0, 0.06))),
+                        background: Some(Background::Color(style::icon_plate())),
                         border: Border {
                             color: style::border(),
                             width: 1.0,
@@ -2351,15 +2352,7 @@ fn segmented<'a>(options: &[(&str, bool)], messages: &[Message], s: f32) -> Elem
     }
     container(row)
         .padding(2.0)
-        .style(|_theme| container::Style {
-            background: Some(Background::Color(Color::from_rgba(0.0, 0.0, 0.0, 0.22))),
-            border: Border {
-                color: style::border(),
-                width: 1.0,
-                radius: 6.0.into(),
-            },
-            ..container::Style::default()
-        })
+        .style(style::segmented_track_style())
         .into()
 }
 
@@ -2390,15 +2383,7 @@ fn animation_segments<'a>(app: &'a Overlay, s: f32) -> Element<'a, Message> {
     }
     container(row)
         .padding(2.0)
-        .style(|_theme| container::Style {
-            background: Some(Background::Color(Color::from_rgba(0.0, 0.0, 0.0, 0.22))),
-            border: Border {
-                color: style::border(),
-                width: 1.0,
-                radius: 6.0.into(),
-            },
-            ..container::Style::default()
-        })
+        .style(style::segmented_track_style())
         .into()
 }
 

@@ -12,7 +12,10 @@ use crate::state::{AppState, Theme};
 use crate::utils::lasting_name;
 use iced::gradient::Linear;
 use iced::widget::{Space, button, column, container, pick_list, row, stack, text, text_input};
-use iced::{Alignment, Background, Border, Color, Element, Font, Length, Padding, Radians, Task};
+use iced::{
+    Alignment, Background, Border, Color, Element, Font, Length, Padding, Radians, Shadow, Task,
+    Vector,
+};
 use overlay_config::{
     AnimationSettings, AnimationStyle, Appearance, DockAnimation, DockPosition, Easing,
     OverlaySettings, OverlayThemeExport, ThemePreset, ThemeSettings, ToastAnimation,
@@ -229,11 +232,7 @@ impl OverlayPage {
     pub fn update(&mut self, state: &AppState, message: OverlayMessage) -> Task<Message> {
         match message {
             OverlayMessage::Preset(preset) => {
-                if preset == ThemePreset::Custom {
-                    self.draft.theme.preset = ThemePreset::Custom;
-                } else if let Some(look) = preset_look(state, preset) {
-                    apply_look(&mut self.draft.theme, look, preset);
-                }
+                self.draft.theme = preset_theme(state, preset, &self.draft.theme);
                 self.touched();
             }
             OverlayMessage::ColorEdited(slot, value) => {
@@ -571,17 +570,7 @@ impl OverlayPage {
         let chosen = self.draft.theme.preset;
         let cards = ThemePreset::ALL.into_iter().map(|preset| {
             let is_chosen = preset == chosen;
-            let preview_theme = if preset == ThemePreset::Custom {
-                self.draft.theme.clone()
-            } else {
-                preset_look(state, preset)
-                    .map(|preset_look| {
-                        let mut theme = ThemeSettings::default();
-                        apply_look(&mut theme, preset_look, preset);
-                        theme
-                    })
-                    .unwrap_or_else(|| self.draft.theme.clone())
-            };
+            let preview_theme = preset_theme(state, preset, &self.draft.theme);
             let preview = mini_preview(&preview_theme, &self.draft.appearance, look);
             picker_card(
                 look,
@@ -1228,6 +1217,23 @@ fn ov(message: OverlayMessage) -> Message {
     Message::Settings(SettingsMessage::Overlay(message))
 }
 
+fn preset_theme(state: &AppState, preset: ThemePreset, current: &ThemeSettings) -> ThemeSettings {
+    if preset == ThemePreset::Custom {
+        let mut theme = current.clone();
+        theme.preset = ThemePreset::Custom;
+        return theme;
+    }
+    if preset == ThemePreset::Fishstrap {
+        return overlay_config::fishstrap::theme();
+    }
+    let Some(look) = preset_look(state, preset) else {
+        return current.clone();
+    };
+    let mut theme = ThemeSettings::default();
+    apply_look(&mut theme, look, preset);
+    theme
+}
+
 fn preset_look(state: &AppState, preset: ThemePreset) -> Option<Look> {
     let theme = match preset {
         ThemePreset::FollowQuadra => return Some(Look::of(state)),
@@ -1239,7 +1245,7 @@ fn preset_look(state: &AppState, preset: ThemePreset) -> Option<Look> {
         ThemePreset::Paper => Theme::Paper,
         ThemePreset::Phosphor => Theme::Phosphor,
         ThemePreset::Prism => Theme::Prism,
-        ThemePreset::Custom => return None,
+        ThemePreset::Fishstrap | ThemePreset::Custom => return None,
     };
     Some(Look::for_theme(theme))
 }
@@ -1277,6 +1283,9 @@ fn mini_preview<'a>(
     appearance: &Appearance,
     look: Look,
 ) -> Element<'a, Message> {
+    if theme.preset == ThemePreset::Fishstrap {
+        return fishstrap_preview(theme, look);
+    }
     let panel = color_of(&theme.panel, look.window);
     let card = color_of(&theme.card, look.card);
     let border = color_of(&theme.border, look.border);
@@ -1425,6 +1434,214 @@ fn mini_preview<'a>(
             ..container::Style::default()
         })
         .into()
+}
+
+fn fishstrap_preview<'a>(theme: &ThemeSettings, look: Look) -> Element<'a, Message> {
+    use overlay_config::fishstrap;
+
+    let panel = color_of(&theme.panel, look.window);
+    let card = color_of(&theme.card, look.card);
+    let header = color_of(fishstrap::HEADER, panel);
+    let elevated = color_of(fishstrap::ELEVATED, card);
+    let border = color_of(&theme.border, look.border);
+    let text_color = color_of(&theme.text, look.text);
+    let secondary = color_of(&theme.secondary_text, look.dimmed);
+    let disabled = color_of(fishstrap::TEXT_DISABLED, secondary);
+    let accent = color_of(&theme.accent, look.accent);
+    let dock = color_of(&theme.dock, look.dialog);
+    let shadow = color_of(&theme.shadow, Color::BLACK);
+    let radius = fishstrap::CORNER_RADIUS * 0.7;
+    let border_width = fishstrap::BORDER_WIDTH;
+    let line = |width: f32, color: Color| {
+        container(Space::new().width(width).height(3.0)).style(move |_| container::Style {
+            background: Some(Background::Color(color)),
+            border: Border {
+                radius: 2.0.into(),
+                ..Border::default()
+            },
+            ..container::Style::default()
+        })
+    };
+    let square = |size: f32, color: Color, corner: f32| {
+        container(Space::new().width(size).height(size)).style(move |_| container::Style {
+            background: Some(Background::Color(color)),
+            border: Border {
+                radius: corner.into(),
+                ..Border::default()
+            },
+            ..container::Style::default()
+        })
+    };
+    let nav = container(
+        column![
+            line(18.0, accent),
+            line(14.0, disabled),
+            line(
+                16.0,
+                Color {
+                    a: 0.35,
+                    ..text_color
+                }
+            ),
+            Space::new().height(Length::Fill),
+            square(
+                11.0,
+                Color {
+                    a: 0.22,
+                    ..text_color
+                },
+                6.0
+            ),
+        ]
+        .spacing(fishstrap::SPACING * 0.75)
+        .padding(fishstrap::SPACING * 0.75),
+    )
+    .width(32.0)
+    .height(Length::Fill)
+    .style(move |_| container::Style {
+        background: Some(Background::Color(Color { a: 0.5, ..dock })),
+        border: Border {
+            color: border,
+            width: border_width,
+            radius: 6.0.into(),
+        },
+        ..container::Style::default()
+    });
+    let title = container(
+        row![
+            square(12.0, accent, 4.0),
+            line(42.0, text_color),
+            Space::new().width(Length::Fill),
+            line(6.0, secondary),
+            line(6.0, secondary),
+        ]
+        .spacing(5)
+        .align_y(Alignment::Center),
+    )
+    .padding([4, 6])
+    .style(move |_| container::Style {
+        background: Some(Background::Color(header)),
+        border: Border {
+            radius: 4.0.into(),
+            ..Border::default()
+        },
+        ..container::Style::default()
+    });
+    let content = column![
+        container(
+            column![
+                line(56.0, text_color),
+                line(
+                    38.0,
+                    Color {
+                        a: 0.45,
+                        ..text_color
+                    }
+                ),
+                Space::new().height(Length::Fill),
+                container(Space::new().width(22.0).height(6.0)).style(move |_| {
+                    container::Style {
+                        background: Some(Background::Color(accent)),
+                        border: Border {
+                            radius: 3.0.into(),
+                            ..Border::default()
+                        },
+                        ..container::Style::default()
+                    }
+                }),
+            ]
+            .spacing(fishstrap::SPACING * 0.625)
+            .padding(fishstrap::SPACING),
+        )
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .style(move |_| container::Style {
+            background: Some(Background::Color(card)),
+            border: Border {
+                color: border,
+                width: border_width,
+                radius: radius.into(),
+            },
+            shadow: Shadow {
+                color: Color { a: 0.32, ..shadow },
+                offset: Vector::new(0.0, fishstrap::ELEVATION),
+                blur_radius: fishstrap::ELEVATION * 3.0,
+            },
+            ..container::Style::default()
+        }),
+        row![
+            container(line(24.0, secondary))
+                .width(Length::Fill)
+                .padding(fishstrap::SPACING * 0.75)
+                .style(move |_| container::Style {
+                    background: Some(Background::Color(elevated)),
+                    border: Border {
+                        color: border,
+                        width: border_width,
+                        radius: radius.into(),
+                    },
+                    ..container::Style::default()
+                }),
+            container(line(24.0, secondary))
+                .width(Length::Fill)
+                .padding(fishstrap::SPACING * 0.75)
+                .style(move |_| container::Style {
+                    background: Some(Background::Color(elevated)),
+                    border: Border {
+                        color: border,
+                        width: border_width,
+                        radius: radius.into(),
+                    },
+                    ..container::Style::default()
+                }),
+        ]
+        .spacing(fishstrap::SPACING * 0.625)
+        .height(20.0),
+    ]
+    .spacing(fishstrap::SPACING * 0.625)
+    .height(Length::Fill);
+    container(
+        column![
+            title,
+            row![nav, content]
+                .spacing(fishstrap::SPACING * 0.75)
+                .height(Length::Fill),
+            container(
+                row![
+                    square(9.0, accent, 5.0),
+                    line(28.0, secondary),
+                    Space::new().width(Length::Fill),
+                    line(16.0, accent),
+                ]
+                .spacing(5)
+                .align_y(Alignment::Center),
+            )
+            .padding([3, 6])
+            .style(move |_| container::Style {
+                background: Some(Background::Color(dock)),
+                border: Border {
+                    color: border,
+                    width: border_width,
+                    radius: 10.0.into(),
+                },
+                ..container::Style::default()
+            }),
+        ]
+        .spacing(fishstrap::SPACING * 0.5)
+        .padding(fishstrap::SPACING * 0.75),
+    )
+    .width(Length::Fill)
+    .height(Length::Fill)
+    .style(move |_| container::Style {
+        background: Some(Background::Color(panel)),
+        border: Border {
+            color: border,
+            width: border_width,
+            radius: (radius + 2.0).into(),
+        },
+        ..container::Style::default()
+    })
+    .into()
 }
 
 fn live_preview<'a>(settings: &'a OverlaySettings, look: Look) -> Element<'a, Message> {
@@ -2017,10 +2234,12 @@ mod tests {
     #[test]
     fn every_built_in_quadra_theme_becomes_a_valid_overlay_palette() {
         let state = AppState::default();
-        assert_eq!(ThemePreset::ALL.len(), Theme::ALL.len() + 2);
+        assert_eq!(ThemePreset::ALL.len(), Theme::ALL.len() + 3);
         assert!(ThemePreset::ALL.contains(&ThemePreset::FollowQuadra));
+        assert!(ThemePreset::ALL.contains(&ThemePreset::Fishstrap));
         assert!(ThemePreset::ALL.contains(&ThemePreset::Custom));
         assert!(preset_look(&state, ThemePreset::FollowQuadra).is_some());
+        assert!(preset_look(&state, ThemePreset::Fishstrap).is_none());
         assert!(preset_look(&state, ThemePreset::Custom).is_none());
         let mut panels = std::collections::HashSet::new();
         for theme in Theme::ALL {
@@ -2070,6 +2289,67 @@ mod tests {
                 contrast(panel, secondary)
             );
         }
+    }
+
+    #[test]
+    fn fishstrap_is_a_readable_distinct_overlay_palette() {
+        let theme = overlay_config::fishstrap::theme();
+        assert_eq!(theme.preset, ThemePreset::Fishstrap);
+        assert_eq!(theme.panel, overlay_config::fishstrap::PANEL);
+        assert_eq!(theme.card, overlay_config::fishstrap::SURFACE);
+        assert_eq!(theme.accent, overlay_config::fishstrap::ACCENT);
+        assert_ne!(theme.panel, ThemeSettings::default().panel);
+        assert_ne!(theme.card, ThemeSettings::default().card);
+        assert_ne!(theme.accent, ThemeSettings::default().accent);
+        for color in [
+            &theme.panel,
+            &theme.card,
+            &theme.border,
+            &theme.text,
+            &theme.secondary_text,
+            &theme.accent,
+            &theme.button,
+            &theme.button_hover,
+            &theme.dock,
+            &theme.notification,
+            &theme.shadow,
+        ] {
+            assert!(
+                overlay_config::valid_color(color),
+                "invalid Fishstrap color: {color}"
+            );
+        }
+        let panel = parse_color(&theme.panel).unwrap();
+        let text = parse_color(&theme.text).unwrap();
+        let secondary = parse_color(&theme.secondary_text).unwrap();
+        assert!(contrast(panel, text) >= 4.5);
+        assert!(contrast(panel, secondary) >= 4.5);
+        assert!(contrast(panel, parse_color(&theme.accent).unwrap()) >= 3.0);
+    }
+
+    #[test]
+    fn switching_themes_keeps_appearance_preferences_and_restores_fishstrap() {
+        let state = AppState::default();
+        let mut page = OverlayPage::default();
+        page.draft.appearance.corner_radius = 14.0;
+        page.draft.appearance.border_width = 3.0;
+        let _ = page.update(&state, OverlayMessage::Preset(ThemePreset::Fishstrap));
+        assert_eq!(page.draft.theme.preset, ThemePreset::Fishstrap);
+        assert_eq!(page.draft.theme.accent, overlay_config::fishstrap::ACCENT);
+        assert_eq!(page.draft.appearance.corner_radius, 14.0);
+        assert_eq!(page.draft.appearance.border_width, 3.0);
+        let fishstrap = page.draft.theme.clone();
+        let _ = page.update(&state, OverlayMessage::Preset(ThemePreset::Dark));
+        assert_eq!(page.draft.theme.preset, ThemePreset::Dark);
+        assert_ne!(page.draft.theme.accent, fishstrap.accent);
+        assert_eq!(page.draft.appearance.corner_radius, 14.0);
+        assert_eq!(page.draft.appearance.border_width, 3.0);
+        let _ = page.update(&state, OverlayMessage::Preset(ThemePreset::Fishstrap));
+        assert_eq!(page.draft.theme.preset, ThemePreset::Fishstrap);
+        assert_eq!(page.draft.theme.panel, fishstrap.panel);
+        assert_eq!(page.draft.theme.accent, fishstrap.accent);
+        assert_eq!(page.draft.appearance.corner_radius, 14.0);
+        assert_eq!(page.draft.appearance.border_width, 3.0);
     }
 
     #[test]

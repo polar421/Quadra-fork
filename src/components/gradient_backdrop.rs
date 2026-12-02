@@ -17,6 +17,14 @@ impl Glow {
             stops: Cow::Owned(stops),
         }
     }
+
+    pub fn angle(&self) -> f32 {
+        self.angle.0
+    }
+
+    pub fn stops(&self) -> &[(f32, Color)] {
+        &self.stops
+    }
 }
 
 pub fn gradient_backdrop<'a>(glow: &Glow) -> Element<'a, Message> {

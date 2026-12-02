@@ -3339,9 +3339,10 @@ checksum = "d55d956fa96f5ec02be2e13af0e20391a5aa83d6a074e3ad368959d0fab299ea"
 
 [[package]]
 name = "quadra"
-version = "0.52.0"
+version = "0.53.0"
 dependencies = [
  "anyhow",
+ "ash",
  "async-channel",
  "async-io",
  "async-task",
@@ -3352,6 +3353,7 @@ dependencies = [
  "iced",
  "image",
  "ksni",
+ "libloading",
  "naga",
  "nix 0.32.0",
  "notify-rust",
@@ -3388,7 +3390,7 @@ dependencies = [
 
 [[package]]
 name = "quadra-web-window"
-version = "0.52.0"
+version = "0.53.0"
 dependencies = [
  "anyhow",
  "async-channel",

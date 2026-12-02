@@ -1,10 +1,12 @@
 mod account;
 mod background;
 mod background_picture;
+mod background_profiles;
 mod backup;
 mod bloxstrap_rpc;
 mod butter_access;
 mod cache;
+mod compatibility;
 mod controller_access;
 mod cpu_limit;
 mod desktop_entries;
@@ -25,6 +27,7 @@ mod flatpak_override;
 mod fonts;
 mod game_activity;
 mod game_details;
+mod graphics;
 mod handlers;
 mod health;
 mod key_file;
@@ -61,8 +64,16 @@ mod vr_runtimes;
 mod vr_status;
 mod web_window;
 
+pub use background_profiles::{
+    export as export_background_profiles, import as import_background_profiles,
+};
 pub use backup::{BackupEntry, Category as BackupCategory};
 pub use butter_access::missing as missing_butter_access;
+pub use compatibility::{
+    delete_all as delete_compatibility_reports, export as export_compatibility_reports,
+    refresh as refresh_compatibility, refresh_community as refresh_compatibility_community,
+    send_pending as send_compatibility_reports, upload_available as compatibility_upload_available,
+};
 pub use controller_access::{
     command_to_change as controller_access_command, is_granted as controller_access_is_granted,
 };
@@ -95,7 +106,9 @@ pub use overlay::{
 };
 pub use quadra_rosemary::VERSION as QUADRA_ROSEMARY_VERSION;
 pub use repair_backups::{BEFORE_REPAIR_KEPT, REPAIR_BACKUPS_KEPT, RepairBackupUsage};
-pub use themes::load as load_themes;
+pub use themes::{
+    export as export_theme, file_stem as theme_file_stem, load as load_themes, save as save_theme,
+};
 pub use vr::effective_setup;
 pub use vr_access::missing as missing_vr_access;
 pub use vr_diagnosis::CheckState;
@@ -105,11 +118,13 @@ pub use vr_profiles::{VrProfile, VrProfiles};
 pub use vr_runtimes::RuntimeKind;
 pub use vr_status::VrReport;
 
-use crate::state::{AppState, Client, FastFlags, QUADRA_PREFIX, QUADRA_RUNNER, Regions};
+use crate::state::{
+    AppState, Choice, Client, FastFlags, GraphicsReport, QUADRA_PREFIX, QUADRA_RUNNER, Regions,
+};
 use crate::utils::{
     documents_directory, is_executable_file, open_with_default_app, path_for_display,
 };
-use background::{Progress, run_quietly, run_task};
+use background::{Progress, run_quietly, run_task, run_task_with_failure};
 use destination::Destination;
 use runners::Runner;
 use std::path::{Path, PathBuf};
@@ -117,6 +132,26 @@ use std::path::{Path, PathBuf};
 const PROPERTIES_THAT_DECIDE_SELECTED_RUNNER: [&str; 2] = ["runner", "custom-runner-path"];
 
 pub const ROVALRA_IS_ENABLED: bool = false;
+
+pub fn vr_probe_requested() -> bool {
+    vr::probe_requested()
+}
+
+pub fn run_vr_probe() -> std::process::ExitCode {
+    vr::run_probe()
+}
+
+pub fn graphics_probe_requested() -> bool {
+    graphics::probe_requested() || graphics::opengl_probe_requested()
+}
+
+pub fn run_graphics_probe() -> std::process::ExitCode {
+    if graphics::opengl_probe_requested() {
+        graphics::run_opengl_probe()
+    } else {
+        graphics::run_probe()
+    }
+}
 
 pub fn initialize(state: &AppState) {
     state.connect_properties_notify(
@@ -130,10 +165,12 @@ pub fn initialize(state: &AppState) {
     fast_flag_allowlist::initialize();
     fast_flags::initialize(state);
     fast_flag_configs::initialize(state);
+    graphics::initialize(state);
     discord_presence::initialize(state);
     refresh_vr_report(state);
     server_history::initialize(state);
     server_location::initialize(state);
+    compatibility::initialize(state);
     refresh(state);
     run_quietly(
         || -> anyhow::Result<()> {
@@ -582,8 +619,9 @@ fn start_playing(state: &AppState, destination: Destination) {
     let mod_library = state.mod_library();
     let launch_place_id = destination.place_id();
     let prefix_to_update = updatable_prefix(state);
+    let requested_renderer = state.renderer();
 
-    run_task(
+    run_task_with_failure(
         state,
         move |progress| {
             if should_install_quadra_rosemary {
@@ -598,11 +636,48 @@ fn start_playing(state: &AppState, destination: Destination) {
             progress.step("Applying mods");
             let units = mods::units_for_launch(&mod_library, launch_place_id.as_deref());
             mods::prepare(&mod_settings, &units)?;
+            let vr_requested = vr_settings.is_some();
             let vr_session = vr_settings.map(|settings| vr::prepare(settings, &rosemary));
-            Ok((destination.resolve(progress), vr_session, runner))
+            progress.step("Checking graphics support");
+            let capabilities = graphics::detect();
+            let vr_active = vr_session.as_ref().is_some_and(|session| session.is_ok());
+            let vr_zink = vr_session
+                .as_ref()
+                .and_then(|session| session.as_ref().ok())
+                .is_some_and(|session| session.runs_on_zink());
+            let mut graphics_report =
+                graphics::select_for_vr(requested_renderer, vr_active, vr_zink, capabilities);
+            graphics_report.vr_requested = vr_requested;
+            graphics_report.vr_runtime = vr_session
+                .as_ref()
+                .and_then(|session| session.as_ref().ok())
+                .map(|session| session.runtime_name().to_owned());
+            graphics_report.vr_error = vr_session
+                .as_ref()
+                .and_then(|session| session.as_ref().err().cloned());
+            Ok((
+                destination.resolve(progress),
+                vr_session,
+                graphics_report,
+                runner,
+            ))
         },
-        move |state, (launch, vr_session, runner)| {
+        move |state, (launch, vr_session, graphics_report, runner)| {
             refresh(state);
+            state.set_detected_graphics_capabilities(graphics_report.capabilities.clone());
+            state.set_graphics_report(graphics_report.clone());
+            if graphics_report.vr_requested {
+                state.set_last_vr_graphics_report(graphics_report.clone());
+            }
+            if let Some(Err(reason)) = &vr_session {
+                state.report_error(&format!(
+                    "VR couldn't start, so Roblox will launch in desktop mode: {reason}"
+                ));
+            }
+            report_graphics_fallback(state, &graphics_report);
+            if graphics_report.backend.is_none() {
+                return;
+            }
             if let Some(picked_server) = launch.picked_server {
                 server_history::expect_join_to(picked_server);
             }
@@ -610,13 +685,49 @@ fn start_playing(state: &AppState, destination: Destination) {
                 state.set_vr_last_failure(vr_session.as_ref().err().cloned().unwrap_or_default());
                 refresh_vr_report(state);
             }
-            if let Err(error) =
-                launch::start_roblox(state, &runner, launch.uri.as_deref(), vr_session.as_ref())
-            {
+            if let Err(error) = launch::start_roblox(
+                state,
+                &runner,
+                launch.uri.as_deref(),
+                vr_session.as_ref(),
+                &graphics_report,
+            ) {
+                compatibility::record_failed(
+                    state,
+                    Client::Player,
+                    &graphics_report,
+                    &format!("{error:#}"),
+                );
                 state.report_error(&format!("{error:#}"));
             }
         },
+        move |state, error| {
+            compatibility::record_failed(
+                state,
+                Client::Player,
+                &state.graphics_report(),
+                &format!("{error:#}"),
+            );
+        },
     );
+}
+
+fn report_graphics_fallback(state: &AppState, report: &GraphicsReport) {
+    if report.backend.is_none() {
+        state.report_error(&format!(
+            "No usable graphics renderer was found for this launch. {}",
+            report.fallback.as_deref().unwrap_or_default()
+        ));
+        return;
+    }
+    if report.fallback_needs_attention() {
+        state.report_error(&format!(
+            "{} couldn't be used for this launch, so this launch uses {}. {}",
+            report.requested.label(),
+            report.backend_label(),
+            report.fallback.as_deref().unwrap_or_default()
+        ));
+    }
 }
 
 pub fn open_studio(state: &AppState, target: StudioTarget) {
@@ -630,28 +741,58 @@ pub fn open_studio(state: &AppState, target: StudioTarget) {
     let should_install_quadra_rosemary = runner.is_quadra() && !runner.is_installed();
     let installed = roblox::installed_release(Client::Studio);
     let prefix_to_update = updatable_prefix(state);
+    let requested_renderer = state.renderer();
 
-    run_task(
+    run_task_with_failure(
         state,
         move |progress| {
-            if should_install_quadra_rosemary {
-                quadra_rosemary::install(progress)?;
-            }
-            update_quadra_rosemary_before_launch(&runner, progress);
-            let runner = runner.with_current_executable();
-            update_darwin_base_before_launch(
-                &runner.executable,
-                prefix_to_update.as_deref(),
-                progress,
-            );
-            roblox::install_or_update(Client::Studio, installed.as_ref(), progress)?;
-            Ok(runner)
+            (|| {
+                if should_install_quadra_rosemary {
+                    quadra_rosemary::install(progress)?;
+                }
+                update_quadra_rosemary_before_launch(&runner, progress);
+                let runner = runner.with_current_executable();
+                update_darwin_base_before_launch(
+                    &runner.executable,
+                    prefix_to_update.as_deref(),
+                    progress,
+                );
+                roblox::install_or_update(Client::Studio, installed.as_ref(), progress)?;
+                progress.step("Checking graphics support");
+                let capabilities = graphics::detect();
+                let graphics_report = graphics::without_zink(graphics::select(
+                    requested_renderer,
+                    false,
+                    capabilities,
+                ));
+                Ok((runner, graphics_report))
+            })()
         },
-        move |state, runner| {
+        move |state, (runner, graphics_report)| {
             refresh(state);
-            if let Err(error) = launch::start_studio(state, &runner, &target) {
+            state.set_detected_graphics_capabilities(graphics_report.capabilities.clone());
+            state.set_graphics_report(graphics_report.clone());
+            report_graphics_fallback(state, &graphics_report);
+            if graphics_report.backend.is_none() {
+                return;
+            }
+            if let Err(error) = launch::start_studio(state, &runner, &target, &graphics_report) {
+                compatibility::record_failed(
+                    state,
+                    Client::Studio,
+                    &graphics_report,
+                    &format!("{error:#}"),
+                );
                 state.report_error(&format!("{error:#}"));
             }
+        },
+        move |state, error| {
+            compatibility::record_failed(
+                state,
+                Client::Studio,
+                &state.graphics_report(),
+                &format!("{error:#}"),
+            );
         },
     );
 }
@@ -660,9 +801,13 @@ pub fn has_shortcut(shortcut: Shortcut) -> bool {
     shortcut.entry().exists()
 }
 
-pub fn import_theme(state: &AppState, file: &Path) {
-    if let Err(error) = themes::import(state, file) {
-        state.report_error(&format!("Couldn't import the theme: {error:#}"));
+pub fn import_theme(state: &AppState, file: &Path) -> bool {
+    match themes::import(state, file) {
+        Ok(()) => true,
+        Err(error) => {
+            state.report_error(&format!("Couldn't import the theme: {error:#}"));
+            false
+        }
     }
 }
 

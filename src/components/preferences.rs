@@ -1,3 +1,4 @@
+use super::hover_row::HoverRow;
 use super::icon::{self, Symbol};
 use super::style::{self, BODY_SIZE, CAPTION_SIZE, Emphasis, HEADING_SIZE, Look};
 use crate::quadra::Message;
@@ -170,6 +171,7 @@ pub struct PreferenceRow<'a> {
     subtitle: Option<Text<'a>>,
     prefix: Option<Element<'a, Message>>,
     suffixes: Vec<Element<'a, Message>>,
+    stack_suffixes: bool,
     enabled: bool,
     suffix_below: bool,
 }
@@ -183,6 +185,7 @@ pub fn preference_row<'a>(look: Look, title: impl IntoFragment<'a>) -> Preferenc
         subtitle: None,
         prefix: None,
         suffixes: Vec::new(),
+        stack_suffixes: false,
         enabled: true,
         suffix_below: false,
     }
@@ -232,6 +235,11 @@ impl<'a> PreferenceRow<'a> {
         self
     }
 
+    pub fn stack_suffixes(mut self) -> Self {
+        self.stack_suffixes = true;
+        self
+    }
+
     pub fn enabled(mut self, enabled: bool) -> Self {
         self.enabled = enabled;
         self
@@ -276,6 +284,15 @@ impl<'a> From<PreferenceRow<'a>> for Element<'a, Message> {
             .spacing(8)
             .width(Length::Fill)
             .into()
+        } else if preference.stack_suffixes {
+            let mut actions = row![].spacing(8).align_y(Alignment::Center);
+            for suffix in preference.suffixes {
+                actions = actions.push(suffix);
+            }
+            column![content, actions]
+                .spacing(8)
+                .width(Length::Fill)
+                .into()
         } else {
             for suffix in preference.suffixes {
                 content = content.push(suffix);
@@ -283,13 +300,24 @@ impl<'a> From<PreferenceRow<'a>> for Element<'a, Message> {
             content.into()
         };
 
-        container(content)
-            .padding(ROW_PADDING)
-            .width(Length::Fill)
-            .height(Length::Shrink)
-            .center_y(Length::Shrink)
-            .style(move |_| container::Style::default())
-            .into()
+        let row = container(
+            row![
+                space().height(ROW_MIN_HEIGHT),
+                container(content)
+                    .padding(ROW_PADDING)
+                    .width(Length::Fill)
+                    .height(Length::Shrink)
+                    .center_y(Length::Shrink)
+            ]
+            .align_y(Alignment::Center)
+            .width(Length::Fill),
+        )
+        .width(Length::Fill);
+        if preference.enabled {
+            HoverRow::new(row, look.hovered, look.radius).into()
+        } else {
+            row.into()
+        }
     }
 }
 
@@ -447,11 +475,18 @@ impl<'a> From<PreferenceGroup<'a>> for Element<'a, Message> {
 }
 
 pub fn page<'a>(sections: impl IntoIterator<Item = Element<'a, Message>>) -> Element<'a, Message> {
+    page_in(MAXIMUM_CONTENT_WIDTH, sections)
+}
+
+pub fn page_in<'a>(
+    maximum_width: f32,
+    sections: impl IntoIterator<Item = Element<'a, Message>>,
+) -> Element<'a, Message> {
     let content = sections
         .into_iter()
         .fold(Column::new(), Column::push)
         .spacing(24)
         .padding(Padding::from([18, 16]))
-        .max_width(MAXIMUM_CONTENT_WIDTH);
+        .max_width(maximum_width);
     container(content).center_x(Length::Fill).into()
 }

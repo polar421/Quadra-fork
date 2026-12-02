@@ -4,7 +4,7 @@ use iced::widget::{button, container, slider, text_editor, text_input};
 use iced::{Background, Border, Color, Font, Radians, Shadow, Theme, Vector};
 use std::sync::{LazyLock, RwLock};
 
-use crate::settings::{AnimationSettings, Appearance, ThemeSettings};
+use crate::settings::{AnimationSettings, Appearance, ThemePreset, ThemeSettings};
 
 pub const FONT: Font = Font::with_name("Inter");
 pub const MONO: Font = Font::with_name("JetBrains Mono");
@@ -32,6 +32,10 @@ struct Palette {
     dock: Color,
     notification: Color,
     shadow: Color,
+    header: Option<Color>,
+    elevated: Color,
+    disabled: Option<Color>,
+    samples: [Color; 3],
     appearance: Appearance,
     font: Font,
     hover: bool,
@@ -53,25 +57,59 @@ impl Palette {
         } else {
             Font::with_name(lasting_font_name(appearance.font_family.trim()))
         };
+        let panel = parse_color(&theme.panel).unwrap_or(Color::from_rgba(0.09, 0.091, 0.105, 1.0));
+        let card = parse_color(&theme.card).unwrap_or(Color::from_rgba(1.0, 1.0, 1.0, 0.05));
+        let text = parse_color(&theme.text).unwrap_or(Color::from_rgb(0.925, 0.925, 0.945));
+        let secondary =
+            parse_color(&theme.secondary_text).unwrap_or(Color::from_rgb(0.66, 0.66, 0.70));
+        let fishstrap = theme.preset == ThemePreset::Fishstrap;
+        let accent = parse_color(&theme.accent).unwrap_or(Color::from_rgb(0.424, 0.576, 1.0));
+        let notification =
+            parse_color(&theme.notification).unwrap_or(Color::from_rgba(0.075, 0.076, 0.09, 1.0));
+        let elevated = if fishstrap {
+            parse_color(overlay_config::fishstrap::ELEVATED).unwrap_or(card)
+        } else {
+            Color {
+                a: (card.a + 0.04).min(1.0),
+                ..card
+            }
+        };
+        let header =
+            fishstrap.then(|| parse_color(overlay_config::fishstrap::HEADER).unwrap_or(panel));
+        let disabled = fishstrap.then(|| {
+            parse_color(overlay_config::fishstrap::TEXT_DISABLED)
+                .unwrap_or_else(|| tertiary_color(panel, secondary, text))
+        });
+        let samples = if fishstrap {
+            [accent, elevated, Color { a: 0.55, ..accent }]
+        } else {
+            [
+                Color::from_rgb8(0xD9, 0x8A, 0x38),
+                Color::from_rgb8(0x2A, 0x2A, 0x2E),
+                Color::from_rgb8(0xE0, 0xBF, 0x5A),
+            ]
+        };
         Self {
-            panel: parse_color(&theme.panel).unwrap_or(Color::from_rgba(0.09, 0.091, 0.105, 1.0)),
-            card: parse_color(&theme.card).unwrap_or(Color::from_rgba(1.0, 1.0, 1.0, 0.05)),
+            panel,
+            card,
             border: Color {
                 a: border.a * appearance.border_opacity,
                 ..border
             },
             border_base: border,
-            text: parse_color(&theme.text).unwrap_or(Color::from_rgb(0.925, 0.925, 0.945)),
-            secondary: parse_color(&theme.secondary_text)
-                .unwrap_or(Color::from_rgb(0.66, 0.66, 0.70)),
-            accent: parse_color(&theme.accent).unwrap_or(Color::from_rgb(0.424, 0.576, 1.0)),
+            text,
+            secondary,
+            accent,
             button: parse_color(&theme.button).unwrap_or(Color::from_rgba(1.0, 1.0, 1.0, 0.08)),
             button_hover: parse_color(&theme.button_hover)
                 .unwrap_or(Color::from_rgba(1.0, 1.0, 1.0, 0.14)),
             dock: parse_color(&theme.dock).unwrap_or(Color::from_rgba(0.08, 0.08, 0.095, 1.0)),
-            notification: parse_color(&theme.notification)
-                .unwrap_or(Color::from_rgba(0.075, 0.076, 0.09, 1.0)),
+            notification,
             shadow: parse_color(&theme.shadow).unwrap_or(Color::BLACK),
+            header,
+            elevated,
+            disabled,
+            samples,
             appearance: appearance.clone(),
             font,
             hover: animation.hover,
@@ -256,6 +294,24 @@ pub fn accent() -> Color {
     palette().accent
 }
 
+pub fn notification_samples() -> [Color; 3] {
+    palette().samples
+}
+
+pub fn scrim(alpha: f32) -> Color {
+    Color {
+        a: alpha,
+        ..palette().shadow
+    }
+}
+
+pub fn icon_plate() -> Color {
+    Color {
+        a: 0.055,
+        ..palette().text
+    }
+}
+
 pub fn success() -> Color {
     Color::from_rgb(0.49, 0.83, 0.63)
 }
@@ -283,16 +339,8 @@ pub fn dialog_background() -> Color {
     palette().notification
 }
 
-fn card_background() -> Color {
-    palette().card
-}
-
-fn card_background_strong() -> Color {
-    let card = card_background();
-    Color {
-        a: (card.a + 0.04).min(1.0),
-        ..card
-    }
+fn elevated() -> Color {
+    palette().elevated
 }
 
 pub fn border() -> Color {
@@ -465,18 +513,33 @@ pub fn panel_surface(
 }
 
 pub fn title_bar_style() -> impl Fn(&Theme) -> container::Style {
-    move |_theme| container::Style {
-        background: Some(Background::Gradient(iced::Gradient::Linear(
-            Linear::new(Radians(std::f32::consts::FRAC_PI_2))
-                .add_stop(0.0, with_alpha(card_background(), 0.035))
-                .add_stop(1.0, with_alpha(card_background(), 0.008)),
-        ))),
-        border: Border {
-            color: Color::TRANSPARENT,
-            width: 0.0,
-            radius: 0.0.into(),
-        },
-        ..container::Style::default()
+    move |_theme| {
+        let palette = palette();
+        let background = match palette.header {
+            Some(header) => Background::Color(with_alpha(header, palette.appearance.opacity)),
+            None => Background::Gradient(iced::Gradient::Linear(
+                Linear::new(Radians(std::f32::consts::FRAC_PI_2))
+                    .add_stop(0.0, with_alpha(palette.card, 0.035))
+                    .add_stop(1.0, with_alpha(palette.card, 0.008)),
+            )),
+        };
+        container::Style {
+            background: Some(background),
+            border: Border {
+                color: Color::TRANSPARENT,
+                width: 0.0,
+                radius: 0.0.into(),
+            },
+            ..container::Style::default()
+        }
+    }
+}
+
+fn disabled_text(status: button::Status, fallback: Color) -> Color {
+    if matches!(status, button::Status::Disabled) {
+        palette().disabled.unwrap_or(fallback)
+    } else {
+        fallback
     }
 }
 
@@ -501,7 +564,7 @@ pub fn field_style(appearance: &Appearance) -> impl Fn(&Theme) -> container::Sty
     let radius = (panel_radius(appearance) - 2.0).max(4.0);
     let border = border();
     move |_theme| container::Style {
-        background: Some(Background::Color(Color::from_rgba(0.0, 0.0, 0.0, 0.25))),
+        background: Some(Background::Color(scrim(0.25))),
         border: Border {
             color: border,
             width: 1.0,
@@ -513,7 +576,7 @@ pub fn field_style(appearance: &Appearance) -> impl Fn(&Theme) -> container::Sty
 
 pub fn text_field_style(_theme: &Theme, _status: text_input::Status) -> text_input::Style {
     text_input::Style {
-        background: Background::Color(Color::from_rgba(0.0, 0.0, 0.0, 0.22)),
+        background: Background::Color(scrim(0.22)),
         border: Border {
             color: border(),
             width: 1.0,
@@ -551,7 +614,7 @@ pub fn quiet_button_for(
         };
         button::Style {
             background,
-            text_color: text_secondary(),
+            text_color: disabled_text(status, text_secondary()),
             border: Border::default(),
             shadow: Shadow::default(),
             snap: true,
@@ -569,7 +632,7 @@ pub fn icon_button_style_for(
             button::Status::Pressed => Some(Background::Color(hover_tint(target, true))),
             _ => None,
         },
-        text_color: if active { text() } else { text_secondary() },
+        text_color: disabled_text(status, if active { text() } else { text_secondary() }),
         border: Border::default(),
         shadow: Shadow::default(),
         snap: true,
@@ -622,7 +685,7 @@ pub fn dock_toggle_style(active: bool) -> impl Fn(&Theme, button::Status) -> but
         };
         button::Style {
             background,
-            text_color: if active { accent } else { text_secondary() },
+            text_color: disabled_text(status, if active { accent } else { text_secondary() }),
             border: Border {
                 color: Color::TRANSPARENT,
                 width: 0.0,
@@ -647,7 +710,7 @@ pub fn light_button(_theme: &Theme, status: button::Status) -> button::Style {
     };
     button::Style {
         background: Some(Background::Color(background)),
-        text_color: palette.text,
+        text_color: disabled_text(status, palette.text),
         border: Border {
             color: Color::TRANSPARENT,
             width: 0.0,
@@ -661,7 +724,7 @@ pub fn light_button(_theme: &Theme, status: button::Status) -> button::Style {
 pub fn segment(selected: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
     move |_theme, status| {
         let background = if selected {
-            Some(Background::Color(card_background_strong()))
+            Some(Background::Color(elevated()))
         } else if matches!(status, button::Status::Hovered) {
             Some(Background::Color(hover_tint(HoverTarget::Buttons, false)))
         } else {
@@ -669,7 +732,7 @@ pub fn segment(selected: bool) -> impl Fn(&Theme, button::Status) -> button::Sty
         };
         button::Style {
             background,
-            text_color: if selected { text() } else { text_secondary() },
+            text_color: disabled_text(status, if selected { text() } else { text_secondary() }),
             border: Border {
                 color: Color::TRANSPARENT,
                 width: 0.0,
@@ -683,11 +746,24 @@ pub fn segment(selected: bool) -> impl Fn(&Theme, button::Status) -> button::Sty
 
 pub fn chip_style() -> impl Fn(&Theme) -> container::Style {
     move |_theme| container::Style {
-        background: Some(Background::Color(Color::from_rgba(0.0, 0.0, 0.0, 0.28))),
+        background: Some(Background::Color(scrim(0.28))),
         border: Border {
             color: border(),
             width: 1.0,
             radius: 5.0.into(),
+        },
+        ..container::Style::default()
+    }
+}
+
+pub fn segmented_track_style() -> impl Fn(&Theme) -> container::Style {
+    let border = border();
+    move |_theme| container::Style {
+        background: Some(Background::Color(scrim(0.22))),
+        border: Border {
+            color: border,
+            width: 1.0,
+            radius: 6.0.into(),
         },
         ..container::Style::default()
     }
@@ -795,6 +871,9 @@ fn readable_on(background: Color) -> Color {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Mutex;
+
+    static THEME_GUARD: Mutex<()> = Mutex::new(());
 
     fn color(hex: &str) -> Color {
         parse_color(hex).unwrap()
@@ -831,6 +910,7 @@ mod tests {
 
     #[test]
     fn panel_border_tokens_meet_the_fluent_targets() {
+        let _guard = THEME_GUARD.lock().unwrap();
         let appearance = Appearance::default();
         install_theme(
             &ThemeSettings::default(),
@@ -848,8 +928,180 @@ mod tests {
     }
 
     #[test]
+    fn fishstrap_elevated_and_disabled_tokens_reach_live_controls() {
+        let _guard = THEME_GUARD.lock().unwrap();
+        install_theme(
+            &overlay_config::fishstrap::theme(),
+            &Appearance {
+                opacity: 1.0,
+                ..Appearance::default()
+            },
+            &AnimationSettings::default(),
+        );
+        let disabled = color(overlay_config::fishstrap::TEXT_DISABLED);
+        assert_eq!(elevated(), color(overlay_config::fishstrap::ELEVATED));
+        assert_eq!(
+            quiet_button(&Theme::Dark, button::Status::Disabled).text_color,
+            disabled
+        );
+        assert_eq!(
+            icon_button_style_for(true, HoverTarget::Buttons)(
+                &Theme::Dark,
+                button::Status::Disabled
+            )
+            .text_color,
+            disabled
+        );
+        assert_eq!(
+            dock_toggle_style(false)(&Theme::Dark, button::Status::Disabled).text_color,
+            disabled
+        );
+        assert_eq!(
+            light_button(&Theme::Dark, button::Status::Disabled).text_color,
+            disabled
+        );
+        assert_eq!(
+            segment(false)(&Theme::Dark, button::Status::Disabled).text_color,
+            disabled
+        );
+        assert_eq!(
+            segment(true)(&Theme::Dark, button::Status::Disabled).text_color,
+            disabled
+        );
+        assert_eq!(
+            segment(true)(&Theme::Dark, button::Status::Active).background,
+            Some(Background::Color(color(
+                overlay_config::fishstrap::ELEVATED
+            )))
+        );
+        assert!(matches!(
+            title_bar_style()(&Theme::Dark).background,
+            Some(Background::Color(header))
+                if header == color(overlay_config::fishstrap::HEADER)
+        ));
+    }
+
+    #[test]
+    fn fishstrap_title_strip_fades_with_panel_opacity() {
+        let _guard = THEME_GUARD.lock().unwrap();
+        install_theme(
+            &overlay_config::fishstrap::theme(),
+            &Appearance {
+                opacity: 0.35,
+                ..Appearance::default()
+            },
+            &AnimationSettings::default(),
+        );
+        assert!(matches!(
+            title_bar_style()(&Theme::Dark).background,
+            Some(Background::Color(header)) if (header.a - 0.35).abs() < 0.001
+        ));
+    }
+
+    #[test]
+    fn notification_samples_follow_fishstrap_and_keep_the_previous_colors_elsewhere() {
+        let _guard = THEME_GUARD.lock().unwrap();
+        install_theme(
+            &overlay_config::fishstrap::theme(),
+            &Appearance::default(),
+            &AnimationSettings::default(),
+        );
+        let accent = color(overlay_config::fishstrap::ACCENT);
+        assert_eq!(
+            notification_samples(),
+            [
+                accent,
+                color(overlay_config::fishstrap::ELEVATED),
+                Color { a: 0.55, ..accent },
+            ]
+        );
+        install_theme(
+            &ThemeSettings::default(),
+            &Appearance::default(),
+            &AnimationSettings::default(),
+        );
+        assert_eq!(
+            notification_samples(),
+            [
+                Color::from_rgb8(0xD9, 0x8A, 0x38),
+                Color::from_rgb8(0x2A, 0x2A, 0x2E),
+                Color::from_rgb8(0xE0, 0xBF, 0x5A),
+            ]
+        );
+    }
+
+    #[test]
+    fn presets_other_than_fishstrap_keep_the_previous_disabled_colors() {
+        let _guard = THEME_GUARD.lock().unwrap();
+        for preset in ThemePreset::ALL {
+            if preset == ThemePreset::Fishstrap {
+                continue;
+            }
+            let theme = ThemeSettings {
+                preset,
+                ..ThemeSettings::default()
+            };
+            install_theme(
+                &theme,
+                &Appearance::default(),
+                &AnimationSettings::default(),
+            );
+            let label = preset.label();
+            let disabled = button::Status::Disabled;
+            assert_eq!(
+                quiet_button(&Theme::Dark, disabled).text_color,
+                text_secondary(),
+                "{label}"
+            );
+            assert_eq!(
+                icon_button_style_for(true, HoverTarget::Buttons)(&Theme::Dark, disabled)
+                    .text_color,
+                text(),
+                "{label}"
+            );
+            assert_eq!(
+                icon_button_style_for(false, HoverTarget::Buttons)(&Theme::Dark, disabled)
+                    .text_color,
+                text_secondary(),
+                "{label}"
+            );
+            assert_eq!(
+                light_button(&Theme::Dark, disabled).text_color,
+                text(),
+                "{label}"
+            );
+            assert_eq!(
+                segment(false)(&Theme::Dark, disabled).text_color,
+                text_secondary(),
+                "{label}"
+            );
+            assert_eq!(
+                segment(true)(&Theme::Dark, disabled).text_color,
+                text(),
+                "{label}"
+            );
+            assert_eq!(
+                dock_toggle_style(false)(&Theme::Dark, disabled).text_color,
+                text_secondary(),
+                "{label}"
+            );
+            assert_eq!(
+                dock_toggle_style(true)(&Theme::Dark, disabled).text_color,
+                accent(),
+                "{label}"
+            );
+            assert!(
+                matches!(
+                    title_bar_style()(&Theme::Dark).background,
+                    Some(Background::Gradient(_))
+                ),
+                "{label}"
+            );
+        }
+    }
+
+    #[test]
     fn every_built_in_theme_has_a_visible_rim_and_active_state() {
-        // Panel, border, text and accent values from data/themes/*.css.
         let presets = [
             (
                 "Follow Quadra / Dark",
@@ -865,6 +1117,13 @@ mod tests {
             ("Paper", "#f5f0e6", "#3c2d14", "#2b2620", "#1f6f6b"),
             ("Phosphor", "#030805", "#12361d", "#a6ffbf", "#39ff7a"),
             ("Prism", "#0d0e22", "#969fff", "#e9ebff", "#6f7bff"),
+            (
+                "Fishstrap",
+                overlay_config::fishstrap::PANEL,
+                overlay_config::fishstrap::BORDER,
+                overlay_config::fishstrap::TEXT,
+                overlay_config::fishstrap::ACCENT,
+            ),
         ];
         for (name, panel, border, text, accent) in presets {
             let panel = color(panel);

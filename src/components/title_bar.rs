@@ -109,9 +109,8 @@ impl<'a> TitleBar<'a> {
             look,
             shown,
             pages,
-            layout,
-            is_maximized,
             is_grabbed,
+            ..
         } = self;
 
         let mut grip = mouse_area(
@@ -128,22 +127,6 @@ impl<'a> TitleBar<'a> {
             grip = grip.on_move(move |_| Message::Window(window, WindowAction::Move));
         }
 
-        let side = |buttons: &[WindowButton]| -> Row<'a, Message> {
-            row(buttons
-                .iter()
-                .map(|&button| window_button(window, button, is_maximized, look)))
-            .spacing(BUTTON_SPACING)
-            .align_y(Alignment::Center)
-        };
-        let controls = row![
-            side(&layout.start),
-            space().width(Length::Fill),
-            side(&layout.end)
-        ]
-        .padding([0, 10])
-        .height(HEIGHT)
-        .align_y(Alignment::Center);
-
         let centered_tabs = responsive(move |size| {
             container(tabs(look, shown, &pages, size.width < COMPACT_BELOW))
                 .center(Length::Fill)
@@ -152,9 +135,28 @@ impl<'a> TitleBar<'a> {
         .height(HEIGHT);
 
         column![
-            stack![grip, controls, centered_tabs],
+            stack![grip, centered_tabs],
             rule::horizontal(1).style(style::separator(look)),
         ]
+        .into()
+    }
+
+    pub fn window_controls(&self) -> Element<'a, Message> {
+        let side = |buttons: &[WindowButton]| -> Row<'a, Message> {
+            row(buttons
+                .iter()
+                .map(|&button| window_button(self.window, button, self.is_maximized, self.look)))
+            .spacing(BUTTON_SPACING)
+            .align_y(Alignment::Center)
+        };
+        row![
+            side(&self.layout.start),
+            space().width(Length::Fill),
+            side(&self.layout.end)
+        ]
+        .padding([0, 10])
+        .height(HEIGHT)
+        .align_y(Alignment::Center)
         .into()
     }
 }

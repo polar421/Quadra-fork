@@ -55,6 +55,11 @@
     <display_length compare="ge">768</display_length>
   </supports>
   <releases>
+    <release version="0.53.0" date="2026-12-01">
+      <description>
+        <p>Version 0.53.0 of the iced overlay fork, tracking Quadra 0.53.0.</p>
+      </description>
+    </release>
     <release version="0.52.0" date="2026-11-25">
       <description>
         <ul>

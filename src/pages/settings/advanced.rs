@@ -30,11 +30,12 @@ pub fn advanced_section<'a>(
     .width(Length::Fill)
     .align_x(Alignment::Center);
 
-    let mut sections = vec![
-        warning.into(),
-        launch_wrapper_group(settings, state, look),
-        environment_variables_group(&settings.variables, look),
-    ];
+    let mut sections = Vec::new();
+    if !crate::components::preferences::is_searching() {
+        sections.push(warning.into());
+    }
+    sections.push(launch_wrapper_group(settings, state, look));
+    sections.push(environment_variables_group(&settings.variables, look));
     sections.extend(network_section(state, look));
     sections.extend(fast_flags_section(settings, state, look));
     sections

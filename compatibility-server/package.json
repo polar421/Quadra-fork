@@ -1,0 +1,9 @@
+{
+  "name": "quadra-compatibility-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "check": "node --check src/index.js && node --check src/report.js && node --check src/aggregate.js"
+  }
+}

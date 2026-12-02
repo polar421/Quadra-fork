@@ -8,6 +8,10 @@ use std::path::{Path, PathBuf};
 
 const CLIENT_SETTINGS_INSIDE_APP: &str = "Contents/MacOS/ClientSettings/ClientAppSettings.json";
 const FAST_FLAGS_HASH_FILE: &str = "fast-flags.hash";
+const OPENGL_RENDERER_FLAGS: [&str; 2] = [
+    "FFlagDebugGraphicsPreferOpenGL",
+    "FFlagDebugGraphicsDisableMetal",
+];
 
 pub fn initialize(state: &AppState) {
     state.follow_properties(&["fast-flags"], |state| {
@@ -18,7 +22,17 @@ pub fn initialize(state: &AppState) {
 }
 
 pub fn write_client_settings(flags: &FastFlags) -> anyhow::Result<()> {
-    write_if_changed(&client_settings_in_app(), flags)
+    write_client_settings_for(Client::Player, flags)
+}
+
+pub fn write_client_settings_for(client: Client, flags: &FastFlags) -> anyhow::Result<()> {
+    write_if_changed(&client_settings_in_app(client), flags)
+}
+
+pub fn with_opengl_renderer(flags: FastFlags) -> FastFlags {
+    OPENGL_RENDERER_FLAGS.iter().fold(flags, |flags, name| {
+        flags.with(name, Some(FastFlagValue::Toggle(true)))
+    })
 }
 
 pub fn rewrite_remembered(flags: &FastFlags) -> anyhow::Result<()> {
@@ -30,7 +44,7 @@ pub fn reapply_remembered() -> anyhow::Result<()> {
     if !remembered.is_file() {
         return Ok(());
     }
-    let destination = client_settings_in_app();
+    let destination = client_settings_in_app(Client::Player);
     create_parent_of(&destination)?;
     fs::copy(&remembered, &destination).with_context(|| {
         format!(
@@ -44,13 +58,13 @@ pub fn reapply_remembered() -> anyhow::Result<()> {
 fn remember(flags: &FastFlags) -> anyhow::Result<()> {
     write_if_changed(&paths::fast_flags_file(), flags)?;
     if roblox::installed_release(Client::Player).is_some() {
-        write_if_changed(&client_settings_in_app(), flags)?;
+        write_if_changed(&client_settings_in_app(Client::Player), flags)?;
     }
     Ok(())
 }
 
-fn client_settings_in_app() -> PathBuf {
-    roblox::app_path(Client::Player).join(CLIENT_SETTINGS_INSIDE_APP)
+fn client_settings_in_app(client: Client) -> PathBuf {
+    roblox::app_path(client).join(CLIENT_SETTINGS_INSIDE_APP)
 }
 
 fn write_if_changed(path: &Path, flags: &FastFlags) -> anyhow::Result<()> {
@@ -108,5 +122,36 @@ fn client_setting_value(value: &FastFlagValue) -> String {
         FastFlagValue::Toggle(false) => "False".to_owned(),
         FastFlagValue::Number(number) => number.to_string(),
         FastFlagValue::Text(text) => text.clone(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn player_and_studio_have_separate_fast_flag_destinations() {
+        let player = client_settings_in_app(Client::Player);
+        let studio = client_settings_in_app(Client::Studio);
+        assert_ne!(player, studio);
+        assert!(player.ends_with(CLIENT_SETTINGS_INSIDE_APP));
+        assert!(studio.ends_with(CLIENT_SETTINGS_INSIDE_APP));
+    }
+
+    #[test]
+    fn forcing_opengl_keeps_the_users_other_flags() {
+        let flags = FastFlags::default().with(
+            "Keep",
+            Some(FastFlagValue::Text("the user's value".to_owned())),
+        );
+
+        let flags = with_opengl_renderer(flags);
+        for name in OPENGL_RENDERER_FLAGS {
+            assert_eq!(flags.get(name), Some(FastFlagValue::Toggle(true)));
+        }
+        assert_eq!(
+            flags.get("Keep"),
+            Some(FastFlagValue::Text("the user's value".to_owned()))
+        );
     }
 }

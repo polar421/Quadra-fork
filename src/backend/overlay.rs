@@ -32,7 +32,7 @@ pub fn running() -> bool {
     else {
         return false;
     };
-    proxy.call::<_, _, ()>("Ping", &()).is_ok()
+    proxy.call::<_, _, String>("Ping", &()).is_ok()
 }
 
 pub fn settings_stamp() -> Option<SystemTime> {
@@ -135,7 +135,7 @@ fn show_running() -> bool {
     else {
         return false;
     };
-    if proxy.call::<_, _, ()>("Ping", &()).is_err() {
+    if proxy.call::<_, _, String>("Ping", &()).is_err() {
         return false;
     }
     let _ = proxy.call::<_, _, ()>("Reload", &());

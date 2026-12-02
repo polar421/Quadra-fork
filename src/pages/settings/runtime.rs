@@ -1,5 +1,5 @@
 use super::Settings;
-use super::rosemary_options::{graphics_group, input_group};
+use super::rosemary_options::{graphics_details_group, graphics_group, input_group};
 use super::rosemary_runtime::rosemary_runtime_group;
 use crate::components::style::Look;
 use crate::quadra::Message;
@@ -14,6 +14,7 @@ pub fn runtime_section<'a>(
     vec![
         rosemary_runtime_group(settings, state, look),
         graphics_group(settings, state, look),
+        graphics_details_group(state, look),
         input_group(settings, state, look),
     ]
 }

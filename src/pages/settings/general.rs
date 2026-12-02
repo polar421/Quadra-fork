@@ -1,10 +1,11 @@
 use super::account::account_group;
-use super::appearance::appearance_group;
+use super::appearance::{appearance_group, background_group};
 use super::bound_rows::{choice_row, switch, switch_row};
 use super::privacy::privacy_group;
 use super::runtime::runtime_section;
 use super::session::session_group;
 use super::support::support_group;
+use super::theme_studio;
 use super::updates::launcher_version_row;
 use super::{Settings, SettingsMessage};
 use crate::components::preferences::{preference_group, preference_row};
@@ -68,7 +69,9 @@ pub fn general_section<'a>(
     );
 
     let mut sections = vec![
+        theme_studio::studio_group(settings, state, look),
         appearance_group(state, look),
+        background_group(settings, state, look),
         quadra_group.into(),
         discord_group.into(),
     ];

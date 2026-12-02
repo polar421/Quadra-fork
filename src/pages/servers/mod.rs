@@ -5,8 +5,9 @@ mod region_row;
 mod time_since;
 
 use crate::backend;
+use crate::components::layout;
 use crate::components::play_action::PlayAction;
-use crate::components::preferences::{page, preference_group};
+use crate::components::preferences::{page_in, preference_group};
 use crate::components::style::Look;
 use crate::quadra::Message;
 use crate::state::{AppState, Client};
@@ -88,7 +89,25 @@ impl Servers {
 
         let mut sections = vec![joining_group.into()];
         sections.extend(history_groups(state, look, &self.expanded_games, can_join));
-        page(sections)
+        page_in(layout::content_width(state.layout()), sections)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::components::style::Look;
+    use crate::state::{AppState, Layout, Theme};
+
+    #[test]
+    fn servers_builds_in_every_layout() {
+        let state = AppState::default();
+        let look = Look::for_theme(Theme::GridDark);
+        let servers = Servers::default();
+        for layout in Layout::ALL {
+            state.set_layout(layout);
+            let _ = servers.view(&state, look);
+        }
     }
 }
 

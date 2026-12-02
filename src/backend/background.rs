@@ -38,6 +38,15 @@ pub fn run_task<T: Send + 'static>(
     work: impl FnOnce(&Progress) -> anyhow::Result<T> + Send + 'static,
     when_finished: impl FnOnce(&AppState, T) + 'static,
 ) {
+    run_task_with_failure(state, work, when_finished, |_, _| {});
+}
+
+pub fn run_task_with_failure<T: Send + 'static>(
+    state: &AppState,
+    work: impl FnOnce(&Progress) -> anyhow::Result<T> + Send + 'static,
+    when_finished: impl FnOnce(&AppState, T) + 'static,
+    when_failed: impl FnOnce(&AppState, &anyhow::Error) + 'static,
+) {
     let (update_sender, update_receiver) = async_channel::unbounded();
     let (result_sender, result_receiver) = async_channel::bounded(1);
 
@@ -73,7 +82,10 @@ pub fn run_task<T: Send + 'static>(
 
         match result {
             Ok(value) => when_finished(&state, value),
-            Err(error) => state.report_error(&format!("{error:#}")),
+            Err(error) => {
+                when_failed(&state, &error);
+                state.report_error(&format!("{error:#}"));
+            }
         }
 
         state.set_busy(false);

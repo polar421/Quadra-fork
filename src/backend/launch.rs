@@ -1,15 +1,16 @@
 use super::extensions::{self, ExtensionEvent};
+use super::graphics;
 use super::launch_request::StudioTarget;
 use super::runners::Runner;
-use super::vr::{self, VrSession};
+use super::vr::VrSession;
 use super::web_window::{RunningWebWindow, WebWindow};
 use super::{
     cpu_limit, fast_flags, live_log, mods, paths, prefix, release_channel, roblox, telemetry,
 };
 use crate::main_loop::{spawn_local, timeout_once};
 use crate::state::{
-    AppState, Client, CommandKey, PresentationMode, Renderer, SwapInterval, TitleBar,
-    USE_MONITOR_REFRESH_RATE,
+    AppState, Client, CommandKey, GraphicsBackend, GraphicsReport, PresentationMode, SwapInterval,
+    TitleBar, USE_MONITOR_REFRESH_RATE,
 };
 use crate::utils::{find_in_path, is_executable_file};
 use anyhow::Context;
@@ -30,7 +31,6 @@ use std::time::{Duration, Instant};
 const LOG_FILE: &str = "roblox.log";
 const FORCE_STOP_DELAY: Duration = Duration::from_secs(10);
 const PROTOCOL_STRING_ARGUMENT: &str = "-protocolString";
-const VULKAN_DRIVERS_VARIABLE: &str = "VK_DRIVER_FILES";
 const GIO_MODULES_VARIABLE: &str = "GIO_EXTRA_MODULES";
 
 struct RunningRoblox {
@@ -48,14 +48,17 @@ pub fn start_roblox(
     runner: &Runner,
     launch_uri: Option<&str>,
     vr: Option<&Result<VrSession, String>>,
+    graphics_report: &GraphicsReport,
 ) -> anyhow::Result<()> {
     let vr_session = vr.and_then(|vr| vr.as_ref().ok());
+    let uses_opengl_guest = needs_opengl_renderer(vr_session.is_some(), graphics_report.backend);
     let chosen_flags = super::fast_flag_configs::for_launch(state, launch_uri);
-    let fast_flags = match vr_session {
-        Some(_) => vr::with_opengl_renderer(chosen_flags),
-        None => chosen_flags,
+    let flags = if uses_opengl_guest {
+        fast_flags::with_opengl_renderer(chosen_flags)
+    } else {
+        chosen_flags
     };
-    fast_flags::write_client_settings(&fast_flags)?;
+    fast_flags::write_client_settings(&flags)?;
     if let Some(prefix_directory) = prefix::directory_for(&state.prefix()) {
         release_channel::keep_player_on_production(&prefix_directory);
     }
@@ -65,19 +68,25 @@ pub fn start_roblox(
     if let Some(launch_uri) = launch_uri {
         command.args([PROTOCOL_STRING_ARGUMENT, launch_uri]);
     }
-    command.envs(rosemary_environment(state, vr_session));
+    apply_environment(
+        &mut command,
+        rosemary_environment(state, vr_session, graphics_report),
+    );
     let web_window = state
         .web_window()
         .then(|| WebWindow::for_prefix(prefix::directory_for(&state.prefix()).as_deref()))
         .flatten();
+    let mut log_lines: Vec<String> = vr.map(vr_log_line).into_iter().collect();
+    log_lines.extend(graphics::log_lines(graphics_report));
 
     run(
         state,
         Client::Player,
         runner,
         command,
-        vr.map(vr_log_line),
+        log_lines,
         web_window,
+        graphics_report,
     )
 }
 
@@ -85,14 +94,32 @@ pub fn start_studio(
     state: &AppState,
     runner: &Runner,
     target: &StudioTarget,
+    graphics_report: &GraphicsReport,
 ) -> anyhow::Result<()> {
+    let flags = if needs_opengl_renderer(false, graphics_report.backend) {
+        fast_flags::with_opengl_renderer(state.fast_flags())
+    } else {
+        state.fast_flags()
+    };
+    fast_flags::write_client_settings_for(Client::Studio, &flags)?;
     let mut command = rosemary_command(state, &runner.executable)?;
     command
         .arg(roblox::app_path(Client::Studio))
-        .args(studio_arguments(state, target))
-        .envs(rosemary_environment(state, None));
+        .args(studio_arguments(state, target));
+    apply_environment(
+        &mut command,
+        rosemary_environment(state, None, graphics_report),
+    );
 
-    run(state, Client::Studio, runner, command, None, None)
+    run(
+        state,
+        Client::Studio,
+        runner,
+        command,
+        graphics::log_lines(graphics_report),
+        None,
+        graphics_report,
+    )
 }
 
 fn run(
@@ -100,14 +127,15 @@ fn run(
     client: Client,
     runner: &Runner,
     mut command: Command,
-    first_log_line: Option<String>,
+    first_log_lines: Vec<String>,
     web_window: Option<WebWindow>,
+    graphics_report: &GraphicsReport,
 ) -> anyhow::Result<()> {
     fs::create_dir_all(paths::logs_directory())?;
     let log_path = paths::logs_directory().join(LOG_FILE);
     let mut log = File::create(&log_path)?;
-    if let Some(first_log_line) = first_log_line {
-        writeln!(log, "{first_log_line}")?;
+    for line in first_log_lines {
+        writeln!(log, "{line}")?;
     }
     let log_reader = File::open(&log_path)?;
     let web_window =
@@ -177,14 +205,26 @@ fn run(
     });
 
     let state = state.clone();
+    let graphics_report = graphics_report.clone();
     spawn_local(async move {
         let exited_cleanly = exit_receiver.recv().await.unwrap_or(true);
         RUNNING_ROBLOX.replace(None);
-        let crashed = !exited_cleanly && !state.stopping();
+        let graphics_started = state.roblox_graphics_started();
+        let stopping = state.stopping();
+        let crashed = !exited_cleanly && !stopping;
         if client == Client::Player {
             state.set_playtime_seconds(state.playtime_seconds() + started_at.elapsed().as_secs());
             report_mods_set_aside(&state, crashed);
         }
+        super::compatibility::record_finished(
+            &state,
+            client,
+            &graphics_report,
+            started_at.elapsed(),
+            graphics_started,
+            stopping,
+            exited_cleanly,
+        );
         state.set_stopping(false);
         state.set_running(false);
         state.set_roblox_graphics_started(false);
@@ -387,7 +427,32 @@ fn video_memory_value(megabytes: u32) -> Option<String> {
     (megabytes > 0).then(|| megabytes.to_string())
 }
 
-fn rosemary_environment(state: &AppState, vr_session: Option<&VrSession>) -> Vec<(String, String)> {
+fn needs_opengl_renderer(vr_active: bool, backend: Option<GraphicsBackend>) -> bool {
+    vr_active
+        || matches!(
+            backend,
+            Some(GraphicsBackend::OpenGl | GraphicsBackend::Zink)
+        )
+}
+
+fn apply_environment(command: &mut Command, environment: Vec<(String, Option<String>)>) {
+    for (name, value) in environment {
+        match value {
+            Some(value) => {
+                command.env(name, value);
+            }
+            None => {
+                command.env_remove(name);
+            }
+        }
+    }
+}
+
+fn rosemary_environment(
+    state: &AppState,
+    vr_session: Option<&VrSession>,
+    graphics_report: &GraphicsReport,
+) -> Vec<(String, Option<String>)> {
     let mut environment: Vec<(&str, String)> = Vec::new();
 
     if let Some(prefix_directory) = prefix::directory_for(&state.prefix()) {
@@ -395,16 +460,15 @@ fn rosemary_environment(state: &AppState, vr_session: Option<&VrSession>) -> Vec
         environment.push(("ROSEMARY_PREFIX_SETUP", "download".to_owned()));
     }
 
-    if state.renderer() == Renderer::OpenGl {
-        environment.push((VULKAN_DRIVERS_VARIABLE, "/dev/null".to_owned()));
-        if let Some(swap_interval) = swap_interval_value(state.opengl_swap_interval()) {
-            environment.push(("ROSEMARY_SWAP_INTERVAL", swap_interval.to_owned()));
+    if graphics_report.backend == Some(GraphicsBackend::Vulkan) {
+        if let Some(presentation_mode) = presentation_mode_value(state.presentation_mode()) {
+            environment.push((
+                "ROSEMARY_METAL_PRESENTATION_MODE",
+                presentation_mode.to_owned(),
+            ));
         }
-    } else if let Some(presentation_mode) = presentation_mode_value(state.presentation_mode()) {
-        environment.push((
-            "ROSEMARY_METAL_PRESENTATION_MODE",
-            presentation_mode.to_owned(),
-        ));
+    } else if let Some(swap_interval) = swap_interval_value(state.opengl_swap_interval()) {
+        environment.push(("ROSEMARY_SWAP_INTERVAL", swap_interval.to_owned()));
     }
 
     if let Some(megabytes) = video_memory_value(state.video_memory_mb()) {
@@ -442,24 +506,28 @@ fn rosemary_environment(state: &AppState, vr_session: Option<&VrSession>) -> Vec
         if state.plain_ctrl_click() { "1" } else { "0" }.to_owned(),
     ));
 
-    let mut environment: Vec<(String, String)> = environment
+    let mut environment: Vec<(String, Option<String>)> = environment
         .into_iter()
-        .map(|(name, value)| (name.to_owned(), value))
+        .map(|(name, value)| (name.to_owned(), Some(value)))
         .collect();
 
     environment.extend(
         state
             .environment_variables()
             .enabled()
-            .map(|variable| (variable.name.clone(), variable.value.clone())),
+            .map(|variable| (variable.name.clone(), Some(variable.value.clone()))),
     );
 
     if let Some(vr_session) = vr_session {
-        if vr_session.needs_vulkan() {
-            environment.retain(|(name, _)| name != VULKAN_DRIVERS_VARIABLE);
-        }
-        environment.extend(vr_session.environment());
+        environment.extend(
+            vr_session
+                .environment()
+                .into_iter()
+                .map(|(name, value)| (name, Some(value))),
+        );
     }
+    let vr_needs_vulkan = vr_session.is_some_and(VrSession::needs_vulkan);
+    environment.extend(graphics::environment(graphics_report, vr_needs_vulkan));
 
     environment
 }
@@ -534,6 +602,149 @@ fn command_key_value(command_key: CommandKey, ctrl_for_edit_shortcuts: bool) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_selected_renderer_reaches_the_rosemary_environment() {
+        let state = AppState::default();
+        let zink = GraphicsReport {
+            requested: crate::state::Renderer::Automatic,
+            vr_active: true,
+            backend: Some(GraphicsBackend::Zink),
+            capabilities: crate::state::GraphicsCapabilities {
+                zink_egl_vendor: Some("/usr/share/glvnd/egl_vendor.d/50_mesa.json".to_owned()),
+                ..crate::state::GraphicsCapabilities::default()
+            },
+            ..GraphicsReport::default()
+        };
+        let mut command = Command::new("/bin/true");
+        command
+            .env("MESA_LOADER_DRIVER_OVERRIDE", "llvmpipe")
+            .env("GALLIUM_DRIVER", "llvmpipe");
+
+        apply_environment(&mut command, rosemary_environment(&state, None, &zink));
+
+        let variables: Vec<_> = command
+            .get_envs()
+            .map(|(name, value)| {
+                (
+                    name.to_string_lossy().into_owned(),
+                    value.map(|value| value.to_string_lossy().into_owned()),
+                )
+            })
+            .collect();
+        assert!(variables.contains(&(
+            "MESA_LOADER_DRIVER_OVERRIDE".to_owned(),
+            Some("zink".to_owned())
+        )));
+        assert!(variables.contains(&(
+            "__EGL_VENDOR_LIBRARY_FILENAMES".to_owned(),
+            Some("/usr/share/glvnd/egl_vendor.d/50_mesa.json".to_owned())
+        )));
+        assert!(variables.contains(&("GALLIUM_DRIVER".to_owned(), None)));
+        assert!(variables.contains(&("VK_DRIVER_FILES".to_owned(), None)));
+
+        let native_opengl = GraphicsReport {
+            requested: crate::state::Renderer::Automatic,
+            backend: Some(GraphicsBackend::OpenGl),
+            capabilities: crate::state::GraphicsCapabilities {
+                opengl_egl_vendor: Some("/usr/share/glvnd/egl_vendor.d/10_nvidia.json".to_owned()),
+                ..crate::state::GraphicsCapabilities::default()
+            },
+            ..GraphicsReport::default()
+        };
+        let mut command = Command::new("/bin/true");
+        command
+            .env("MESA_LOADER_DRIVER_OVERRIDE", "zink")
+            .env("__EGL_VENDOR_LIBRARY_FILENAMES", "/stale/mesa.json")
+            .env("VK_DRIVER_FILES", "/stale/vulkan.json");
+
+        apply_environment(
+            &mut command,
+            rosemary_environment(&state, None, &native_opengl),
+        );
+
+        let variables: Vec<_> = command
+            .get_envs()
+            .map(|(name, value)| {
+                (
+                    name.to_string_lossy().into_owned(),
+                    value.map(|value| value.to_string_lossy().into_owned()),
+                )
+            })
+            .collect();
+        assert!(variables.contains(&("MESA_LOADER_DRIVER_OVERRIDE".to_owned(), None)));
+        assert!(variables.contains(&("GALLIUM_DRIVER".to_owned(), None)));
+        assert!(variables.contains(&(
+            "__EGL_VENDOR_LIBRARY_FILENAMES".to_owned(),
+            Some("/usr/share/glvnd/egl_vendor.d/10_nvidia.json".to_owned())
+        )));
+        assert!(variables.contains(&("VK_DRIVER_FILES".to_owned(), Some("/dev/null".to_owned()))));
+
+        let vulkan = GraphicsReport {
+            requested: crate::state::Renderer::Automatic,
+            backend: Some(GraphicsBackend::Vulkan),
+            ..GraphicsReport::default()
+        };
+        let mut command = Command::new("/bin/true");
+        command
+            .env("MESA_LOADER_DRIVER_OVERRIDE", "zink")
+            .env("GALLIUM_DRIVER", "llvmpipe")
+            .env("__EGL_VENDOR_LIBRARY_FILENAMES", "/stale/mesa.json")
+            .env("VK_DRIVER_FILES", "/stale/vulkan.json");
+
+        apply_environment(&mut command, rosemary_environment(&state, None, &vulkan));
+
+        let variables: Vec<_> = command
+            .get_envs()
+            .map(|(name, value)| {
+                (
+                    name.to_string_lossy().into_owned(),
+                    value.map(|value| value.to_string_lossy().into_owned()),
+                )
+            })
+            .collect();
+        assert!(variables.contains(&("MESA_LOADER_DRIVER_OVERRIDE".to_owned(), None)));
+        assert!(variables.contains(&("GALLIUM_DRIVER".to_owned(), None)));
+        assert!(variables.contains(&("__EGL_VENDOR_LIBRARY_FILENAMES".to_owned(), None)));
+        assert!(variables.contains(&("VK_DRIVER_FILES".to_owned(), None)));
+    }
+
+    #[test]
+    fn native_opengl_and_vr_launches_force_the_opengl_renderer() {
+        assert!(needs_opengl_renderer(false, Some(GraphicsBackend::OpenGl)));
+        assert!(needs_opengl_renderer(false, Some(GraphicsBackend::Zink)));
+        assert!(needs_opengl_renderer(true, Some(GraphicsBackend::Vulkan)));
+        assert!(!needs_opengl_renderer(false, Some(GraphicsBackend::Vulkan)));
+        assert!(!needs_opengl_renderer(false, None));
+    }
+
+    #[test]
+    fn child_environment_can_override_and_remove_inherited_values() {
+        let mut command = Command::new("/bin/true");
+        command
+            .env("KEEP", "old")
+            .env("MESA_LOADER_DRIVER_OVERRIDE", "zink");
+
+        apply_environment(
+            &mut command,
+            vec![
+                ("KEEP".to_owned(), Some("new".to_owned())),
+                ("MESA_LOADER_DRIVER_OVERRIDE".to_owned(), None),
+            ],
+        );
+
+        let variables: Vec<_> = command
+            .get_envs()
+            .map(|(name, value)| {
+                (
+                    name.to_string_lossy().into_owned(),
+                    value.map(|value| value.to_string_lossy().into_owned()),
+                )
+            })
+            .collect();
+        assert!(variables.contains(&("KEEP".to_owned(), Some("new".to_owned()))));
+        assert!(variables.contains(&("MESA_LOADER_DRIVER_OVERRIDE".to_owned(), None)));
+    }
 
     #[test]
     fn only_a_hidden_menu_bar_sets_the_rosemary_menu() {

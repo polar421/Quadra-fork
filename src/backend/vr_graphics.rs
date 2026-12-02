@@ -207,6 +207,7 @@ mod tests {
             vendor: vendor.to_owned(),
             device: "0x1234".to_owned(),
             driver: "amdgpu".to_owned(),
+            driver_version: String::new(),
         }
     }
 

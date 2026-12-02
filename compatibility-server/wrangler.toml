@@ -1,0 +1,8 @@
+name = "quadra-compatibility"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "quadra-compatibility"
+database_id = "replace-with-your-d1-database-id"

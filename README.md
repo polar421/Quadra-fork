@@ -37,6 +37,10 @@ single authoritative reference for the extension platform.
   Games, Notes, History, Settings and a bottom dock. It runs as the
   `quadra-overlay` workspace crate and uses KWin for keep-above and the global
   shortcut.
+- **Built-in Fishstrap overlay theme** — the native overlay ships with a permanent
+  graphite/jade Fluent preset alongside its existing themes. Pick it in
+  Settings › Overlay › Overlay Appearance; it needs no CSS import or setup. See
+  [FISHSTRAP_OVERLAY_THEME.md](FISHSTRAP_OVERLAY_THEME.md).
 - **Live Roblox data** — the overlay reads Quadra's existing authenticated
   session and Roblox/Quadra data for public and private servers, badges and
   earned dates, experience search, online friends, persisted favorites and
@@ -57,8 +61,22 @@ single authoritative reference for the extension platform.
   account names, never sign-in sessions). Any part can be restored on its own:
   the current settings are copied to the repair backups first, replaced mod
   files move aside, and Quadra checks the result afterwards.
+- **Three application layouts** — Quadra keeps the original interface;
+  Bootstrapper adds a compact side-navigation launcher layout and Modern adds a
+  dashboard-oriented one. Switch in Settings › General › Appearance › Layout without
+  restarting or changing the theme. See [LAYOUT_SYSTEM.md](LAYOUT_SYSTEM.md).
+- **Animated shader backgrounds** — Warp, Rain, Lava, Silk, Snow, Petals,
+  Horizon and nine older GPU scenes, with editable colours, speed, intensity,
+  density, dimming, quality modes and saved presets. See
+  [BACKGROUND_EFFECTS_ARCHITECTURE.md](BACKGROUND_EFFECTS_ARCHITECTURE.md).
 - **Preview mode** — `--preview` keeps the original sample dataset for visual
   work; the normal build shows loading, empty and error states from live data.
+- **Optional compatibility reports** — Settings › Diagnostics can keep a local,
+  anonymous record of Roblox launch outcomes and share it with a community
+  compatibility database when one is configured. It is off by default and
+  never includes accounts, cookies, private server links, raw logs or file
+  contents. See [COMPATIBILITY_REPORTS.md](COMPATIBILITY_REPORTS.md) and the
+  deployable collector in [`compatibility-server/`](compatibility-server/).
 
 See [`overlay/README.md`](overlay/README.md) for overlay status, privacy notes,
 known limitations and build details.
@@ -177,13 +195,67 @@ Flake input:
 - `~/.config/quadra/fonts`: Fonts you imported for Quadra's own text
 - `~/.local/share/butter/runners` and `~/.var/app/io.github.microlift.butter/data/butter/runners`: Butter runner directories that Quadra also detects runners from
 
+## Layouts
+
+Settings › General › Appearance › Layout offers three preview cards: **Quadra**, the original
+title-bar interface and the default for existing installations;
+**Bootstrapper**, a compact launcher with side navigation and grouped settings;
+and **Modern**, a dashboard-oriented interface with a wider navigation column.
+The choice applies immediately and is saved as `layout` in Quadra's settings
+file. Missing or invalid values fall back to Quadra. Layouts only change
+navigation and composition, so themes, mods, FastFlags, VR settings, accounts
+and launch behaviour stay exactly as they were. `Alt+1`, `Alt+2` and `Alt+3`
+switch pages from any layout.
+
+See [LAYOUT_SYSTEM.md](LAYOUT_SYSTEM.md) for the component architecture and for
+adding another layout.
+
 ## Background picture
 
 Settings › General › Appearance › Background picture shows a PNG, JPEG or WebP picture behind Quadra instead of the theme's background. The chosen background animation plays over it, adding only its light, such as rain, petals or snow. Picture dimming shades the picture in the theme's window colour so text stays readable.
 
+## Animated backgrounds
+
+Settings › General › Background animation opens a gallery of real GPU-rendered scenes. The seven showcase effects are Warp, Rain, Lava, Silk, Snow, Petals and Horizon; the gallery also keeps the older scenes. Cards render their actual shader and animate while hovered.
+
+Background effects adds colour fields for the selected scene, animation speed, effect intensity, particle density for particle scenes, effect dimming, quality (Automatic, Low, Balanced, High), reset, and saved presets. Presets can be renamed, duplicated, deleted, exported to JSON and imported. Built-in effects are never overwritten, and switching themes does not replace typed colours or saved presets. The background stays behind the whole main window; the native overlay keeps its own theme system.
+
+- [Architecture and extension points](BACKGROUND_EFFECTS_ARCHITECTURE.md)
+- [Preset reference](SHADER_PRESET_REFERENCE.md)
+- [Customization and preset files](SHADER_CUSTOMIZATION.md)
+- [Performance and fallback](BACKGROUND_PERFORMANCE.md)
+- [Tests and visual evidence](BACKGROUND_EFFECT_TESTS.md)
+
+## Diagnostics and compatibility reports
+
+Settings › Diagnostics is opt-in and off by default. When enabled, Quadra records
+one small report for each Roblox launch it completes or sees fail: the GPU and
+driver, Linux distribution and desktop, graphics API, Quadra and Roblox versions,
+whether Roblox launched, a broad outcome and error category, and a coarse session
+length. Reports contain a date but no timestamp, account, hostname, private
+server code, raw log, command line or file path.
+
+Reports are stored under Quadra's data directory and can be exported or deleted
+from the same page. **Send now** uploads pending reports to the endpoint set by
+`QUADRA_COMPATIBILITY_ENDPOINT`; without an endpoint the page still shows local
+trends, and nothing is uploaded. The endpoint must be HTTPS, or HTTP on loopback
+for local development. Community overviews use the same endpoint.
+
+See [COMPATIBILITY_REPORTS.md](COMPATIBILITY_REPORTS.md) for the exact payload,
+overview schema and collector contract. A deployable Cloudflare Worker/D1
+collector lives in [`compatibility-server/`](compatibility-server/).
+
 ## Font, text size and accent colour
 
 Settings › General › Appearance › Font changes the font of Quadra's own text, whatever the theme. It offers Quadra's built-in fonts, the preset game fonts and any `.ttf` or `.otf` font you import; each one is shown in its own typeface. Text size makes Quadra's text from 80% to 150% of its usual size. Accent colour replaces the theme's accent with any colour you type.
+
+## Theme Studio
+
+Settings › General › Theme Studio builds a complete theme without writing CSS. It edits every theme colour, corner radius, border width, panel opacity, interface and monospace fonts, solid colour or gradient backdrops with up to eight editable stops, grid, line and scanline patterns, and every GPU shader background with up to three lights. The preview updates as you edit and shows the selected backdrop, transparency and shader.
+
+Save & apply writes the theme to `~/.config/quadra/themes` and adds it to the theme gallery. Export CSS writes the same file to a location you choose, so you can share the preset or import it on another computer with the gallery's Import CSS theme card. Reload theme copies the theme you are using into the editor; saving with the same name replaces that custom theme. Importing a CSS theme while the studio is open loads the imported theme into the editor.
+
+The studio's panel opacity makes cards and dialogs reveal the backdrop behind them. Quadra's top-level window stays opaque, and blur and alternate icon sets are not part of the CSS theme format because they depend on the desktop compositor and the icon renderer. Animation speed, intensity, particle density, quality and effect dimming remain app-wide settings under Background effects.
 
 ## Custom themes
 
@@ -207,7 +279,7 @@ The Import CSS theme card in Settings › General › Appearance imports a theme
 ```
 
 - Colours: `--window`, `--card`, `--text`, `--dimmed`, `--accent`, `--on-accent`, `--accent-text`, `--border`, `--strong-border`, `--raised`, `--hovered`, `--pressed`, `--field`, `--dialog`, `--shade`, `--title-bar`, `--destructive`, `--success`, `--warning`. Use `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb()` or `rgba()`.
-- `--radius` in pixels, `--font` and `--mono-font` as the name of an installed font, and `--name` for the name shown in Settings (the file name otherwise).
+- `--radius` in pixels, `--border-width` in pixels from 0 to 4, `--font` and `--mono-font` as the name of an installed font, `--font-weight` from 100 to 900 (or a name like `bold`), and `--name` for the name shown in Settings (the file name otherwise).
 - `--background`: a colour or a `linear-gradient(…)` with up to 8 colours. It shows when the theme has no animation.
 - `--pattern`: `grid`, `lines`, `scanlines` or `none`, drawn behind the window instead of `--background`, in `--pattern-color`.
 - `--animation`: `aurora`, `embers`, `leaves`, `scanlines`, `waves`, `fireflies`, `bokeh`, `warp`, `rain`, `lava`, `silk`, `snow`, `petals`, `horizon`, `lines`, `facets` or `none`, with up to three `--animation-colors`. Most of them add light, so they look best on dark themes.

@@ -5,11 +5,24 @@ use crate::components::icon::{self, Symbol};
 use crate::components::preferences::{icon_button, preference_group, preference_row, push_button};
 use crate::components::style::{self, Emphasis, Look};
 use crate::quadra::{Message, act};
-use crate::state::{AppState, VR_RENDER_SCALE_RANGE};
+use crate::state::{AppState, GraphicsReport, VR_RENDER_SCALE_RANGE};
 use iced::Element;
 use iced::widget::text;
 
 const RENDER_SCALE_STEP: u32 = 5;
+
+fn last_vr_graphics_status(report: &GraphicsReport) -> String {
+    if let Some(error) = &report.vr_error {
+        return format!("Last VR attempt failed: {error}");
+    }
+    match report.backend {
+        Some(_) => format!("Last VR launch: {}", report.summary()),
+        None if report.vr_requested || report.fallback.is_some() => {
+            "Last VR launch: no usable renderer".to_owned()
+        }
+        None => "No VR launch yet".to_owned(),
+    }
+}
 
 pub fn vr_section<'a>(state: &AppState, look: Look) -> Vec<Element<'a, Message>> {
     let report = state.vr_report();
@@ -41,6 +54,7 @@ fn vr_group<'a>(state: &AppState, look: Look) -> Element<'a, Message> {
         ),
         _ => "Runs Roblox's OpenGL renderer on Mesa's Vulkan driver".to_owned(),
     };
+    let graphics_status = last_vr_graphics_status(&state.last_vr_graphics_report());
 
     preference_group(look)
         .title("VR")
@@ -88,6 +102,11 @@ fn vr_group<'a>(state: &AppState, look: Look) -> Element<'a, Message> {
                 manual,
             )
             .subtitle(zink_subtitle),
+        )
+        .push(
+            preference_row(look, "Graphics for VR")
+                .subtitle("The backend used the last time VR started")
+                .suffix(text(graphics_status).font(look.font).size(look.sized(13.0))),
         )
         .push(
             switch_row_when(
@@ -363,5 +382,34 @@ fn state_color(look: Look, state: CheckState) -> iced::Color {
         CheckState::Warn => look.warning,
         CheckState::Fail => look.destructive,
         CheckState::Skip => look.dimmed,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::state::{GraphicsBackend, GraphicsReport};
+
+    #[test]
+    fn the_vr_graphics_row_reports_the_last_vr_launch() {
+        assert_eq!(
+            last_vr_graphics_status(&GraphicsReport::default()),
+            "No VR launch yet"
+        );
+        assert_eq!(
+            last_vr_graphics_status(&GraphicsReport {
+                backend: Some(GraphicsBackend::Zink),
+                ..GraphicsReport::default()
+            }),
+            "Last VR launch: OpenGL via Zink"
+        );
+        assert_eq!(
+            last_vr_graphics_status(&GraphicsReport {
+                vr_requested: true,
+                vr_error: Some("No VR headset is connected".to_owned()),
+                ..GraphicsReport::default()
+            }),
+            "Last VR attempt failed: No VR headset is connected"
+        );
     }
 }

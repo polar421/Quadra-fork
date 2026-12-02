@@ -17,6 +17,7 @@ pub const HEADING_SIZE: f32 = 12.0;
 pub const TITLE_SIZE: f32 = 26.0;
 pub const DIALOG_TITLE_SIZE: f32 = 17.0;
 const READABLE_CONTRAST: f32 = 4.5;
+const NON_TEXT_CONTRAST: f32 = 3.0;
 const ON_ACCENT_TURNS_DARK: f32 = 0.6;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -42,8 +43,10 @@ pub struct Look {
     pub success: Color,
     pub warning: Color,
     pub radius: f32,
+    pub border_width: f32,
     pub font: Font,
     pub mono: Font,
+    pub font_weight: u16,
     pub text_scale: f32,
     pub animates: bool,
 }
@@ -133,10 +136,42 @@ impl Look {
         }
     }
 
+    pub fn control_border(&self) -> Color {
+        let card = flattened(self.card, self.window);
+        self.border_clearing(&[
+            flattened(self.field, card),
+            flattened(self.field, self.window),
+            card,
+        ])
+    }
+
+    pub fn control_border_on(&self, surface: Color) -> Color {
+        let card = flattened(self.card, self.window);
+        self.border_clearing(&[flattened(surface, card), flattened(surface, self.window)])
+    }
+
+    pub fn control_border_hovered(&self) -> Color {
+        mix(self.control_border(), self.text, 0.22)
+    }
+
+    fn border_clearing(&self, surfaces: &[Color]) -> Color {
+        for step in 0..=20 {
+            let candidate = mix(self.border, self.text, step as f32 / 20.0);
+            let readable = surfaces.iter().all(|&surface| {
+                contrast(luminance(flattened(candidate, surface)), luminance(surface))
+                    >= NON_TEXT_CONTRAST
+            });
+            if readable {
+                return candidate;
+            }
+        }
+        self.text
+    }
+
     fn border(&self, color: Color) -> Border {
         Border {
             color,
-            width: 1.0,
+            width: self.border_width,
             radius: self.radius.into(),
         }
     }
@@ -164,8 +199,10 @@ const FALLBACK_LIGHT: Look = Look {
     success: color!(0x2ec27e),
     warning: color!(0xe5a50a),
     radius: 8.0,
+    border_width: 1.0,
     font: Font::DEFAULT,
     mono: Font::MONOSPACE,
+    font_weight: 400,
     text_scale: 1.0,
     animates: true,
 };
@@ -192,8 +229,10 @@ const FALLBACK_DARK: Look = Look {
     success: color!(0x26a269),
     warning: color!(0xcd9309),
     radius: 8.0,
+    border_width: 1.0,
     font: Font::DEFAULT,
     mono: Font::MONOSPACE,
+    font_weight: 400,
     text_scale: 1.0,
     animates: true,
 };
@@ -239,9 +278,14 @@ pub fn emphasized(
         };
         let is_disabled = status == button::Status::Disabled;
         let fade = |color: Color| if is_disabled { faded(color) } else { color };
+        let border = if is_disabled {
+            look.border(Color::TRANSPARENT)
+        } else {
+            border
+        };
         button::Style {
             background: Some(Background::Color(fade(background))),
-            text_color: fade(text_color),
+            text_color: if is_disabled { look.dimmed } else { text_color },
             border,
             shadow: Shadow::default(),
             snap: true,
@@ -307,7 +351,7 @@ pub fn card(look: Look) -> impl Fn(&iced::Theme) -> container::Style {
             } else {
                 Color::TRANSPARENT
             },
-            width: 1.0,
+            width: look.border_width,
             radius: (look.radius + 4.0 * f32::from(look.radius > 0.0)).into(),
         },
         shadow: if look.dark {
@@ -328,7 +372,7 @@ pub fn dialog(look: Look) -> impl Fn(&iced::Theme) -> container::Style {
         background: Some(Background::Color(look.dialog)),
         border: Border {
             color: look.strong_border,
-            width: f32::from(look.dark),
+            width: if look.dark { look.border_width } else { 0.0 },
             radius: (look.radius * 1.5).into(),
         },
         shadow: Shadow {
@@ -351,6 +395,32 @@ pub fn shade(look: Look) -> impl Fn(&iced::Theme) -> container::Style {
 pub fn bar(look: Look) -> impl Fn(&iced::Theme) -> container::Style {
     move |_| container::Style {
         background: Some(Background::Color(look.bar)),
+        ..container::Style::default()
+    }
+}
+
+pub fn raised(look: Look) -> impl Fn(&iced::Theme) -> container::Style {
+    move |_| container::Style {
+        background: Some(Background::Color(look.raised)),
+        border: Border {
+            color: look.border,
+            width: look.border_width,
+            radius: (look.radius * 0.6).into(),
+        },
+        ..container::Style::default()
+    }
+}
+
+pub fn success_bar(look: Look) -> impl Fn(&iced::Theme) -> container::Style {
+    move |_| container::Style {
+        background: Some(Background::Color(look.success)),
+        ..container::Style::default()
+    }
+}
+
+pub fn failure_bar(look: Look) -> impl Fn(&iced::Theme) -> container::Style {
+    move |_| container::Style {
+        background: Some(Background::Color(look.destructive)),
         ..container::Style::default()
     }
 }
@@ -396,17 +466,20 @@ pub fn input(
     is_valid: bool,
 ) -> impl Fn(&iced::Theme, text_input::Status) -> text_input::Style {
     move |_, status| {
+        let focused = matches!(&status, text_input::Status::Focused { .. });
         let border_color = match status {
             _ if !is_valid => look.destructive,
             text_input::Status::Focused { .. } => look.accent,
-            text_input::Status::Hovered => look.strong_border,
-            _ => look.border,
+            text_input::Status::Hovered => look.control_border_hovered(),
+            _ => look.control_border(),
         };
         text_input::Style {
             background: Background::Color(look.field),
             border: Border {
                 color: border_color,
-                width: 1.0 + f32::from(!is_valid),
+                width: look
+                    .border_width
+                    .max(if focused || !is_valid { 1.0 } else { 0.0 }),
                 radius: (look.radius * 0.75).into(),
             },
             icon: look.dimmed,
@@ -421,25 +494,32 @@ pub fn input(
 }
 
 pub fn editor(look: Look) -> impl Fn(&iced::Theme, text_editor::Status) -> text_editor::Style {
-    move |_, status| text_editor::Style {
-        background: Background::Color(look.field),
-        border: look.border(match status {
-            text_editor::Status::Focused { .. } => look.accent,
-            _ => look.border,
-        }),
-        placeholder: look.dimmed,
-        value: look.text,
-        selection: Color {
-            a: 0.3,
-            ..look.accent
-        },
+    move |_, status| {
+        let focused = matches!(&status, text_editor::Status::Focused { .. });
+        text_editor::Style {
+            background: Background::Color(look.field),
+            border: Border {
+                color: match status {
+                    text_editor::Status::Focused { .. } => look.accent,
+                    _ => look.control_border(),
+                },
+                width: look.border_width.max(f32::from(focused)),
+                radius: look.radius.into(),
+            },
+            placeholder: look.dimmed,
+            value: look.text,
+            selection: Color {
+                a: 0.3,
+                ..look.accent
+            },
+        }
     }
 }
 
 pub fn code(look: Look) -> impl Fn(&iced::Theme, text_editor::Status) -> text_editor::Style {
     move |_, _| text_editor::Style {
         background: Background::Color(look.field),
-        border: look.border(look.border),
+        border: look.border(look.control_border()),
         placeholder: look.dimmed,
         value: look.text,
         selection: Color {
@@ -500,15 +580,18 @@ pub fn switch(look: Look) -> impl Fn(&iced::Theme, toggler::Status) -> toggler::
 }
 
 pub fn choice(look: Look) -> impl Fn(&iced::Theme, pick_list::Status) -> pick_list::Style {
-    move |_, status| pick_list::Style {
-        text_color: look.text,
-        placeholder_color: look.dimmed,
-        handle_color: look.dimmed,
-        background: Background::Color(match status {
+    move |_, status| {
+        let surface = match status {
             pick_list::Status::Hovered | pick_list::Status::Opened { .. } => look.hovered,
             pick_list::Status::Active => look.raised,
-        }),
-        border: look.border(Color::TRANSPARENT),
+        };
+        pick_list::Style {
+            text_color: look.text,
+            placeholder_color: look.dimmed,
+            handle_color: look.dimmed,
+            background: Background::Color(surface),
+            border: look.border(look.control_border_on(surface)),
+        }
     }
 }
 
@@ -568,6 +651,26 @@ fn faded(color: Color) -> Color {
     Color {
         a: color.a * 0.45,
         ..color
+    }
+}
+
+fn mix(first: Color, second: Color, amount: f32) -> Color {
+    let amount = amount.clamp(0.0, 1.0);
+    Color {
+        r: first.r + (second.r - first.r) * amount,
+        g: first.g + (second.g - first.g) * amount,
+        b: first.b + (second.b - first.b) * amount,
+        a: first.a + (second.a - first.a) * amount,
+    }
+}
+
+fn flattened(top: Color, bottom: Color) -> Color {
+    let alpha = top.a.clamp(0.0, 1.0);
+    Color {
+        r: top.r * alpha + bottom.r * (1.0 - alpha),
+        g: top.g * alpha + bottom.g * (1.0 - alpha),
+        b: top.b * alpha + bottom.b * (1.0 - alpha),
+        a: 1.0,
     }
 }
 
@@ -640,5 +743,60 @@ mod tests {
         let aurora = Look::for_theme(Theme::Aurora);
         assert_eq!(ember.selected_text(), ember.accent_text);
         assert_eq!(aurora.selected_text(), aurora.text);
+    }
+
+    #[test]
+    fn interactive_control_edges_clear_non_text_contrast() {
+        let looks = Theme::ALL
+            .iter()
+            .map(|&theme| Look::for_theme(theme))
+            .chain([FALLBACK_LIGHT, FALLBACK_DARK]);
+        for look in looks {
+            let card = flattened(look.card, look.window);
+            for surface in [
+                flattened(look.field, card),
+                flattened(look.field, look.window),
+                card,
+            ] {
+                let edge = flattened(look.control_border(), surface);
+                let ratio = contrast(luminance(edge), luminance(surface));
+                assert!(
+                    ratio >= NON_TEXT_CONTRAST - 0.01,
+                    "{look:?} edge on {surface:?}: {ratio}"
+                );
+            }
+            for surface in [look.raised, look.hovered, look.pressed] {
+                for painted in [flattened(surface, card), flattened(surface, look.window)] {
+                    let edge = flattened(look.control_border_on(surface), painted);
+                    let ratio = contrast(luminance(edge), luminance(painted));
+                    assert!(
+                        ratio >= NON_TEXT_CONTRAST - 0.01,
+                        "{look:?} on {surface:?} over {painted:?}: {ratio}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn destructive_is_distinct_from_body_text_in_grid_dark() {
+        let look = Look::for_theme(Theme::GridDark);
+        assert_ne!(look.destructive, look.text);
+        let surface = flattened(look.dialog, look.window);
+        assert!(
+            contrast(
+                luminance(flattened(look.destructive, surface)),
+                luminance(surface)
+            ) >= READABLE_CONTRAST
+        );
+    }
+
+    #[test]
+    fn disabled_buttons_use_neutral_text() {
+        let look = Look::for_theme(Theme::GridLight);
+        let style =
+            emphasized(look, Emphasis::Destructive)(&look.iced_theme(), button::Status::Disabled);
+        assert_eq!(style.text_color, look.dimmed);
+        assert_ne!(style.text_color, look.destructive);
     }
 }

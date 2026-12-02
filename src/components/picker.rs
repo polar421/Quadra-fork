@@ -158,7 +158,13 @@ pub fn card_button(
             button::Status::Active | button::Status::Disabled => look.raised,
         })),
         border: Border {
-            color: if is_chosen { look.accent } else { look.border },
+            color: if is_chosen {
+                look.accent
+            } else if matches!(status, button::Status::Hovered | button::Status::Pressed) {
+                look.accent_text
+            } else {
+                look.border
+            },
             width: if is_chosen { 2.0 } else { 1.0 },
             radius: look.radius.into(),
         },

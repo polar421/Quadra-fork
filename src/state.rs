@@ -1,26 +1,45 @@
+mod background;
 mod choice;
 mod client;
+mod compatibility;
 mod environment_variables;
 mod fast_flag_configs;
 mod fast_flags;
+mod graphics;
 mod launch_mode;
+mod layout;
 mod mods;
 mod regions;
 mod rosemary_options;
 mod server_history;
 
+pub use background::{
+    BACKGROUND_DENSITIES, BACKGROUND_DENSITY_STEP, BACKGROUND_EFFECT_DIMMING_STEP,
+    BACKGROUND_EFFECT_DIMMINGS, BACKGROUND_INTENSITIES, BACKGROUND_INTENSITY_STEP,
+    BACKGROUND_SPEED_STEP, BACKGROUND_SPEEDS, BackgroundProfile, BackgroundProfiles,
+    BackgroundQuality, BackgroundSettings, DEFAULT_BACKGROUND_DENSITY,
+    DEFAULT_BACKGROUND_EFFECT_DIMMING, DEFAULT_BACKGROUND_INTENSITY, DEFAULT_BACKGROUND_SPEED,
+    MAX_BACKGROUND_PROFILES,
+};
 pub use choice::Choice;
 pub use client::Client;
+pub use compatibility::{
+    CompatibilityEntry, CompatibilityGroup, CompatibilityOverview, CompatibilityReport,
+    CompatibilityReports, ErrorCategory, HostProfile, LaunchOutcome, SessionLength,
+};
 pub use environment_variables::{EnvironmentVariable, EnvironmentVariables};
 pub use fast_flag_configs::{Difference, FastFlagConfigs, GameFlags, change_summary, differences};
 pub use fast_flags::{FastFlagValue, FastFlags};
+pub use graphics::{Availability, GraphicsBackend, GraphicsCapabilities, GraphicsReport};
 pub use launch_mode::LaunchMode;
+pub use layout::Layout;
 pub use mods::{CursorStyle, DeathSound, FontStyle, ModGame, ModLibrary, ModProfile};
 pub use regions::{Region, Regions, country_and_city_of};
 pub use rosemary_options::{CommandKey, PresentationMode, Renderer, SwapInterval, TitleBar};
 pub use server_history::{JoinedServer, PlayedGame, ServerHistory};
 
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::error::Error;
 use std::fs;
 use std::io::ErrorKind;
@@ -46,7 +65,7 @@ pub const QUADRA_PREFIX: &str = "Quadra";
 pub const ROSEMARY_DEFAULT_PREFIX: &str = "Rosemary default";
 
 const SAVE_DELAY_AFTER_LAST_CHANGE: Duration = Duration::from_millis(500);
-const SAVED_PROPERTIES: [&str; 60] = [
+const SAVED_PROPERTIES: &[&str] = &[
     "launch-mode",
     "run-in-background",
     "discord-rich-presence",
@@ -60,6 +79,7 @@ const SAVED_PROPERTIES: [&str; 60] = [
     "opengl-swap-interval",
     "title-bar",
     "show-menu-bar",
+    "layout",
     "command-key",
     "ctrl-for-edit-shortcuts",
     "plain-ctrl-click",
@@ -91,12 +111,20 @@ const SAVED_PROPERTIES: [&str; 60] = [
     "cpu-core-limit",
     "video-memory-mb",
     "block-telemetry",
+    "compatibility-opt-in",
     "web-window",
     "theme",
     "imported-theme",
     "background-animation",
     "animation-colors",
+    "background-colors",
     "animations",
+    "background-speed",
+    "background-intensity",
+    "background-density",
+    "background-quality",
+    "background-effect-dimming",
+    "background-profiles",
     "cursor-effect",
     "cursor-effect-size",
     "grid-bulge",
@@ -221,6 +249,29 @@ impl BackgroundAnimation {
             .iter()
             .copied()
             .find(|animation| animation.label().eq_ignore_ascii_case(name))
+    }
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::ThemeDefault => "theme-default",
+            Self::None => "none",
+            Self::Aurora => "aurora",
+            Self::Embers => "embers",
+            Self::Leaves => "leaves",
+            Self::Scanlines => "scanlines",
+            Self::Waves => "waves",
+            Self::Fireflies => "fireflies",
+            Self::Bokeh => "bokeh",
+            Self::Warp => "warp",
+            Self::Rain => "rain",
+            Self::Lava => "lava",
+            Self::Silk => "silk",
+            Self::Snow => "snow",
+            Self::Petals => "petals",
+            Self::Horizon => "horizon",
+            Self::Lines => "lines",
+            Self::Facets => "facets",
+        }
     }
 }
 
@@ -408,6 +459,7 @@ struct SavedSettings {
     cpu_core_limit: u32,
     video_memory_mb: u32,
     block_telemetry: bool,
+    compatibility_opt_in: bool,
     web_window: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     theme: Option<SavedTheme>,
@@ -416,7 +468,16 @@ struct SavedSettings {
     background_animation: BackgroundAnimation,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     animation_colors: Vec<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    background_colors: BTreeMap<String, Vec<String>>,
     animations: Animations,
+    background_speed: u32,
+    background_intensity: u32,
+    background_density: u32,
+    background_quality: BackgroundQuality,
+    background_effect_dimming: u32,
+    #[serde(default)]
+    background_profiles: BackgroundProfiles,
     #[serde(rename = "cursor_glow", skip_serializing)]
     legacy_cursor_glow: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -432,6 +493,7 @@ struct SavedSettings {
     accent_color: String,
     advanced_settings_visible: bool,
     system_title_bar: bool,
+    layout: Layout,
 }
 
 impl Default for SavedSettings {
@@ -483,12 +545,20 @@ impl Default for SavedSettings {
             cpu_core_limit: 0,
             video_memory_mb: 0,
             block_telemetry: false,
+            compatibility_opt_in: false,
             web_window: false,
             theme: None,
             imported_theme: String::new(),
             background_animation: BackgroundAnimation::default(),
             animation_colors: Vec::new(),
+            background_colors: BTreeMap::new(),
             animations: Animations::default(),
+            background_speed: DEFAULT_BACKGROUND_SPEED,
+            background_intensity: DEFAULT_BACKGROUND_INTENSITY,
+            background_density: DEFAULT_BACKGROUND_DENSITY,
+            background_quality: BackgroundQuality::default(),
+            background_effect_dimming: DEFAULT_BACKGROUND_EFFECT_DIMMING,
+            background_profiles: BackgroundProfiles::default(),
             legacy_cursor_glow: None,
             cursor_effect: None,
             cursor_effect_size: DEFAULT_CURSOR_EFFECT_SIZE,
@@ -500,6 +570,7 @@ impl Default for SavedSettings {
             accent_color: String::new(),
             advanced_settings_visible: false,
             system_title_bar: false,
+            layout: Layout::default(),
         }
     }
 }
@@ -525,6 +596,7 @@ impl SavedSettings {
         match self.renderer {
             Some(renderer) => renderer,
             None if self.legacy_force_opengl => Renderer::OpenGl,
+            None if self.vr_zink => Renderer::Automatic,
             None => Renderer::default(),
         }
     }
@@ -590,6 +662,9 @@ properties! {
     vr_last_failure set_vr_last_failure: String = "vr-last-failure",
     vr_report set_vr_report: VrReport = "vr-report",
     vr_testing set_vr_testing: String = "vr-testing",
+    detected_graphics_capabilities set_detected_graphics_capabilities: GraphicsCapabilities = "detected-graphics-capabilities",
+    graphics_report set_graphics_report: GraphicsReport = "graphics-report",
+    last_vr_graphics_report set_last_vr_graphics_report: GraphicsReport = "last-vr-graphics-report",
     death_sound set_death_sound: DeathSound = "death-sound",
     custom_death_sound set_custom_death_sound: String = "custom-death-sound",
     old_character_sounds set_old_character_sounds: bool = "old-character-sounds",
@@ -616,6 +691,13 @@ properties! {
     web_window set_web_window: bool = "web-window",
     signed_in set_signed_in: bool = "signed-in",
     block_telemetry set_block_telemetry: bool = "block-telemetry",
+    compatibility_opt_in set_compatibility_opt_in: bool = "compatibility-opt-in",
+    compatibility_reports set_compatibility_reports: CompatibilityReports = "compatibility-reports",
+    compatibility_host set_compatibility_host: HostProfile = "compatibility-host",
+    compatibility_status set_compatibility_status: String = "compatibility-status",
+    compatibility_community set_compatibility_community: Option<CompatibilityOverview> = "compatibility-community",
+    compatibility_community_status set_compatibility_community_status: String = "compatibility-community-status",
+    layout set_layout: Layout = "layout",
     advanced_settings_visible set_advanced_settings_visible: bool = "advanced-settings-visible",
     available_update set_available_update: String = "available-update",
     update_status set_update_status: String = "update-status",
@@ -643,7 +725,14 @@ properties! {
     imported_themes set_imported_themes: ImportedThemes = "imported-themes",
     background_animation set_background_animation: BackgroundAnimation = "background-animation",
     animation_colors set_animation_colors: Vec<String> = "animation-colors",
+    background_colors set_background_colors: BTreeMap<String, Vec<String>> = "background-colors",
     animations set_animations: Animations = "animations",
+    background_speed set_background_speed: u32 = "background-speed",
+    background_intensity set_background_intensity: u32 = "background-intensity",
+    background_density set_background_density: u32 = "background-density",
+    background_quality set_background_quality: BackgroundQuality = "background-quality",
+    background_effect_dimming set_background_effect_dimming: u32 = "background-effect-dimming",
+    background_profiles set_background_profiles: BackgroundProfiles = "background-profiles",
     cursor_effect set_cursor_effect: CursorEffect = "cursor-effect",
     cursor_effect_size set_cursor_effect_size: u32 = "cursor-effect-size",
     grid_bulge set_grid_bulge: bool = "grid-bulge",
@@ -659,6 +748,82 @@ properties! {
     system_prefers_dark set_system_prefers_dark: bool = "system-prefers-dark",
     window_button_layout set_window_button_layout: String = "window-button-layout",
     system_title_bar set_system_title_bar: bool = "system-title-bar",
+}
+
+impl AppState {
+    pub fn background_settings(&self) -> BackgroundSettings {
+        BackgroundSettings {
+            speed: self.background_speed(),
+            intensity: self.background_intensity(),
+            density: self.background_density(),
+            quality: self.background_quality(),
+            dimming: self.background_effect_dimming(),
+        }
+    }
+
+    pub fn animation_colors_for(&self, animation: BackgroundAnimation) -> Vec<String> {
+        self.background_colors()
+            .get(animation.key())
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    pub fn set_effect_colors(&self, colors: Vec<String>) {
+        let colors = background::normalized_colors(colors);
+        let animation = self.background_animation();
+        let mut palettes = self.background_colors();
+        if colors.is_empty() {
+            palettes.remove(animation.key());
+        } else {
+            palettes.insert(animation.key().to_owned(), colors.clone());
+        }
+        self.set_background_colors(palettes);
+        self.set_animation_colors(colors);
+    }
+
+    fn load_animation_colors(&self) {
+        let colors = self.animation_colors_for(self.background_animation());
+        if self.animation_colors() != colors {
+            self.set_animation_colors(colors);
+        }
+    }
+
+    pub fn save_background_profile(&self, name: &str, animation: BackgroundAnimation) -> bool {
+        let mut profile = BackgroundProfile::new(name, animation);
+        profile.colors = self.animation_colors();
+        profile.speed = self.background_speed();
+        profile.intensity = self.background_intensity();
+        profile.density = self.background_density();
+        profile.quality = self.background_quality();
+        profile.dimming = self.background_effect_dimming();
+
+        let mut profiles = self.background_profiles();
+        let added = profiles.add(profile).is_some();
+        if added {
+            self.set_background_profiles(profiles);
+        }
+        added
+    }
+
+    pub fn apply_background_profile(&self, profile: &BackgroundProfile) {
+        let profile = profile.clone().clamped();
+        self.set_background_animation(profile.animation);
+        self.set_effect_colors(profile.colors);
+        self.set_background_speed(profile.speed);
+        self.set_background_intensity(profile.intensity);
+        self.set_background_density(profile.density);
+        self.set_background_quality(profile.quality);
+        self.set_background_effect_dimming(profile.dimming);
+    }
+
+    pub fn reset_background_effect(&self) {
+        self.set_effect_colors(Vec::new());
+        self.set_background_speed(DEFAULT_BACKGROUND_SPEED);
+        self.set_background_intensity(DEFAULT_BACKGROUND_INTENSITY);
+        self.set_background_density(DEFAULT_BACKGROUND_DENSITY);
+        self.set_background_quality(BackgroundQuality::default());
+        self.set_background_effect_dimming(DEFAULT_BACKGROUND_EFFECT_DIMMING);
+    }
 }
 
 pub type HandlerId = u64;
@@ -803,6 +968,9 @@ impl AppState {
         properties.cpu_core_limit.replace(settings.cpu_core_limit);
         properties.video_memory_mb.replace(settings.video_memory_mb);
         properties.block_telemetry.replace(settings.block_telemetry);
+        properties
+            .compatibility_opt_in
+            .replace(settings.compatibility_opt_in);
         properties.web_window.replace(settings.web_window);
         properties
             .advanced_settings_visible
@@ -810,6 +978,7 @@ impl AppState {
         properties
             .system_title_bar
             .replace(settings.system_title_bar);
+        properties.layout.replace(settings.layout);
         properties.first_launch.replace(first_launch);
         properties.cursor_effect.replace(cursor_effect);
         properties.font_style.replace(font_style);
@@ -819,13 +988,54 @@ impl AppState {
             properties.theme.replace(theme);
         }
         properties.imported_theme.replace(settings.imported_theme);
+        let mut background_colors = background::normalized_palettes(settings.background_colors);
+        if background_colors.is_empty() && !settings.animation_colors.is_empty() {
+            background_colors.insert(
+                settings.background_animation.key().to_owned(),
+                background::normalized_colors(settings.animation_colors.clone()),
+            );
+        }
         properties
             .background_animation
             .replace(settings.background_animation);
-        properties
-            .animation_colors
-            .replace(settings.animation_colors);
+        properties.animation_colors.replace(
+            background_colors
+                .get(settings.background_animation.key())
+                .cloned()
+                .unwrap_or_else(|| {
+                    background::normalized_colors(settings.animation_colors.clone())
+                }),
+        );
+        properties.background_colors.replace(background_colors);
         properties.animations.replace(settings.animations);
+        properties.background_speed.replace(
+            settings
+                .background_speed
+                .clamp(*BACKGROUND_SPEEDS.start(), *BACKGROUND_SPEEDS.end()),
+        );
+        properties
+            .background_intensity
+            .replace(settings.background_intensity.clamp(
+                *BACKGROUND_INTENSITIES.start(),
+                *BACKGROUND_INTENSITIES.end(),
+            ));
+        properties.background_density.replace(
+            settings
+                .background_density
+                .clamp(*BACKGROUND_DENSITIES.start(), *BACKGROUND_DENSITIES.end()),
+        );
+        properties
+            .background_quality
+            .replace(settings.background_quality);
+        properties
+            .background_effect_dimming
+            .replace(settings.background_effect_dimming.clamp(
+                *BACKGROUND_EFFECT_DIMMINGS.start(),
+                *BACKGROUND_EFFECT_DIMMINGS.end(),
+            ));
+        properties
+            .background_profiles
+            .replace(settings.background_profiles.clamped());
         properties.cursor_effect_size.replace(
             settings
                 .cursor_effect_size
@@ -848,7 +1058,7 @@ impl AppState {
 
         state.connect_properties_notify(&SAVED_PROPERTIES, Self::schedule_save);
         state.follow_properties(&PROPERTIES_THAT_DECIDE_CAN_PLAY, Self::update_can_play);
-        state.follow_properties(&["vr"], Self::use_opengl_while_in_vr);
+        state.follow_properties(&["background-animation"], Self::load_animation_colors);
 
         if state.first_launch() || save_repaired_settings {
             state.schedule_save();
@@ -1013,12 +1223,6 @@ impl AppState {
         }
     }
 
-    fn use_opengl_while_in_vr(&self) {
-        if self.vr() && self.renderer() != Renderer::OpenGl {
-            self.set_renderer(Renderer::OpenGl);
-        }
-    }
-
     fn update_can_play(&self) {
         let runner_will_be_installed_on_play = self.runner() == QUADRA_RUNNER;
         let runner_is_ready = self.rosemary_installed() || runner_will_be_installed_on_play;
@@ -1096,6 +1300,7 @@ impl AppState {
             cpu_core_limit: self.cpu_core_limit(),
             video_memory_mb: self.video_memory_mb(),
             block_telemetry: self.block_telemetry(),
+            compatibility_opt_in: self.compatibility_opt_in(),
             web_window: self.web_window(),
             theme: Some(if self.theme_follows_system() {
                 SavedTheme::FollowsSystem(FollowsSystem::System)
@@ -1105,7 +1310,14 @@ impl AppState {
             imported_theme: self.imported_theme(),
             background_animation: self.background_animation(),
             animation_colors: self.animation_colors(),
+            background_colors: self.background_colors(),
             animations: self.animations(),
+            background_speed: self.background_speed(),
+            background_intensity: self.background_intensity(),
+            background_density: self.background_density(),
+            background_quality: self.background_quality(),
+            background_effect_dimming: self.background_effect_dimming(),
+            background_profiles: self.background_profiles(),
             legacy_cursor_glow: None,
             cursor_effect: Some(self.cursor_effect()),
             cursor_effect_size: self.cursor_effect_size(),
@@ -1117,6 +1329,7 @@ impl AppState {
             background_dimming: self.background_dimming(),
             advanced_settings_visible: self.advanced_settings_visible(),
             system_title_bar: self.system_title_bar(),
+            layout: self.layout(),
         }
     }
 
@@ -1247,6 +1460,25 @@ impl AppState {
                     self.set_advanced_settings_visible(settings.advanced_settings_visible)
                 }
                 "system_title_bar" => self.set_system_title_bar(settings.system_title_bar),
+                "layout" => self.set_layout(settings.layout),
+                "background_speed" => self.set_background_speed(settings.background_speed),
+                "background_intensity" => {
+                    self.set_background_intensity(settings.background_intensity)
+                }
+                "background_density" => self.set_background_density(settings.background_density),
+                "background_quality" => self.set_background_quality(settings.background_quality),
+                "background_effect_dimming" => {
+                    self.set_background_effect_dimming(settings.background_effect_dimming)
+                }
+                "background_profiles" => {
+                    self.set_background_profiles(settings.background_profiles.clone())
+                }
+                "background_colors" => {
+                    self.set_background_colors(settings.background_colors.clone())
+                }
+                "compatibility_opt_in" => {
+                    self.set_compatibility_opt_in(settings.compatibility_opt_in)
+                }
                 _ => {}
             }
         }
@@ -1485,13 +1717,39 @@ mod tests {
     #[test]
     fn keeps_the_settings_it_understands_when_one_value_is_unknown() {
         let (settings, problem) =
-            parse_settings("runner = \"Butter\"\nmangohud = true\nrenderer = \"vulkan\"\n");
+            parse_settings("runner = \"Butter\"\nmangohud = true\nrenderer = \"direct3d\"\n");
         assert_eq!(settings.runner, "Butter");
         assert!(settings.mangohud);
         assert_eq!(settings.renderer, None);
         assert!(
             matches!(problem, Some(SettingsProblem::InvalidValues(names)) if names == ["renderer"])
         );
+    }
+
+    #[test]
+    fn automatic_is_the_default_and_manual_renderers_are_kept() {
+        let renderer_of = |value: &str| {
+            parse_settings(&format!("renderer = \"{value}\"\n"))
+                .0
+                .chosen_renderer()
+        };
+        assert_eq!(parse_settings("").0.chosen_renderer(), Renderer::Automatic);
+        assert_eq!(renderer_of("automatic"), Renderer::Automatic);
+        assert_eq!(renderer_of("metal"), Renderer::Metal);
+        assert_eq!(renderer_of("vulkan"), Renderer::Metal);
+        assert_eq!(renderer_of("opengl"), Renderer::OpenGl);
+        assert_eq!(renderer_of("zink"), Renderer::Zink);
+    }
+
+    #[test]
+    fn legacy_vr_zink_becomes_automatic_without_an_explicit_renderer() {
+        let (settings, problem) = parse_settings("vr-zink = true\n");
+        assert!(problem.is_none());
+        assert_eq!(settings.chosen_renderer(), Renderer::Automatic);
+
+        let (explicit, problem) = parse_settings("vr-zink = true\nrenderer = \"opengl\"\n");
+        assert!(problem.is_none());
+        assert_eq!(explicit.chosen_renderer(), Renderer::OpenGl);
     }
 
     #[test]
@@ -1524,6 +1782,91 @@ mod tests {
     }
 
     #[test]
+    fn background_quality_and_profiles_load_from_settings() {
+        let (settings, problem) = parse_settings(
+            "background_quality = \"high\"\n\
+             background_speed = 145\n\
+             background_intensity = 80\n\
+             background_density = 120\n\
+             background_effect_dimming = 35\n\
+             [[background_profiles]]\n\
+             id = \"bg-1\"\n\
+             name = \"Neon Horizon\"\n\
+             animation = \"horizon\"\n\
+             speed = 160\n\
+             quality = \"low\"\n",
+        );
+        assert!(problem.is_none());
+        assert_eq!(settings.background_quality, BackgroundQuality::High);
+        assert_eq!(settings.background_speed, 145);
+        assert_eq!(settings.background_intensity, 80);
+        assert_eq!(settings.background_density, 120);
+        assert_eq!(settings.background_effect_dimming, 35);
+        let profile = &settings.background_profiles.profiles()[0];
+        assert_eq!(profile.name, "Neon Horizon");
+        assert_eq!(profile.animation, BackgroundAnimation::Horizon);
+        assert_eq!(profile.quality, BackgroundQuality::Low);
+    }
+
+    #[test]
+    fn compatibility_sharing_is_off_by_default_and_loads_when_enabled() {
+        assert!(!SavedSettings::default().compatibility_opt_in);
+        let (settings, problem) = parse_settings("compatibility_opt_in = true\n");
+        assert!(problem.is_none());
+        assert!(settings.compatibility_opt_in);
+    }
+
+    #[test]
+    fn layout_defaults_to_quadra_and_loads_known_values() {
+        assert_eq!(parse_settings("").0.layout, Layout::Quadra);
+        assert_eq!(
+            parse_settings("layout = \"modern\"\n").0.layout,
+            Layout::Modern
+        );
+        assert_eq!(
+            parse_settings("layout = \"bootstrapper\"\n").0.layout,
+            Layout::Bootstrapper
+        );
+    }
+
+    #[test]
+    fn changing_layout_keeps_the_theme_and_other_settings() {
+        let state = AppState::default();
+        let theme = state.theme();
+        let text_size = state.text_size();
+        let show_playtime = state.show_playtime();
+        state.set_layout(Layout::Modern);
+        assert_eq!(state.theme(), theme);
+        assert_eq!(state.text_size(), text_size);
+        assert_eq!(state.show_playtime(), show_playtime);
+        state.set_layout(Layout::Bootstrapper);
+        assert_eq!(state.theme(), theme);
+        assert_eq!(state.layout(), Layout::Bootstrapper);
+    }
+
+    #[test]
+    fn layout_survives_a_saved_settings_round_trip() {
+        let saved = SavedSettings {
+            layout: Layout::Bootstrapper,
+            ..SavedSettings::default()
+        };
+        let contents = toml::to_string(&saved).unwrap();
+        let (loaded, problem) = parse_settings(&contents);
+        assert!(problem.is_none());
+        assert_eq!(loaded.layout, Layout::Bootstrapper);
+    }
+
+    #[test]
+    fn an_unknown_layout_falls_back_without_losing_other_settings() {
+        let (settings, problem) = parse_settings("mangohud = true\nlayout = \"neon\"\n");
+        assert!(settings.mangohud);
+        assert_eq!(settings.layout, Layout::Quadra);
+        assert!(
+            matches!(problem, Some(SettingsProblem::InvalidValues(names)) if names == ["layout"])
+        );
+    }
+
+    #[test]
     fn ignores_settings_it_does_not_know_about() {
         let (settings, problem) =
             parse_settings("mangohud = true\nsetting_from_a_newer_quadra = 1\n");
@@ -1542,9 +1885,10 @@ mod tests {
         let mut settings = SavedSettings::default();
         settings.runner = "not-the-selected-runner".to_owned();
         settings.prefix = "not-the-prefix".to_owned();
-        settings.renderer = Some(match state.renderer() {
-            Renderer::Metal => Renderer::OpenGl,
-            Renderer::OpenGl => Renderer::Metal,
+        settings.renderer = Some(if state.renderer() == Renderer::OpenGl {
+            Renderer::Metal
+        } else {
+            Renderer::OpenGl
         });
 
         state.apply_settings_keys(&settings, crate::backend::BackupCategory::Graphics.keys());

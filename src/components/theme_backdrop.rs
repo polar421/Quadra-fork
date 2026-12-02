@@ -4,7 +4,7 @@ use super::imported_theme::parse_color;
 use super::imported_theme::{ImportedTheme, Pattern};
 use super::scene_backdrop::{Palette, Scene};
 use super::style::Look;
-use crate::state::{Animations, AppState, BackgroundAnimation, Theme};
+use crate::state::{Animations, AppState, BackgroundAnimation, BackgroundSettings, Theme};
 use iced::Color;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -27,6 +27,7 @@ pub struct Backdrop {
     pub still: Still,
     pub scene: Option<(Scene, Palette)>,
     pub motion: Animations,
+    pub settings: BackgroundSettings,
 }
 
 struct ThemeOwn {
@@ -98,11 +99,13 @@ pub fn chosen_backdrop(state: &AppState, look: &Look) -> Backdrop {
 pub fn backdrop_for_theme(state: &AppState, theme: ThemeChoice<'_>, look: &Look) -> Backdrop {
     let own = theme_own_for(state, theme);
     let motion = state.motion();
+    let settings = state.background_settings();
     let Some(scene) = own.scene.filter(|_| motion != Animations::Off) else {
         return Backdrop {
             still: own.still,
             scene: None,
             motion,
+            settings,
         };
     };
     let colors: Vec<Option<Color>> = theme_lights(&own, scene).into_iter().map(Some).collect();
@@ -110,6 +113,7 @@ pub fn backdrop_for_theme(state: &AppState, theme: ThemeChoice<'_>, look: &Look)
         still: behind_scene(own.still),
         scene: Some((scene, scene.palette(look.window, &colors))),
         motion,
+        settings,
     }
 }
 
@@ -128,6 +132,7 @@ pub enum ThemeChoice<'a> {
 
 fn backdrop_of(state: &AppState, own: ThemeOwn, look: &Look) -> Backdrop {
     let motion = state.motion();
+    let settings = state.background_settings();
     let scene = match state.background_animation() {
         _ if motion == Animations::Off => None,
         BackgroundAnimation::ThemeDefault => own.scene,
@@ -142,22 +147,16 @@ fn backdrop_of(state: &AppState, own: ThemeOwn, look: &Look) -> Backdrop {
             still,
             scene: None,
             motion,
+            settings,
         };
     };
 
-    let picked = picked_colors(state);
-    let fallback = theme_lights(&own, scene);
-    let colors: Vec<Option<Color>> = fallback
-        .iter()
-        .enumerate()
-        .map(|(index, &theme_color)| {
-            Some(picked.get(index).copied().flatten().unwrap_or(theme_color))
-        })
-        .collect();
+    let palette = palette_for_animation(state, look, state.background_animation(), scene);
     Backdrop {
         still: behind_scene(own.still),
-        scene: Some((scene, scene.palette(look.window, &colors))),
+        scene: Some((scene, palette)),
         motion,
+        settings,
     }
 }
 
@@ -178,10 +177,28 @@ pub fn theme_colors_for(state: &AppState, scene: Scene) -> Vec<Color> {
     theme_lights(&theme_own(state), scene)
 }
 
-pub fn picked_colors(state: &AppState) -> Vec<Option<Color>> {
+pub fn stored_colors_for(state: &AppState, animation: BackgroundAnimation) -> Vec<Option<Color>> {
     state
-        .animation_colors()
+        .animation_colors_for(animation)
         .iter()
         .map(|text| parse_color(text))
         .collect()
+}
+
+pub fn palette_for_animation(
+    state: &AppState,
+    look: &Look,
+    animation: BackgroundAnimation,
+    scene: Scene,
+) -> Palette {
+    let theme_colors = theme_colors_for(state, scene);
+    let picked = stored_colors_for(state, animation);
+    let colors: Vec<Option<Color>> = theme_colors
+        .iter()
+        .enumerate()
+        .map(|(index, &theme_color)| {
+            Some(picked.get(index).copied().flatten().unwrap_or(theme_color))
+        })
+        .collect();
+    scene.palette(look.window, &colors)
 }

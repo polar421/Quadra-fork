@@ -1,5 +1,5 @@
 use super::gradient_backdrop::Glow;
-use super::style::Look;
+use super::style::{Look, weight_of};
 use crate::state::BackgroundAnimation;
 use iced::{Color, Degrees, Font};
 
@@ -31,8 +31,10 @@ struct Declared {
     name: Option<String>,
     colors: Vec<(&'static str, Color)>,
     radius: Option<f32>,
+    border_width: Option<f32>,
     font: Option<String>,
     mono_font: Option<String>,
+    font_weight: Option<u16>,
     background: Option<Glow>,
     pattern: Option<Pattern>,
     pattern_color: Option<Color>,
@@ -137,8 +139,14 @@ fn declare(declared: &mut Declared, property: &str, value: &str) -> Result<(), S
     match property {
         "name" => declared.name = Some(unquoted(value).to_owned()).filter(|name| !name.is_empty()),
         "radius" => declared.radius = Some(parse_length(value).ok_or("isn't a length")?),
+        "border-width" => {
+            declared.border_width = Some(parse_length(value).ok_or("isn't a length")?.min(4.0))
+        }
         "font" => declared.font = Some(first_family(value).ok_or("isn't a font name")?),
         "mono-font" => declared.mono_font = Some(first_family(value).ok_or("isn't a font name")?),
+        "font-weight" => {
+            declared.font_weight = Some(parse_font_weight(value).ok_or("isn't a font weight")?)
+        }
         "background" => declared.background = Some(parse_background(value)?),
         "pattern" => {
             declared.pattern = match unquoted(value).to_ascii_lowercase().as_str() {
@@ -187,6 +195,9 @@ fn look_from(declared: &Declared) -> Look {
     let text = declared_color("text").unwrap_or(base.text);
     let accent = declared_color("accent").unwrap_or(base.accent);
     let toward_text = |amount| mix(window, text, amount);
+    let font_weight = declared.font_weight.unwrap_or(base.font_weight);
+    let font = declared.font.as_deref().map_or(base.font, font_named);
+    let mono = declared.mono_font.as_deref().map_or(base.mono, font_named);
 
     Look {
         dark,
@@ -214,8 +225,16 @@ fn look_from(declared: &Declared) -> Look {
         success: declared_color("success").unwrap_or(base.success),
         warning: declared_color("warning").unwrap_or(base.warning),
         radius: declared.radius.unwrap_or(base.radius),
-        font: declared.font.as_deref().map_or(base.font, font_named),
-        mono: declared.mono_font.as_deref().map_or(base.mono, font_named),
+        border_width: declared.border_width.unwrap_or(base.border_width),
+        font: Font {
+            weight: weight_of(font_weight),
+            ..font
+        },
+        mono: Font {
+            weight: weight_of(font_weight),
+            ..mono
+        },
+        font_weight,
         text_scale: base.text_scale,
         animates: base.animates,
     }
@@ -223,6 +242,28 @@ fn look_from(declared: &Declared) -> Look {
 
 fn font_named(family: &str) -> Font {
     Font::with_name(crate::utils::lasting_name(family))
+}
+
+fn parse_font_weight(value: &str) -> Option<u16> {
+    let named = match unquoted(value).to_ascii_lowercase().as_str() {
+        "thin" => Some(100),
+        "extralight" | "extra-light" => Some(200),
+        "light" => Some(300),
+        "normal" | "regular" => Some(400),
+        "medium" => Some(500),
+        "semibold" | "semi-bold" => Some(600),
+        "bold" => Some(700),
+        "extrabold" | "extra-bold" => Some(800),
+        "black" | "heavy" => Some(900),
+        _ => None,
+    };
+    named.or_else(|| {
+        value
+            .trim()
+            .parse::<u16>()
+            .ok()
+            .map(|weight| weight.clamp(100, 900))
+    })
 }
 
 pub fn brightness(color: Color) -> f32 {
@@ -450,6 +491,16 @@ mod tests {
     }
 
     #[test]
+    fn reads_a_numeric_or_named_font_weight() {
+        let numeric = parse_theme("weight", ":root { --font-weight: 700; }").unwrap();
+        assert_eq!(numeric.look.font_weight, 700);
+        assert_eq!(numeric.look.font.weight, iced::font::Weight::Bold);
+        let named = parse_theme("weight", ":root { --font-weight: light; }").unwrap();
+        assert_eq!(named.look.font_weight, 300);
+        assert_eq!(named.look.mono.weight, iced::font::Weight::Light);
+    }
+
+    #[test]
     fn light_windows_start_from_the_light_look() {
         let theme = parse_theme("sand", ":root { --window: #f4ecd8; }").unwrap();
         assert!(!theme.look.dark);
@@ -472,6 +523,15 @@ mod tests {
     fn a_file_without_theme_properties_is_refused() {
         assert!(parse_theme("empty", "body { color: red; }").is_err());
         assert!(parse_theme("broken", ":root { --accent: nope; }").is_err());
+    }
+
+    #[test]
+    fn reads_border_width_and_keeps_the_default() {
+        let styled =
+            parse_theme("styled", ":root { --window: #000; --border-width: 3px; }").unwrap();
+        assert_eq!(styled.look.border_width, 3.0);
+        let plain = parse_theme("plain", ":root { --window: #000; }").unwrap();
+        assert_eq!(plain.look.border_width, 1.0);
     }
 
     #[test]

@@ -14,6 +14,7 @@ use crate::components::grid_bulge::grid_bulge;
 use crate::components::header::bar;
 use crate::components::icon::app_icon_rgba;
 use crate::components::launch_window::{self, Pulse};
+use crate::components::layout;
 use crate::components::line_field_backdrop::line_field_backdrop;
 use crate::components::logs::LiveLog;
 use crate::components::play_action::PlayAction;
@@ -28,7 +29,7 @@ use crate::pages::home::home_page;
 use crate::pages::servers::{Servers, ServersMessage};
 use crate::pages::settings::{self, Settings, SettingsMessage};
 use crate::single_instance;
-use crate::state::{Animations, AppState, Client, LaunchMode, LogChange, Theme};
+use crate::state::{Animations, AppState, Client, LaunchMode, Layout, LogChange, Theme};
 use crate::utils::{BUNDLED_FONTS, PRESET_FONTS, open_with_default_app};
 use iced::futures::StreamExt;
 use iced::widget::{Column, column, container, image, scrollable, space, stack, text_editor};
@@ -54,7 +55,7 @@ const PROPERTIES_THAT_DECIDE_TRAY_ICON: [&str; 2] = ["run-in-background", "launc
 const PROPERTIES_THAT_DECIDE_LAUNCH_FINISHED: [&str; 3] =
     ["busy", "running", "roblox-graphics-started"];
 const LINEAR_LIGHT_GAMMA: f32 = 2.2;
-const PROPERTIES_THAT_DECIDE_LOOK: [&str; 14] = [
+const PROPERTIES_THAT_DECIDE_LOOK: [&str; 18] = [
     "animations",
     "system-reduces-motion",
     "cursor-effect",
@@ -69,6 +70,10 @@ const PROPERTIES_THAT_DECIDE_LOOK: [&str; 14] = [
     "imported-themes",
     "background-animation",
     "animation-colors",
+    "background-speed",
+    "background-intensity",
+    "background-density",
+    "background-quality",
 ];
 const MAIN_WINDOW_SIZE: Size = Size::new(800.0, 600.0);
 const MAIN_WINDOW_MINIMUM_SIZE: Size = Size::new(360.0, 420.0);
@@ -131,6 +136,7 @@ pub enum Message {
     WindowClosed(window::Id),
     Window(window::Id, WindowAction),
     WindowSizeJumped(window::Id),
+    WindowResized(window::Id, Size),
     WindowMaximized(window::Id, bool),
     MonitorMeasured(window::Id, Option<Size>),
     ShowPage(Page),
@@ -198,6 +204,7 @@ pub struct Quadra {
     grabbed_window: Option<window::Id>,
     loaded_fonts: HashSet<String>,
     main_window_is_maximized: bool,
+    main_window_width: f32,
     button_layout: ButtonLayout,
 }
 
@@ -218,6 +225,21 @@ pub fn run(invocation: Invocation) -> iced::Result {
         daemon = daemon.font(preset.bytes);
     }
     daemon.run()
+}
+
+fn shortcut_page(
+    physical_key: &keyboard::key::Physical,
+    modifiers: keyboard::Modifiers,
+) -> Option<Page> {
+    if !modifiers.alt() {
+        return None;
+    }
+    match physical_key {
+        keyboard::key::Physical::Code(keyboard::key::Code::Digit1) => Some(Page::Home),
+        keyboard::key::Physical::Code(keyboard::key::Code::Digit2) => Some(Page::Servers),
+        keyboard::key::Physical::Code(keyboard::key::Code::Digit3) => Some(Page::Settings),
+        _ => None,
+    }
 }
 
 impl Quadra {
@@ -258,6 +280,7 @@ impl Quadra {
             grabbed_window: None,
             loaded_fonts: HashSet::new(),
             main_window_is_maximized: false,
+            main_window_width: MAIN_WINDOW_SIZE.width,
             button_layout: ButtonLayout::parse(""),
         };
         quadra.restyle();
@@ -353,6 +376,12 @@ impl Quadra {
                 }
                 Task::none()
             }
+            Message::WindowResized(id, size) => {
+                if Some(id) == self.main_window {
+                    self.main_window_width = size.width;
+                }
+                Task::none()
+            }
             Message::WindowMaximized(id, maximized) => {
                 if Some(id) == self.main_window {
                     self.main_window_is_maximized = maximized;
@@ -370,7 +399,8 @@ impl Quadra {
                 }
                 Task::none()
             }
-            Message::ShowPage(page) => self.show(page),
+            Message::ShowPage(page) if self.dialogs.is_empty() => self.show(page),
+            Message::ShowPage(_) => Task::none(),
             Message::Alert(alert) => {
                 self.dialogs.push(Dialog::alert(alert));
                 Task::none()
@@ -642,6 +672,11 @@ impl Quadra {
     }
 
     fn show(&mut self, page: Page) -> Task<Message> {
+        let page = if page.is_shown(&self.state) {
+            page
+        } else {
+            Page::Home
+        };
         self.launched_directly = false;
         self.page = page;
         if page == Page::Servers {
@@ -822,38 +857,67 @@ impl Quadra {
         };
 
         let page_content = match page {
-            Page::Home => home_page(state, look),
+            Page::Home => home_page(state, look, state.layout()),
             Page::Servers => self.servers.view(state, look),
             Page::Settings => self.settings.view(state, look),
         };
-        let mut below_title = stack![
-            Column::new()
-                .push(update_banner(state, look))
-                .push(page_content)
-        ];
-        if let Some(dialog) = self.dialogs.last() {
-            below_title = below_title.push(dialog::view(dialog, &self.live_log, look));
-        }
+        let layout_pages = if state.layout() == Layout::Quadra {
+            pages.clone()
+        } else {
+            Vec::new()
+        };
+        let body = if state.layout() == Layout::Quadra {
+            stack![
+                Column::new()
+                    .push(update_banner(state, look))
+                    .push(page_content)
+            ]
+            .into()
+        } else {
+            layout::body(
+                state,
+                look,
+                page,
+                &pages,
+                column![update_banner(state, look), page_content].into(),
+                self.main_window_width,
+            )
+        };
+        let dialog_layer = self
+            .dialogs
+            .last()
+            .map(|dialog| dialog::view(dialog, &self.live_log, look));
 
         let Some(window) = self.main_window.filter(|_| self.uses_own_title_bar()) else {
-            return stack![]
-                .push(self.background())
-                .push(column![bar(look, page, &pages), below_title])
-                .into();
+            let content = if state.layout() == Layout::Quadra {
+                column![bar(look, page, &pages), body].into()
+            } else {
+                body
+            };
+            let mut layers = stack![].push(self.background()).push(content);
+            if let Some(dialog) = dialog_layer {
+                layers = layers.push(dialog);
+            }
+            return layers.into();
         };
 
         let title_bar = TitleBar {
             window,
             look,
             shown: page,
-            pages,
+            pages: layout_pages,
             layout: &self.button_layout,
             is_maximized: self.main_window_is_maximized,
             is_grabbed: self.grabbed_window == Some(window),
         };
+        let window_controls = title_bar.window_controls();
         let mut layers = stack![]
             .push(self.background())
-            .push(column![title_bar.view(), below_title]);
+            .push(column![title_bar.view(), body]);
+        if let Some(dialog) = dialog_layer {
+            layers = layers.push(dialog);
+        }
+        layers = layers.push(window_controls);
         if !self.main_window_is_maximized {
             layers = layers
                 .push(title_bar::outline(look))
@@ -911,10 +975,10 @@ impl Quadra {
             return Some(match self.backdrop.scene {
                 Some((scene, palette)) => stack![
                     picture,
-                    gpu_or(
-                        scene.over_picture(palette, self.backdrop.motion),
+                    self.with_effect_dim(gpu_or(
+                        scene.over_picture(palette, self.backdrop.motion, self.backdrop.settings,),
                         Element::from(space()),
-                    ),
+                    )),
                 ]
                 .into(),
                 None => picture,
@@ -932,12 +996,29 @@ impl Quadra {
             Still::Scanlines(_) => Some(self.scanline_backdrop.view()),
         };
         match self.backdrop.scene {
-            Some((scene, palette)) => Some(gpu_or(
-                scene.view(palette, self.backdrop.motion),
+            Some((scene, palette)) => Some(self.with_effect_dim(gpu_or(
+                scene.view(palette, self.backdrop.motion, self.backdrop.settings),
                 still.unwrap_or_else(|| space().into()),
-            )),
+            ))),
             None => still,
         }
+    }
+
+    fn with_effect_dim<'a>(&'a self, scene: Element<'a, Message>) -> Element<'a, Message> {
+        let dimming = self.state.background_effect_dimming();
+        if dimming == 0 {
+            return scene;
+        }
+        let shade = container(space().width(Length::Fill).height(Length::Fill)).style(move |_| {
+            container::Style {
+                background: Some(Background::Color(Color {
+                    a: dimming as f32 / 100.0,
+                    ..self.look.window
+                })),
+                ..container::Style::default()
+            }
+        });
+        stack![scene, shade].into()
     }
 
     fn launch_view(&self, window: window::Id) -> Element<'_, Message> {
@@ -959,6 +1040,7 @@ impl Quadra {
             Subscription::run(|| single_instance::forwarded_invocations().map(Message::Invoked)),
             window::close_requests().map(Message::CloseRequested),
             window::close_events().map(Message::WindowClosed),
+            window::resize_events().map(|(id, size)| Message::WindowResized(id, size)),
             system::theme_changes().map(Message::SystemTheme),
         ];
 
@@ -966,15 +1048,22 @@ impl Quadra {
             subscriptions.push(title_bar::size_jumps().map(Message::WindowSizeJumped));
         }
 
-        if !self.dialogs.is_empty() {
-            subscriptions.push(keyboard::listen().filter_map(|event| match event {
+        subscriptions.push(keyboard::listen().filter_map(|event| {
+            match event {
                 keyboard::Event::KeyPressed {
-                    key: keyboard::Key::Named(keyboard::key::Named::Escape),
+                    key,
+                    physical_key,
+                    modifiers,
                     ..
-                } => Some(Message::DismissDialog),
+                } => shortcut_page(&physical_key, modifiers)
+                    .map(Message::ShowPage)
+                    .or_else(|| {
+                        matches!(key, keyboard::Key::Named(keyboard::key::Named::Escape))
+                            .then_some(Message::DismissDialog)
+                    }),
                 _ => None,
-            }));
-        }
+            }
+        }));
 
         if self.page == Page::Settings && self.settings.overlay_tab_open() {
             subscriptions.push(
@@ -1057,5 +1146,48 @@ fn window_settings(size: Size, resizable: bool, decorations: bool) -> window::Se
             ..Default::default()
         },
         ..window::Settings::default()
+    }
+}
+
+#[cfg(test)]
+mod background_refresh_tests {
+    use super::{PROPERTIES_THAT_DECIDE_LOOK, shortcut_page};
+    use crate::quadra::Page;
+    use iced::keyboard::{self, key::Code};
+
+    #[test]
+    fn keyboard_shortcuts_reach_every_page() {
+        let physical = |code| keyboard::key::Physical::Code(code);
+        assert_eq!(
+            shortcut_page(&physical(Code::Digit1), keyboard::Modifiers::ALT),
+            Some(Page::Home)
+        );
+        assert_eq!(
+            shortcut_page(&physical(Code::Digit2), keyboard::Modifiers::ALT),
+            Some(Page::Servers)
+        );
+        assert_eq!(
+            shortcut_page(&physical(Code::Digit3), keyboard::Modifiers::ALT),
+            Some(Page::Settings)
+        );
+        assert_eq!(
+            shortcut_page(&physical(Code::Digit1), keyboard::Modifiers::NONE),
+            None
+        );
+    }
+
+    #[test]
+    fn shader_settings_refresh_the_background() {
+        for property in [
+            "background-speed",
+            "background-intensity",
+            "background-density",
+            "background-quality",
+        ] {
+            assert!(
+                PROPERTIES_THAT_DECIDE_LOOK.contains(&property),
+                "{property} must rebuild the backdrop so the shader sees it"
+            );
+        }
     }
 }

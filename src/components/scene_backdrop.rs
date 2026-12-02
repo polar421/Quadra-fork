@@ -1,6 +1,6 @@
 use crate::components::imported_theme::brightness;
 use crate::quadra::Message;
-use crate::state::{Animations, BackgroundAnimation};
+use crate::state::{Animations, BackgroundAnimation, BackgroundQuality, BackgroundSettings};
 use iced::mouse::Cursor;
 use iced::time::{Duration, Instant};
 use iced::wgpu;
@@ -18,6 +18,7 @@ const WAKING_TIME: Duration = Duration::from_millis(600);
 const FADING_IN_TIME: Duration = Duration::from_millis(400);
 const PRELUDE: &str = include_str!("scenes/prelude.wgsl");
 const GLOW_PASS: &str = include_str!("scenes/glow.wgsl");
+const FALLBACK: &str = include_str!("scenes/fallback.wgsl");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scene {
@@ -66,6 +67,27 @@ impl Scene {
     ];
     const COUNT: usize = Self::ALL.len();
 
+    pub fn animation(self) -> BackgroundAnimation {
+        match self {
+            Self::Aurora => BackgroundAnimation::Aurora,
+            Self::Embers => BackgroundAnimation::Embers,
+            Self::Leaves => BackgroundAnimation::Leaves,
+            Self::Scanlines => BackgroundAnimation::Scanlines,
+            Self::Waves => BackgroundAnimation::Waves,
+            Self::Fireflies => BackgroundAnimation::Fireflies,
+            Self::Bokeh => BackgroundAnimation::Bokeh,
+            Self::Warp => BackgroundAnimation::Warp,
+            Self::Rain => BackgroundAnimation::Rain,
+            Self::Lava => BackgroundAnimation::Lava,
+            Self::Silk => BackgroundAnimation::Silk,
+            Self::Snow => BackgroundAnimation::Snow,
+            Self::Petals => BackgroundAnimation::Petals,
+            Self::Horizon => BackgroundAnimation::Horizon,
+            Self::Lines => BackgroundAnimation::Lines,
+            Self::Facets => BackgroundAnimation::Facets,
+        }
+    }
+
     pub fn chosen(animation: BackgroundAnimation) -> Option<Self> {
         match animation {
             BackgroundAnimation::ThemeDefault | BackgroundAnimation::None => None,
@@ -88,22 +110,44 @@ impl Scene {
         }
     }
 
-    pub fn view(self, palette: Palette, motion: Animations) -> Element<'static, Message> {
-        self.played(palette, motion, Playing::Backdrop, Ground::Own)
+    pub fn view(
+        self,
+        palette: Palette,
+        motion: Animations,
+        settings: BackgroundSettings,
+    ) -> Element<'static, Message> {
+        self.played(palette, motion, settings, Playing::Backdrop, Ground::Own)
     }
 
-    pub fn over_picture(self, palette: Palette, motion: Animations) -> Element<'static, Message> {
-        self.played(palette, motion, Playing::Backdrop, Ground::Picture)
+    pub fn over_picture(
+        self,
+        palette: Palette,
+        motion: Animations,
+        settings: BackgroundSettings,
+    ) -> Element<'static, Message> {
+        self.played(
+            palette,
+            motion,
+            settings,
+            Playing::Backdrop,
+            Ground::Picture,
+        )
     }
 
-    pub fn preview(self, palette: Palette, motion: Animations) -> Element<'static, Message> {
-        self.played(palette, motion, Playing::Preview, Ground::Own)
+    pub fn preview(
+        self,
+        palette: Palette,
+        motion: Animations,
+        settings: BackgroundSettings,
+    ) -> Element<'static, Message> {
+        self.played(palette, motion, settings, Playing::Preview, Ground::Own)
     }
 
     fn played(
         self,
         palette: Palette,
         motion: Animations,
+        settings: BackgroundSettings,
         playing: Playing,
         ground: Ground,
     ) -> Element<'static, Message> {
@@ -111,6 +155,7 @@ impl Scene {
             scene: self,
             palette,
             motion,
+            settings,
             playing,
             ground,
         })
@@ -209,6 +254,21 @@ impl Scene {
         }
     }
 
+    fn paced_frames_per_second(self, quality: BackgroundQuality) -> u32 {
+        let base = self.frames_per_second() as f32;
+        (base * quality.pace_factor()).round().clamp(8.0, 60.0) as u32
+    }
+
+    pub fn uses_particles(self) -> bool {
+        self.motes() > 0
+    }
+
+    fn mote_count(self, settings: BackgroundSettings) -> u32 {
+        let base = self.motes() as f32;
+        let count = base * settings.density_factor() * settings.quality.mote_factor();
+        count.round().min(300.0) as u32
+    }
+
     fn pixels_per_glow_texel(self) -> Option<f32> {
         match self {
             Self::Aurora | Self::Waves => Some(4.0),
@@ -231,10 +291,10 @@ impl Scene {
             Self::Embers => 72,
             Self::Fireflies => 40,
             Self::Bokeh => 26,
-            Self::Warp => 120,
-            Self::Rain => 110,
-            Self::Snow => 140,
-            Self::Petals => 46,
+            Self::Warp => 130,
+            Self::Rain => 150,
+            Self::Snow => 180,
+            Self::Petals => 52,
             Self::Leaves
             | Self::Scanlines
             | Self::Waves
@@ -249,6 +309,7 @@ impl Scene {
     fn mote_shape(self) -> (&'static str, &'static str) {
         match self {
             Self::Bokeh => ("shine_disc", "shine_disc_on_srgb"),
+            Self::Petals => ("shine_petal", "shine_petal_on_srgb"),
             _ => ("shine", "shine_on_srgb"),
         }
     }
@@ -256,6 +317,7 @@ impl Scene {
     fn mote_shade(self) -> (&'static str, &'static str) {
         match self {
             Self::Bokeh => ("shade_disc", "shade_disc_on_srgb"),
+            Self::Petals => ("shade_petal", "shade_petal_on_srgb"),
             _ => ("shade", "shade_on_srgb"),
         }
     }
@@ -309,14 +371,27 @@ impl Scene {
     }
 }
 
-static FULLY_SHOWN_SCENES: AtomicU32 = AtomicU32::new(0);
+static BACKDROP_SHOWN_SCENES: AtomicU32 = AtomicU32::new(0);
+static PREVIEW_SHOWN_SCENES: AtomicU32 = AtomicU32::new(0);
 
-fn is_fully_shown(scene: Scene) -> bool {
-    FULLY_SHOWN_SCENES.load(Ordering::Relaxed) & (1 << scene as u32) != 0
+fn fully_shown_scenes(playing: Playing) -> &'static AtomicU32 {
+    match playing {
+        Playing::Backdrop => &BACKDROP_SHOWN_SCENES,
+        Playing::Preview => &PREVIEW_SHOWN_SCENES,
+    }
 }
 
-fn mark_fully_shown(scene: Scene) {
-    FULLY_SHOWN_SCENES.fetch_or(1 << scene as u32, Ordering::Relaxed);
+fn is_fully_shown(scene: Scene, playing: Playing) -> bool {
+    fully_shown_scenes(playing).load(Ordering::Relaxed) & (1 << scene as u32) != 0
+}
+
+fn mark_fully_shown(scene: Scene, playing: Playing) {
+    fully_shown_scenes(playing).fetch_or(1 << scene as u32, Ordering::Relaxed);
+}
+
+fn mark_failed(scene: Scene) {
+    mark_fully_shown(scene, Playing::Backdrop);
+    mark_fully_shown(scene, Playing::Preview);
 }
 
 const WARMING_UP: Duration = Duration::from_millis(2500);
@@ -343,6 +418,7 @@ struct SceneBackdrop {
     scene: Scene,
     palette: Palette,
     motion: Animations,
+    settings: BackgroundSettings,
     playing: Playing,
     ground: Ground,
 }
@@ -353,7 +429,7 @@ impl SceneBackdrop {
         let frames_per_second = if reduced {
             REDUCED_FRAMES_PER_SECOND
         } else {
-            self.scene.frames_per_second()
+            self.scene.paced_frames_per_second(self.settings.quality)
         };
         Rules {
             interval: Duration::from_secs(1) / frames_per_second,
@@ -368,7 +444,7 @@ impl SceneBackdrop {
                 SETTLES_AFTER_NO_INPUT_FOR
             },
             playing: self.playing,
-            needs_warming: !is_fully_shown(self.scene),
+            needs_warming: !is_fully_shown(self.scene, self.playing),
         }
     }
 }
@@ -420,7 +496,8 @@ impl Clock {
             self.shown = PREVIEW_STARTS_AT;
         }
         let warm_until = *self.warm_until.get_or_insert(now + WARMING_UP);
-        let is_warming_up = rules.needs_warming && warm_until > now;
+        let is_warming_up =
+            rules.needs_warming && (rules.playing == Playing::Preview || warm_until > now);
         let wants_motion = self.wants_motion(now, rules);
         if self.is_resting() && !wants_motion && !is_warming_up {
             return None;
@@ -508,8 +585,11 @@ impl shader::Program<Message> for SceneBackdrop {
         SceneFrame {
             scene: self.scene,
             palette: self.palette,
-            seconds: clock.seconds(),
+            seconds: clock.seconds() * self.settings.speed_factor(),
+            settings: self.settings,
+            motes: self.scene.mote_count(self.settings),
             ground: self.ground,
+            preview: self.playing == Playing::Preview,
             place: [bounds.x, bounds.y, bounds.width, bounds.height]
                 .map(|value| value.round() as i32),
         }
@@ -521,7 +601,10 @@ struct SceneFrame {
     scene: Scene,
     palette: Palette,
     seconds: f32,
+    settings: BackgroundSettings,
+    motes: u32,
     ground: Ground,
+    preview: bool,
     place: [i32; 4],
 }
 
@@ -531,7 +614,14 @@ impl SceneFrame {
     fn uniforms(&self, bounds: &Rectangle, presence: f32) -> [f32; UNIFORM_FLOATS] {
         let mut uniforms = [0.0; UNIFORM_FLOATS];
         uniforms[..4].copy_from_slice(&[bounds.width, bounds.height, self.seconds, presence]);
-        let colors = std::iter::once(self.palette.base).chain(self.palette.lights);
+        let intensity = self.settings.intensity_factor();
+        let colors =
+            std::iter::once(self.palette.base).chain(self.palette.lights.map(|light| Color {
+                r: light.r * intensity,
+                g: light.g * intensity,
+                b: light.b * intensity,
+                a: light.a,
+            }));
         for (index, color) in colors.enumerate() {
             let srgb = [color.r, color.g, color.b, color.a];
             uniforms[4 + index * 4..8 + index * 4].copy_from_slice(&srgb);
@@ -556,10 +646,7 @@ impl shader::Primitive for SceneFrame {
         bounds: &Rectangle,
         viewport: &Viewport,
     ) {
-        if !pipeline.prepare_painter(device, self.scene) {
-            return;
-        }
-        let presence = pipeline.presence_of(self.scene);
+        let mut presence = pipeline.presence_of(self.scene, self.preview);
         let slot = pipeline.slot_for(device, self.place);
         let uniforms = self.uniforms(bounds, presence);
         queue.write_buffer(
@@ -567,8 +654,22 @@ impl shader::Primitive for SceneFrame {
             0,
             bytemuck::cast_slice(&uniforms),
         );
+        if !pipeline.prepare_painter(device, self.scene) {
+            return;
+        }
+        if self.preview && presence < 1.0 {
+            presence = 1.0;
+            mark_fully_shown(self.scene, Playing::Preview);
+            queue.write_buffer(
+                &pipeline.slots[slot].uniforms,
+                0,
+                bytemuck::cast_slice(&self.uniforms(bounds, presence)),
+            );
+        }
 
         if let Some(pixels_per_texel) = self.scene.pixels_per_glow_texel() {
+            let pixels_per_texel = pixels_per_texel * self.glow_scale(&device.limits());
+
             let texels_per_point = viewport.scale_factor() / pixels_per_texel;
             pipeline.fit_glow_to(device, slot, glow_size(bounds, texels_per_point));
             pipeline.paint_glow(device, queue, self.scene, slot);
@@ -576,10 +677,15 @@ impl shader::Primitive for SceneFrame {
     }
 
     fn draw(&self, pipeline: &ScenePipeline, render_pass: &mut wgpu::RenderPass<'_>) -> bool {
-        let (Some(painter), Some(slot)) = (
-            pipeline.painter(self.scene),
-            pipeline.slots.iter().find(|slot| slot.place == self.place),
-        ) else {
+        let Some(slot) = pipeline.slots.iter().find(|slot| slot.place == self.place) else {
+            return true;
+        };
+        let Some(painter) = pipeline.painter(self.scene) else {
+            if self.ground == Ground::Own {
+                render_pass.set_bind_group(0, &slot.scene_group, &[]);
+                render_pass.set_pipeline(&pipeline.fallback);
+                render_pass.draw(0..3, 0..1);
+            }
             return true;
         };
         render_pass.set_bind_group(0, &slot.scene_group, &[]);
@@ -601,9 +707,21 @@ impl shader::Primitive for SceneFrame {
         };
         if let Some(motes) = motes {
             render_pass.set_pipeline(motes);
-            render_pass.draw(0..4, 0..self.scene.motes());
+            render_pass.draw(0..4, 0..self.motes);
         }
         true
+    }
+}
+
+impl SceneFrame {
+    fn glow_scale(&self, limits: &wgpu::Limits) -> f32 {
+        if self.settings.quality == BackgroundQuality::Automatic
+            && limits.max_texture_dimension_2d < 8192
+        {
+            2.0
+        } else {
+            self.settings.quality.glow_factor()
+        }
     }
 }
 
@@ -618,6 +736,7 @@ struct ScenePipeline {
     glow_layout: wgpu::BindGroupLayout,
     layouts: Layouts,
     sampler: wgpu::Sampler,
+    fallback: wgpu::RenderPipeline,
     slots: Vec<Slot>,
     painters: [PainterSlot; Scene::COUNT],
 }
@@ -661,6 +780,18 @@ struct Painter {
 
 impl ScenePipeline {
     fn prepare_painter(&mut self, device: &wgpu::Device, scene: Scene) -> bool {
+        if matches!(self.painters[scene as usize], PainterSlot::Ready(..)) {
+            return true;
+        }
+        if matches!(self.painters[scene as usize], PainterSlot::Failed) {
+            return false;
+        }
+        if self.painters.iter().enumerate().any(|(index, slot)| {
+            index != scene as usize
+                && matches!(slot, PainterSlot::Compiling(thread) if !thread.is_finished())
+        }) {
+            return false;
+        }
         let slot = &mut self.painters[scene as usize];
         *slot = match std::mem::take(slot) {
             PainterSlot::Unstarted => {
@@ -672,7 +803,10 @@ impl ScenePipeline {
             PainterSlot::Compiling(compiling) if compiling.is_finished() => {
                 match compiling.join() {
                     Ok(painter) => PainterSlot::Ready(painter, Instant::now()),
-                    Err(_) => PainterSlot::Failed,
+                    Err(_) => {
+                        mark_failed(scene);
+                        PainterSlot::Failed
+                    }
                 }
             }
             unchanged => unchanged,
@@ -687,13 +821,18 @@ impl ScenePipeline {
         }
     }
 
-    fn presence_of(&self, scene: Scene) -> f32 {
+    fn presence_of(&self, scene: Scene, preview: bool) -> f32 {
         match &self.painters[scene as usize] {
             PainterSlot::Ready(_, ready_at) => {
                 let presence =
                     (ready_at.elapsed().as_secs_f32() / FADING_IN_TIME.as_secs_f32()).min(1.0);
                 if presence == 1.0 {
-                    mark_fully_shown(scene);
+                    let playing = if preview {
+                        Playing::Preview
+                    } else {
+                        Playing::Backdrop
+                    };
+                    mark_fully_shown(scene, playing);
                 }
                 presence
             }
@@ -865,6 +1004,27 @@ impl shader::Pipeline for ScenePipeline {
             min_filter: wgpu::FilterMode::Linear,
             ..wgpu::SamplerDescriptor::default()
         });
+        let fallback_source = format!("{PRELUDE}\n{FALLBACK}");
+        let fallback_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("scene fallback"),
+            source: wgpu::ShaderSource::Wgsl(fallback_source.into()),
+        });
+        let fallback = render_pipeline(
+            device,
+            &fallback_module,
+            Drawing {
+                label: "scene fallback",
+                layout: &layouts.scene_only,
+                vertex: "cover",
+                fragment: if format.is_srgb() {
+                    "fallback_on_srgb"
+                } else {
+                    "fallback"
+                },
+                target: opaque(format),
+                topology: wgpu::PrimitiveTopology::TriangleList,
+            },
+        );
 
         Self {
             format,
@@ -872,6 +1032,7 @@ impl shader::Pipeline for ScenePipeline {
             glow_layout,
             layouts,
             sampler,
+            fallback,
             slots: Vec::new(),
             painters: Default::default(),
         }
@@ -1043,9 +1204,14 @@ fn render_pipeline(
 #[cfg(test)]
 mod tests {
     use super::{
-        Clock, Duration, Instant, LONGEST_STEP, Playing, REDUCED_PACE, Rectangle, Rules,
-        SETTLES_AFTER_NO_INPUT_FOR, SETTLING_TIME, Scene, glow_size,
+        BackgroundAnimation, BackgroundQuality, BackgroundSettings, Clock, Duration, Ground,
+        Instant, LONGEST_STEP, Palette, Playing, REDUCED_PACE, Rectangle, Rules,
+        SETTLES_AFTER_NO_INPUT_FOR, SETTLING_TIME, Scene, SceneFrame, glow_size, is_fully_shown,
+        mark_fully_shown,
     };
+    use crate::state::Choice;
+    use iced::Color;
+    use iced::wgpu;
 
     const INTERVAL: Duration = Duration::from_millis(50);
 
@@ -1068,6 +1234,32 @@ mod tests {
             ..backdrop()
         };
         assert_eq!(clock.advance(Instant::now(), preview), None);
+    }
+
+    #[test]
+    fn preview_and_backdrop_completion_are_separate() {
+        mark_fully_shown(Scene::Horizon, Playing::Preview);
+        assert!(is_fully_shown(Scene::Horizon, Playing::Preview));
+        assert!(!is_fully_shown(Scene::Horizon, Playing::Backdrop));
+        mark_fully_shown(Scene::Horizon, Playing::Backdrop);
+        assert!(is_fully_shown(Scene::Horizon, Playing::Backdrop));
+    }
+
+    #[test]
+    fn unready_previews_warm_until_their_first_frame() {
+        let start = Instant::now();
+        let mut clock = Clock::default();
+        let preview = Rules {
+            playing: Playing::Preview,
+            ..backdrop()
+        };
+        assert!(clock.advance(start, preview).is_some());
+        clock.is_hovered = true;
+        assert!(
+            clock
+                .advance(start + Duration::from_millis(10), preview)
+                .is_some()
+        );
     }
 
     fn run_until_settled(clock: &mut Clock, start: Instant) -> Instant {
@@ -1148,6 +1340,7 @@ mod tests {
         let mut clock = Clock::default();
         let preview = Rules {
             playing: Playing::Preview,
+            needs_warming: false,
             ..backdrop()
         };
         let mut now = start;
@@ -1182,10 +1375,457 @@ mod tests {
     }
 
     #[test]
+    fn scenes_round_trip_to_their_animation_ids() {
+        for animation in BackgroundAnimation::ALL {
+            if let Some(scene) = Scene::chosen(*animation) {
+                assert_eq!(scene.animation(), *animation);
+            }
+        }
+    }
+
+    #[test]
+    fn the_seven_showcase_scenes_are_distinct_shaders() {
+        let showcase = [
+            Scene::Warp,
+            Scene::Rain,
+            Scene::Lava,
+            Scene::Silk,
+            Scene::Snow,
+            Scene::Petals,
+            Scene::Horizon,
+        ];
+        let mut sources = Vec::new();
+        for scene in showcase {
+            let source = scene.shader_source();
+            assert!(!source.contains("placeholder"), "{}", scene.name());
+            assert!(
+                !sources.contains(&source),
+                "{} repeats a shader",
+                scene.name()
+            );
+            sources.push(source);
+        }
+        assert_eq!(sources.len(), 7);
+    }
+
+    #[test]
+    fn quality_changes_pacing_and_particle_counts() {
+        let base = BackgroundSettings::default();
+        let low = BackgroundSettings {
+            quality: BackgroundQuality::Low,
+            ..base
+        };
+        let high = BackgroundSettings {
+            quality: BackgroundQuality::High,
+            ..base
+        };
+        assert!(Scene::Rain.paced_frames_per_second(BackgroundQuality::Low) < 30);
+        assert!(Scene::Rain.paced_frames_per_second(BackgroundQuality::High) > 30);
+        assert!(Scene::Rain.mote_count(low) < Scene::Rain.mote_count(base));
+        assert!(Scene::Snow.mote_count(high) > Scene::Snow.mote_count(base));
+        assert!(
+            Scene::Rain.mote_count(BackgroundSettings {
+                density: 150,
+                ..high
+            }) <= 300
+        );
+    }
+
+    #[test]
+    fn only_particle_effects_offer_density() {
+        assert!(Scene::Warp.uses_particles());
+        assert!(Scene::Rain.uses_particles());
+        assert!(Scene::Snow.uses_particles());
+        assert!(Scene::Petals.uses_particles());
+        assert!(!Scene::Lava.uses_particles());
+        assert!(!Scene::Silk.uses_particles());
+        assert!(!Scene::Horizon.uses_particles());
+    }
+
+    #[test]
+    fn automatic_quality_backs_off_on_small_texture_limits() {
+        let frame = SceneFrame {
+            scene: Scene::Rain,
+            palette: Palette {
+                base: Color::BLACK,
+                lights: [Color::WHITE; 3],
+            },
+            seconds: 0.0,
+            settings: BackgroundSettings::default(),
+            motes: 100,
+            ground: Ground::Own,
+            preview: false,
+            place: [0, 0, 800, 600],
+        };
+        let small = wgpu::Limits {
+            max_texture_dimension_2d: 4096,
+            ..wgpu::Limits::default()
+        };
+        let large = wgpu::Limits {
+            max_texture_dimension_2d: 16384,
+            ..wgpu::Limits::default()
+        };
+        assert_eq!(frame.glow_scale(&small), 2.0);
+        assert_eq!(frame.glow_scale(&large), 1.0);
+
+        let low = SceneFrame {
+            settings: BackgroundSettings {
+                quality: BackgroundQuality::Low,
+                ..BackgroundSettings::default()
+            },
+            ..frame
+        };
+        assert_eq!(low.glow_scale(&large), 2.0);
+    }
+
+    #[test]
+    fn intensity_scales_lights_but_not_the_base() {
+        let frame = SceneFrame {
+            scene: Scene::Silk,
+            palette: Palette {
+                base: Color::from_rgb(0.2, 0.3, 0.4),
+                lights: [Color::from_rgb(0.5, 0.6, 0.7); 3],
+            },
+            seconds: 0.0,
+            settings: BackgroundSettings {
+                intensity: 50,
+                ..BackgroundSettings::default()
+            },
+            motes: 0,
+            ground: Ground::Own,
+            preview: false,
+            place: [0, 0, 800, 600],
+        };
+        let uniforms = frame.uniforms(&Rectangle::default(), 1.0);
+        assert_eq!(uniforms[4..7], [0.2, 0.3, 0.4]);
+        assert!((uniforms[8] - 0.25).abs() < 1e-6);
+        assert!((uniforms[9] - 0.3).abs() < 1e-6);
+    }
+
+    #[test]
     fn glow_texture_rounds_up_and_never_vanishes() {
         let window = Rectangle::new(iced::Point::ORIGIN, iced::Size::new(801.0, 600.0));
         assert_eq!(glow_size(&window, 0.25), (201, 150));
         assert_eq!(glow_size(&Rectangle::default(), 0.25), (1, 1));
+    }
+
+    fn render_showcase(
+        pipeline: &mut super::ScenePipeline,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        target: &wgpu::Texture,
+        size: (u32, u32),
+        frame: &SceneFrame,
+    ) -> Vec<u8> {
+        for _ in 0..400 {
+            if pipeline.prepare_painter(device, frame.scene) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert!(
+            pipeline.painter(frame.scene).is_some(),
+            "{} never finished compiling",
+            frame.scene.name()
+        );
+        let bounds = Rectangle::new(
+            iced::Point::ORIGIN,
+            iced::Size::new(size.0 as f32, size.1 as f32),
+        );
+        let slot = pipeline.slot_for(device, frame.place);
+        queue.write_buffer(
+            &pipeline.slots[slot].uniforms,
+            0,
+            bytemuck::cast_slice(&frame.uniforms(&bounds, 1.0)),
+        );
+        if let Some(pixels_per_texel) = frame.scene.pixels_per_glow_texel() {
+            let pixels_per_texel = pixels_per_texel * frame.glow_scale(&device.limits());
+            pipeline.fit_glow_to(device, slot, glow_size(&bounds, 1.0 / pixels_per_texel));
+            pipeline.paint_glow(device, queue, frame.scene, slot);
+        }
+        let view = target.create_view(&wgpu::TextureViewDescriptor::default());
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("background preview"),
+        });
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("background preview"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+            });
+            let painter = pipeline.painter(frame.scene).unwrap();
+            let slot_data = &pipeline.slots[slot];
+            pass.set_bind_group(0, &slot_data.scene_group, &[]);
+            if painter.glow.is_some() {
+                pass.set_bind_group(1, &slot_data.glow.as_ref().unwrap().group, &[]);
+            }
+            pass.set_pipeline(&painter.show);
+            pass.draw(0..3, 0..1);
+            if let Some(motes) = &painter.motes {
+                pass.set_pipeline(motes);
+                pass.draw(0..4, 0..frame.motes);
+            }
+        }
+
+        let unpadded = size.0 * 4;
+        let padded = unpadded.div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT)
+            * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+        let readback = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("background preview readback"),
+            size: (padded * size.1) as u64,
+            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        encoder.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo {
+                texture: target,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::TexelCopyBufferInfo {
+                buffer: &readback,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(padded),
+                    rows_per_image: Some(size.1),
+                },
+            },
+            wgpu::Extent3d {
+                width: size.0,
+                height: size.1,
+                depth_or_array_layers: 1,
+            },
+        );
+        queue.submit([encoder.finish()]);
+
+        let slice = readback.slice(..);
+        let (sender, receiver) = std::sync::mpsc::channel();
+        slice.map_async(wgpu::MapMode::Read, move |result| {
+            let _ = sender.send(result);
+        });
+        device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .expect("the GPU answers");
+        receiver
+            .recv()
+            .expect("the readback finishes")
+            .expect("the readback succeeds");
+        let mapped = slice.get_mapped_range();
+        let mut pixels = Vec::with_capacity((unpadded * size.1) as usize);
+        for row in 0..size.1 as usize {
+            let start = row * padded as usize;
+            pixels.extend_from_slice(&mapped[start..start + unpadded as usize]);
+        }
+        drop(mapped);
+        readback.unmap();
+        pixels
+    }
+
+    fn preview_texture(device: &wgpu::Device, size: (u32, u32)) -> wgpu::Texture {
+        device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("background preview"),
+            size: wgpu::Extent3d {
+                width: size.0,
+                height: size.1,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8UnormSrgb,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        })
+    }
+
+    fn preview_frame(
+        scene: Scene,
+        palette: Palette,
+        settings: BackgroundSettings,
+        seconds: f32,
+        size: (u32, u32),
+    ) -> SceneFrame {
+        SceneFrame {
+            scene,
+            palette,
+            seconds,
+            settings,
+            motes: scene.mote_count(settings),
+            ground: Ground::Own,
+            preview: false,
+            place: [0, 0, size.0 as i32, size.1 as i32],
+        }
+    }
+
+    #[test]
+    #[ignore = "writes GPU-rendered background evidence to background-previews/"]
+    fn renders_background_evidence() {
+        let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor::default());
+        let adapter = async_io::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::LowPower,
+            compatible_surface: None,
+            force_fallback_adapter: false,
+        }))
+        .expect("a GPU adapter for background previews");
+        let (device, queue) = async_io::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+            label: Some("background evidence"),
+            ..wgpu::DeviceDescriptor::default()
+        }))
+        .expect("a GPU device for background previews");
+        let mut pipeline = <super::ScenePipeline as iced::widget::shader::Pipeline>::new(
+            &device,
+            &queue,
+            wgpu::TextureFormat::Rgba8UnormSrgb,
+        );
+        let base = Color::from_rgb(0.025, 0.025, 0.045);
+        let directory = std::path::PathBuf::from(
+            std::env::var("QUADRA_BACKGROUND_PREVIEW_DIR")
+                .unwrap_or_else(|_| "background-previews".to_owned()),
+        );
+        std::fs::create_dir_all(&directory).unwrap();
+        let still_size = (960, 540);
+        let still_target = preview_texture(&device, still_size);
+
+        let showcase = [
+            Scene::Warp,
+            Scene::Rain,
+            Scene::Lava,
+            Scene::Silk,
+            Scene::Snow,
+            Scene::Petals,
+            Scene::Horizon,
+        ];
+        for scene in showcase {
+            let palette = scene.palette(base, &[]);
+            let frame = preview_frame(
+                scene,
+                palette,
+                BackgroundSettings::default(),
+                10.0,
+                still_size,
+            );
+            let pixels = render_showcase(
+                &mut pipeline,
+                &device,
+                &queue,
+                &still_target,
+                still_size,
+                &frame,
+            );
+            ::image::save_buffer(
+                directory.join(format!("{}.png", scene.name())),
+                &pixels,
+                still_size.0,
+                still_size.1,
+                ::image::ColorType::Rgba8,
+            )
+            .unwrap();
+        }
+
+        for (name, scene, colors, settings) in [
+            (
+                "custom-blue-warp",
+                Scene::Warp,
+                vec![
+                    Some(Color::from_rgb8(0x4c, 0x6f, 0xff)),
+                    Some(Color::from_rgb8(0xb3, 0x88, 0xff)),
+                    Some(Color::from_rgb8(0xe8, 0xf0, 0xff)),
+                ],
+                BackgroundSettings::default(),
+            ),
+            (
+                "custom-pink-silk",
+                Scene::Silk,
+                vec![
+                    Some(Color::from_rgb8(0xff, 0x4f, 0xc8)),
+                    Some(Color::from_rgb8(0x7b, 0x5c, 0xff)),
+                    Some(Color::from_rgb8(0xff, 0xe0, 0xf4)),
+                ],
+                BackgroundSettings::default(),
+            ),
+            (
+                "custom-monochrome-snow",
+                Scene::Snow,
+                vec![
+                    Some(Color::from_rgb8(0xff, 0xff, 0xff)),
+                    Some(Color::from_rgb8(0xc8, 0xd4, 0xe6)),
+                ],
+                BackgroundSettings::default(),
+            ),
+            (
+                "low-quality-warp",
+                Scene::Warp,
+                Vec::new(),
+                BackgroundSettings {
+                    quality: BackgroundQuality::Low,
+                    ..BackgroundSettings::default()
+                },
+            ),
+        ] {
+            let palette = scene.palette(base, &colors);
+            let frame = preview_frame(scene, palette, settings, 10.0, still_size);
+            let pixels = render_showcase(
+                &mut pipeline,
+                &device,
+                &queue,
+                &still_target,
+                still_size,
+                &frame,
+            );
+            ::image::save_buffer(
+                directory.join(format!("{name}.png")),
+                &pixels,
+                still_size.0,
+                still_size.1,
+                ::image::ColorType::Rgba8,
+            )
+            .unwrap();
+        }
+
+        if std::env::var_os("QUADRA_BACKGROUND_VIDEO").is_some() {
+            let video_size = (640, 360);
+            let video_target = preview_texture(&device, video_size);
+            for scene in showcase {
+                let frames = directory.join("frames").join(scene.name());
+                std::fs::create_dir_all(&frames).unwrap();
+                for index in 0..72 {
+                    let frame = preview_frame(
+                        scene,
+                        scene.palette(base, &[]),
+                        BackgroundSettings::default(),
+                        10.0 + index as f32 / 24.0,
+                        video_size,
+                    );
+                    let pixels = render_showcase(
+                        &mut pipeline,
+                        &device,
+                        &queue,
+                        &video_target,
+                        video_size,
+                        &frame,
+                    );
+                    ::image::save_buffer(
+                        frames.join(format!("{index:03}.png")),
+                        &pixels,
+                        video_size.0,
+                        video_size.1,
+                        ::image::ColorType::Rgba8,
+                    )
+                    .unwrap();
+                }
+            }
+        }
     }
 
     #[test]
@@ -1202,5 +1842,15 @@ mod tests {
             .validate(&module)
             .unwrap_or_else(|error| panic!("{}: {error:?}", scene.name()));
         }
+
+        let source = format!("{}\n{}", super::PRELUDE, super::FALLBACK);
+        let module = naga::front::wgsl::parse_str(&source)
+            .unwrap_or_else(|error| panic!("fallback: {}", error.emit_to_string(&source)));
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::default(),
+        )
+        .validate(&module)
+        .unwrap_or_else(|error| panic!("fallback: {error:?}"));
     }
 }

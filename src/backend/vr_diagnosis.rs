@@ -364,6 +364,7 @@ mod tests {
                 vendor: "AMD".to_owned(),
                 device: "0x73bf".to_owned(),
                 driver: "amdgpu".to_owned(),
+                driver_version: String::new(),
             }],
             vulkan_drivers: vec!["radeon_icd.x86_64.json".to_owned()],
             mesa_egl_vendor: Some(PathBuf::from("/usr/share/glvnd/egl_vendor.d/50_mesa.json")),

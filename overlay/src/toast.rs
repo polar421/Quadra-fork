@@ -174,7 +174,7 @@ pub fn view<'a>(
     .center_x(Length::Fixed(40.0 * toast_scale))
     .center_y(Length::Fixed(40.0 * toast_scale))
     .style(move |_theme| container::Style {
-        background: Some(Background::Color(Color::from_rgba(1.0, 1.0, 1.0, 0.055))),
+        background: Some(Background::Color(style::icon_plate())),
         border: Border {
             color: style::border(),
             width: 1.0,
@@ -246,7 +246,7 @@ pub fn view<'a>(
                 radius: radius.into(),
             },
             shadow: Shadow {
-                color: Color::from_rgba(0.0, 0.0, 0.0, 0.5),
+                color: style::scrim(0.5),
                 offset: Vector::new(0.0, 0.0),
                 blur_radius: 24.0,
             },

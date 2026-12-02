@@ -113,6 +113,16 @@ fn disc_at(center: vec2<f32>, radius: f32, corner: u32) -> Mote {
     return mote;
 }
 
+fn petal_at(center: vec2<f32>, radius: f32, spin: f32, corner: u32) -> Mote {
+    let offset = (vec2<f32>(f32(corner & 1u), f32(corner >> 1u)) * 2.0 - 1.0) * MOTE_REACH;
+    let rotated = vec2<f32>(offset.x * cos(spin) - offset.y * sin(spin), offset.x * sin(spin) + offset.y * cos(spin));
+    let spot = center + rotated * radius;
+    var mote: Mote;
+    mote.position = vec4<f32>(spot.x / scene.size.x * 2.0 - 1.0, 1.0 - spot.y / scene.size.y * 2.0, 0.0, 1.0);
+    mote.offset = rotated;
+    return mote;
+}
+
 fn disc_light(mote: Mote) -> f32 {
     let distance = length(mote.offset);
     let body = 1.0 - smoothstep(0.88, 1.0, distance);
@@ -126,6 +136,14 @@ fn tint(index: u32) -> vec3<f32> {
 fn mote_light(mote: Mote) -> f32 {
     let distance_squared = dot(mote.offset, mote.offset);
     return (exp(-distance_squared) + exp(-distance_squared / 6.0) * 0.2) * mote.strength * scene.presence;
+}
+
+fn petal_light(mote: Mote) -> f32 {
+    let place = mote.offset / MOTE_REACH;
+    let ellipse = length(vec2<f32>(place.x, place.y * 1.9));
+    let body = 1.0 - smoothstep(0.6, 1.0, ellipse);
+    let crease = 1.0 - smoothstep(0.0, 0.16, abs(place.y));
+    return body * (0.55 + 0.45 * crease) * mote.strength * scene.presence;
 }
 
 @fragment
@@ -168,6 +186,16 @@ fn shine_disc_on_srgb(mote: Mote) -> @location(0) vec4<f32> {
     return vec4<f32>(linear_from_srgb(mote.tint) * disc_light(mote), 0.0);
 }
 
+@fragment
+fn shine_petal(mote: Mote) -> @location(0) vec4<f32> {
+    return vec4<f32>(mote.tint * petal_light(mote), 0.0);
+}
+
+@fragment
+fn shine_petal_on_srgb(mote: Mote) -> @location(0) vec4<f32> {
+    return vec4<f32>(linear_from_srgb(mote.tint) * petal_light(mote), 0.0);
+}
+
 fn ink(tint: vec3<f32>, light: f32) -> vec4<f32> {
     let cover = clamp(light * 0.75, 0.0, 0.8);
     return vec4<f32>(tint * 0.5 * cover, cover);
@@ -191,4 +219,14 @@ fn shade_disc(mote: Mote) -> @location(0) vec4<f32> {
 @fragment
 fn shade_disc_on_srgb(mote: Mote) -> @location(0) vec4<f32> {
     return ink(linear_from_srgb(mote.tint), disc_light(mote) * 2.5);
+}
+
+@fragment
+fn shade_petal(mote: Mote) -> @location(0) vec4<f32> {
+    return ink(mote.tint, petal_light(mote));
+}
+
+@fragment
+fn shade_petal_on_srgb(mote: Mote) -> @location(0) vec4<f32> {
+    return ink(linear_from_srgb(mote.tint), petal_light(mote));
 }

@@ -1,15 +1,18 @@
+mod openxr;
+
 use super::paths;
 use super::steamvr;
 use super::vr_graphics::{self, GraphicsFacts};
 use super::vr_probe::ProbeResult;
 use super::vr_profiles::{VrProfile, VrProfiles};
 use super::vr_runtimes::{self, RuntimeKind, RuntimeLibrary};
-use crate::state::{AppState, FastFlagValue, FastFlags};
+use crate::state::AppState;
 use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::Read;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 use std::sync::Mutex;
 use std::time::SystemTime;
 
@@ -19,11 +22,6 @@ const INSERT_FORCE_MARKER: &[u8] = b"ROSEMARY_DYLD_INSERT_FORCE";
 const SCAN_CHUNK_SIZE: usize = 8 << 20;
 const SANDBOX_RUNTIME_MANIFEST_NAME: &str = "openxr_runtime.json";
 const RUNTIME_MANIFEST_FORMAT_VERSION: &str = "1.0.0";
-
-const OPENGL_RENDERER_FLAGS: [&str; 2] = [
-    "FFlagDebugGraphicsPreferOpenGL",
-    "FFlagDebugGraphicsDisableMetal",
-];
 
 static SCANNED_ROSEMARY_BINARIES: Mutex<BTreeMap<PathBuf, ScannedBinary>> =
     Mutex::new(BTreeMap::new());
@@ -190,6 +188,10 @@ impl VrSession {
         self.runs_on_zink() || hands_frames_over_with_vulkan(self.runtime.kind)
     }
 
+    pub fn runtime_name(&self) -> &str {
+        &self.runtime.name
+    }
+
     pub fn description(&self) -> String {
         let shown_on = if self.settings.mirror {
             "mirrored in the game window"
@@ -214,12 +216,6 @@ fn hands_frames_over_with_vulkan(runtime: RuntimeKind) -> bool {
     runtime == RuntimeKind::SteamVr
 }
 
-pub fn with_opengl_renderer(flags: FastFlags) -> FastFlags {
-    OPENGL_RENDERER_FLAGS.iter().fold(flags, |flags, name| {
-        flags.with(name, Some(FastFlagValue::Toggle(true)))
-    })
-}
-
 pub fn prepare(settings: VrSettings, rosemary: &Path) -> Result<VrSession, String> {
     let runtime = check_requirements(rosemary)?;
     let settings = settings.resolved_for(runtime.kind);
@@ -235,6 +231,7 @@ pub fn prepare(settings: VrSettings, rosemary: &Path) -> Result<VrSession, Strin
         write_library().map_err(|error| format!("Couldn't save the VR library: {error}"))?;
     let runtime_manifest = manifest_for_the_loader(&runtime)
         .map_err(|error| format!("Couldn't save the OpenXR runtime manifest: {error}"))?;
+    openxr::headset_available(&runtime_manifest)?;
 
     Ok(VrSession {
         library,
@@ -243,6 +240,14 @@ pub fn prepare(settings: VrSettings, rosemary: &Path) -> Result<VrSession, Strin
         settings,
         mesa_egl_vendor,
     })
+}
+
+pub fn probe_requested() -> bool {
+    openxr::probe_requested()
+}
+
+pub fn run_probe() -> ExitCode {
+    openxr::run_probe()
 }
 
 pub fn status(state: &AppState, rosemary: Option<&Path>) -> String {

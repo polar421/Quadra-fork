@@ -83,6 +83,26 @@ where
     }
 }
 
+pub fn choice_with_options<'a, T>(
+    look: Look,
+    value: T,
+    options: Vec<T>,
+    set: fn(&AppState, T),
+) -> Element<'a, Message>
+where
+    T: Choice + fmt::Debug + Send + Sync,
+{
+    let options: Vec<Labeled<T>> = options.into_iter().map(Labeled).collect();
+    pick_list(options, Some(Labeled(value)), move |Labeled(choice)| {
+        act(move |state| set(state, choice))
+    })
+    .font(look.font)
+    .text_size(look.sized(14.0))
+    .style(style::choice(look))
+    .menu_style(style::menu(look))
+    .into()
+}
+
 pub fn choice_row<'a, T>(
     look: Look,
     title: &'a str,

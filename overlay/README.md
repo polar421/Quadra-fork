@@ -72,6 +72,13 @@ See `FLUENT_ICON_MAPPING.md`, `ICON_RENDERING.md`, `ICON_LICENSES.md`, and
 audit. Icon-only controls have action-specific tooltips; the underlying actions
 are unchanged.
 
+## Themes
+
+Overlay appearance is a preset system, separate from Quadra's own CSS themes.
+Fishstrap is a permanent built-in preset with a graphite Fluent surface hierarchy,
+white text and a jade accent. It is saved as `preset = "fishstrap"` and needs no
+CSS import. See [../FISHSTRAP_OVERLAY_THEME.md](../FISHSTRAP_OVERLAY_THEME.md).
+
 ## Live data and the Roblox session
 
 Quadra already owns the authenticated Roblox session in its prefix. The overlay

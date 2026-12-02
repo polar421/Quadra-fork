@@ -6,6 +6,7 @@ mod bound_rows;
 mod butter_access;
 mod controller_access;
 mod custom_flags;
+mod diagnostics;
 mod discord_access;
 mod environment_variables;
 mod extensions;
@@ -24,21 +25,30 @@ mod rosemary_runtime;
 mod runtime;
 mod session;
 mod support;
+mod theme_studio;
 mod updates;
 mod vr;
 mod vr_access;
 
 use crate::backend::{self, Handler, Shortcut};
 use crate::components::file_dialog;
-use crate::components::preferences::{MAXIMUM_CONTENT_WIDTH, caption, page, searching};
+use crate::components::icon::{self, Symbol};
+use crate::components::layout;
+use crate::components::preferences::{
+    MAXIMUM_CONTENT_WIDTH, caption, heading, page, page_in, searching,
+};
+use crate::components::scene_backdrop::Scene;
 use crate::components::style::{self, Look};
+use crate::components::theme_backdrop::chosen_scene;
 use crate::quadra::Message;
-use crate::state::{AppState, Client, QUADRA_PREFIX};
+use crate::state::{AppState, Client, Layout, QUADRA_PREFIX};
 use crate::utils::is_running_in_flatpak;
 use bound_rows::keep_named_choice_valid;
 use custom_flags::CustomFlags;
 use environment_variables::EnvironmentVariableRows;
-use iced::widget::{button, column, container, row, scrollable, space, text, text_input};
+use iced::widget::{
+    button, column, container, responsive, row, scrollable, space, text, text_input,
+};
 use iced::{Element, Length, Task};
 use std::cell::Cell;
 use std::path::PathBuf;
@@ -47,6 +57,10 @@ use std::rc::Rc;
 pub use custom_flags::{EXPORT_FILE_NAME, export_dialog, import_flags, save_exported};
 
 pub const SEARCH_WIDTH: f32 = 200.0;
+const TAB_SPACING: f32 = 4.0;
+const TAB_HORIZONTAL_PADDING: f32 = 20.0;
+const TAB_GLYPH_RATIO: f32 = 0.62;
+const HEADER_INSET: f32 = 38.0;
 const SEARCH_FIELD: &str = "settings-search";
 const SCROLLER: &str = "settings-scroller";
 
@@ -61,6 +75,7 @@ pub enum Tab {
     Health,
     Backups,
     Extensions,
+    Diagnostics,
     Advanced,
 }
 
@@ -75,6 +90,7 @@ impl Tab {
             Self::Health => "Health",
             Self::Backups => "Backups",
             Self::Extensions => "Extensions",
+            Self::Diagnostics => "Diagnostics",
             Self::Advanced => "Advanced",
         }
     }
@@ -88,6 +104,7 @@ impl Tab {
             Self::Health => true,
             Self::Backups => true,
             Self::Extensions => true,
+            Self::Diagnostics => true,
             Self::Advanced => state.advanced_settings_visible(),
         }
     }
@@ -112,8 +129,10 @@ pub enum SettingsMessage {
     Extensions(extensions::ExtensionsMessage),
     ToggleShortcut(Shortcut),
     ToggleHandler(Handler, bool),
+    Studio(theme_studio::StudioMessage),
     VrToggled(bool),
     ControllerAccessToggled(bool),
+    ApplyTheme(appearance::ThemeSelection),
     ImportTheme,
     ThemeFilePicked(Option<PathBuf>),
     RemoveTheme(String),
@@ -122,7 +141,25 @@ pub enum SettingsMessage {
     RemoveFont(String),
     AccentEdited(String),
     AnimationColorEdited(usize, String),
+    ToggleAnimationColorPicker(usize),
+    PickAnimationColor(usize, String),
+    ResetBackgroundEffect,
+    BackgroundProfileNameEdited(String),
+    SaveBackgroundProfile,
+    ApplyBackgroundProfile(String),
+    BeginRenameBackgroundProfile(String),
+    BackgroundRenameEdited(String),
+    FinishRenameBackgroundProfile,
+    CancelRenameBackgroundProfile,
+    DuplicateBackgroundProfile(String),
+    DeleteBackgroundProfile(String),
+    ExportBackgroundProfiles,
+    ExportBackgroundProfilesPicked(Option<PathBuf>),
+    ImportBackgroundProfiles,
+    ImportBackgroundProfilesPicked(Option<PathBuf>),
+    ChooseLayout(Layout),
     Overlay(overlay::OverlayMessage),
+    Diagnostics(diagnostics::DiagnosticsMessage),
     OverlaySyncTick,
     Search(String),
 }
@@ -143,6 +180,12 @@ pub struct Settings {
     enabled_handlers: Vec<Handler>,
     butter_access_command: Option<String>,
     allows_controllers: bool,
+    background_profile_name: String,
+    open_color: Option<usize>,
+    background_rename_id: Option<String>,
+    background_rename_name: String,
+    pub(super) studio: theme_studio::ThemeStudio,
+    diagnostics: diagnostics::DiagnosticsPage,
     overlay: overlay::OverlayPage,
 }
 
@@ -164,6 +207,12 @@ impl Settings {
             enabled_handlers: Vec::new(),
             butter_access_command: backend::missing_butter_access(),
             allows_controllers: backend::controller_access_is_granted(),
+            background_profile_name: String::new(),
+            open_color: None,
+            background_rename_id: None,
+            background_rename_name: String::new(),
+            studio: theme_studio::ThemeStudio::default(),
+            diagnostics: diagnostics::DiagnosticsPage::default(),
             overlay: overlay::OverlayPage::default(),
         }
     }
@@ -182,9 +231,12 @@ impl Settings {
 
     pub fn update(&mut self, state: &AppState, message: SettingsMessage) -> Task<Message> {
         match message {
-            SettingsMessage::Search(query) => self.search = query,
+            SettingsMessage::Search(query) => {
+                self.search = query;
+            }
             SettingsMessage::ShowTab(tab) => {
                 self.search.clear();
+                self.open_color = None;
                 self.tab = tab;
                 match tab {
                     Tab::Mods => backend::refresh_mods_report(state),
@@ -194,6 +246,7 @@ impl Settings {
                     Tab::Health => backend::refresh_health(state),
                     Tab::Backups => backend::refresh_backups(state),
                     Tab::Extensions => backend::refresh_extensions(state),
+                    Tab::Diagnostics => self.diagnostics.opened(),
                     Tab::General | Tab::Advanced => {}
                 }
             }
@@ -238,13 +291,19 @@ impl Settings {
                     backend::use_custom_runner(state, &executable);
                 }
             }
+            SettingsMessage::ApplyTheme(selection) => {
+                selection.apply(state);
+                self.studio.reload(state);
+            }
             SettingsMessage::ImportTheme => {
                 return file_dialog::pick_file("Choose a CSS theme", &["css"])
                     .map(|chosen| Message::Settings(SettingsMessage::ThemeFilePicked(chosen)));
             }
             SettingsMessage::ThemeFilePicked(chosen) => {
-                if let Some(file) = chosen {
-                    backend::import_theme(state, &file);
+                if let Some(file) = chosen
+                    && backend::import_theme(state, &file)
+                {
+                    self.studio.reload(state);
                 }
             }
             SettingsMessage::RemoveTheme(name) => backend::remove_theme(state, &name),
@@ -258,21 +317,115 @@ impl Settings {
                 }
             }
             SettingsMessage::RemoveFont(family) => backend::remove_font(state, &family),
+            SettingsMessage::ChooseLayout(layout) => state.set_layout(layout),
+            SettingsMessage::Studio(message) => return self.studio.update(state, message),
+            SettingsMessage::Diagnostics(message) => {
+                return self.diagnostics.update(state, message);
+            }
             SettingsMessage::AccentEdited(text) => state.set_accent_color(text.trim()),
             SettingsMessage::Overlay(message) => {
                 return self.overlay.update(state, message);
             }
             SettingsMessage::OverlaySyncTick => self.overlay.sync(),
             SettingsMessage::AnimationColorEdited(index, text) => {
-                let mut colors = state.animation_colors();
-                if colors.len() <= index {
-                    colors.resize(index + 1, String::new());
+                set_animation_color(state, index, &text);
+            }
+            SettingsMessage::ToggleAnimationColorPicker(index) => {
+                self.open_color = (self.open_color != Some(index)).then_some(index);
+            }
+            SettingsMessage::PickAnimationColor(index, color) => {
+                set_animation_color(state, index, &color);
+                self.open_color = None;
+            }
+            SettingsMessage::ResetBackgroundEffect => state.reset_background_effect(),
+            SettingsMessage::BackgroundProfileNameEdited(name) => {
+                self.background_profile_name = name;
+            }
+            SettingsMessage::SaveBackgroundProfile => {
+                let animation = chosen_scene(state)
+                    .map(Scene::animation)
+                    .unwrap_or_else(|| state.background_animation());
+                if state.save_background_profile(&self.background_profile_name, animation) {
+                    self.background_profile_name.clear();
+                } else {
+                    state.report_error(
+                        "Quadra can keep 24 background presets. Delete one before saving another.",
+                    );
                 }
-                colors[index] = text.trim().to_owned();
-                while colors.last().is_some_and(String::is_empty) {
-                    colors.pop();
+            }
+            SettingsMessage::ApplyBackgroundProfile(id) => {
+                if let Some(profile) = state.background_profiles().find(&id).cloned() {
+                    state.apply_background_profile(&profile);
                 }
-                state.set_animation_colors(colors);
+            }
+            SettingsMessage::BeginRenameBackgroundProfile(id) => {
+                if let Some(profile) = state.background_profiles().find(&id) {
+                    self.background_rename_name = profile.name.clone();
+                    self.background_rename_id = Some(id);
+                }
+            }
+            SettingsMessage::BackgroundRenameEdited(name) => {
+                self.background_rename_name = name;
+            }
+            SettingsMessage::FinishRenameBackgroundProfile => {
+                if let Some(id) = self.background_rename_id.take() {
+                    let mut profiles = state.background_profiles();
+                    profiles.rename(&id, &self.background_rename_name);
+                    state.set_background_profiles(profiles);
+                }
+            }
+            SettingsMessage::CancelRenameBackgroundProfile => {
+                self.background_rename_id = None;
+            }
+            SettingsMessage::DuplicateBackgroundProfile(id) => {
+                let mut profiles = state.background_profiles();
+                if profiles.duplicate(&id).is_none() {
+                    state.report_error(
+                        "Quadra can keep 24 background presets. Delete one before adding another.",
+                    );
+                    return Task::none();
+                }
+                state.set_background_profiles(profiles);
+            }
+            SettingsMessage::DeleteBackgroundProfile(id) => {
+                let mut profiles = state.background_profiles();
+                profiles.remove(&id);
+                state.set_background_profiles(profiles);
+            }
+            SettingsMessage::ExportBackgroundProfiles => {
+                return file_dialog::save_file(
+                    "Export background presets",
+                    "quadra-backgrounds.json",
+                )
+                .map(|path| {
+                    Message::Settings(SettingsMessage::ExportBackgroundProfilesPicked(path))
+                });
+            }
+            SettingsMessage::ExportBackgroundProfilesPicked(path) => {
+                if let Some(path) = path
+                    && let Err(error) =
+                        backend::export_background_profiles(&path, &state.background_profiles())
+                {
+                    state.report_error(&format!("Couldn't export background presets: {error}"));
+                }
+            }
+            SettingsMessage::ImportBackgroundProfiles => {
+                return file_dialog::pick_file("Import background presets", &["json"]).map(
+                    |path| Message::Settings(SettingsMessage::ImportBackgroundProfilesPicked(path)),
+                );
+            }
+            SettingsMessage::ImportBackgroundProfilesPicked(path) => {
+                if let Some(path) = path {
+                    match backend::import_background_profiles(&path) {
+                        Ok(imported) => {
+                            let mut profiles = state.background_profiles();
+                            profiles.merge(imported);
+                            state.set_background_profiles(profiles);
+                        }
+                        Err(error) => state
+                            .report_error(&format!("Couldn't import background presets: {error}")),
+                    }
+                }
             }
             SettingsMessage::ClearCache => {
                 let cleared = self.cleared_cache_bytes.clone();
@@ -328,10 +481,11 @@ impl Settings {
     }
 
     pub fn view<'a>(&'a self, state: &AppState, look: Look) -> Element<'a, Message> {
-        self.view_at(state, look)
+        let state = state.clone();
+        responsive(move |size| self.view_at(size.width, &state, look)).into()
     }
 
-    fn view_at<'a>(&'a self, state: &AppState, look: Look) -> Element<'a, Message> {
+    fn view_at<'a>(&'a self, width: f32, state: &AppState, look: Look) -> Element<'a, Message> {
         let shown_tab = self.shown_tab(state);
         let is_searching = !self.search.trim().is_empty();
         let shown_tabs: Vec<Tab> = [
@@ -343,22 +497,33 @@ impl Settings {
             Tab::Health,
             Tab::Backups,
             Tab::Extensions,
+            Tab::Diagnostics,
             Tab::Advanced,
         ]
         .into_iter()
         .filter(|tab| tab.is_shown(state))
         .collect();
-        let tabs = shown_tabs.iter().map(|&tab| {
-            button(text(tab.title()).font(look.font).size(look.sized(13.0)))
-                .padding([5, 14])
-                .style(style::tab(look, tab == shown_tab && !is_searching))
-                .on_press(Message::Settings(SettingsMessage::ShowTab(tab)))
-                .into()
-        });
-        let tabs = container(row(tabs).spacing(4).wrap().vertical_spacing(4))
-            .padding(3)
-            .width(Length::Fill)
-            .style(style::card(look));
+        if state.layout() != Layout::Quadra {
+            return self.layout_view_at(width, state, look, shown_tab, is_searching, &shown_tabs);
+        }
+        let available = (width.min(MAXIMUM_CONTENT_WIDTH) - HEADER_INSET).max(160.0);
+        let rows = column(
+            tab_rows(&shown_tabs, look, available)
+                .iter()
+                .map(|row_tabs| {
+                    row(row_tabs.iter().map(|&tab| {
+                        button(text(tab.title()).font(look.font).size(look.sized(13.0)))
+                            .padding([5, 10])
+                            .style(style::tab(look, tab == shown_tab && !is_searching))
+                            .on_press(Message::Settings(SettingsMessage::ShowTab(tab)))
+                            .into()
+                    }))
+                    .spacing(TAB_SPACING)
+                    .into()
+                }),
+        )
+        .spacing(TAB_SPACING);
+        let tabs: Element<'a, Message> = container(rows).padding(3).style(style::card(look)).into();
         let search = text_input("Search settings", &self.search)
             .id(SEARCH_FIELD)
             .font(look.font)
@@ -380,32 +545,13 @@ impl Settings {
         )
         .center_x(Length::Fill);
 
-        let sections = if is_searching {
-            let (mut sections, found) = searching(&self.search, || {
-                shown_tabs
-                    .iter()
-                    .flat_map(|&tab| self.sections_of(tab, state, look))
-                    .collect::<Vec<_>>()
-            });
-            if !found {
-                sections = vec![
-                    container(caption(
-                        look,
-                        format!("No settings match “{}”", self.search.trim()),
-                    ))
-                    .center_x(Length::Fill)
-                    .into(),
-                ];
-            }
-            sections
-        } else {
-            self.sections_of(shown_tab, state, look)
-        };
+        let sections = self.visible_sections(state, look, shown_tab, &shown_tabs, is_searching);
 
         column![
             header,
             scrollable(page(sections))
                 .id(SCROLLER)
+                .width(Length::Fill)
                 .height(Length::Fill)
                 .style(style::scrollbar(look))
         ]
@@ -414,6 +560,145 @@ impl Settings {
 }
 
 impl Settings {
+    fn visible_sections<'a>(
+        &'a self,
+        state: &AppState,
+        look: Look,
+        shown_tab: Tab,
+        shown_tabs: &[Tab],
+        is_searching: bool,
+    ) -> Vec<Element<'a, Message>> {
+        if is_searching {
+            let mut matches: Vec<Element<'a, Message>> = Vec::new();
+            for &tab in shown_tabs {
+                let (mut sections, found) =
+                    searching(&self.search, || self.sections_of(tab, state, look));
+                if found {
+                    matches.push(heading(look, format!("In {}", tab.title())).into());
+                    matches.append(&mut sections);
+                }
+            }
+            if matches.is_empty() {
+                matches.push(
+                    container(caption(
+                        look,
+                        format!("No settings match “{}”", self.search.trim()),
+                    ))
+                    .center_x(Length::Fill)
+                    .into(),
+                );
+            }
+            matches
+        } else {
+            self.sections_of(shown_tab, state, look)
+        }
+    }
+
+    fn layout_view_at<'a>(
+        &'a self,
+        width: f32,
+        state: &AppState,
+        look: Look,
+        shown_tab: Tab,
+        is_searching: bool,
+        shown_tabs: &[Tab],
+    ) -> Element<'a, Message> {
+        let sections = self.visible_sections(state, look, shown_tab, shown_tabs, is_searching);
+
+        let search = text_input("Search settings", &self.search)
+            .id(SEARCH_FIELD)
+            .font(look.font)
+            .size(look.sized(13.0))
+            .padding([6, 12])
+            .width(Length::Fill)
+            .style(style::input(look, true))
+            .on_input(|query| Message::Settings(SettingsMessage::Search(query)));
+
+        let navigation: Element<'a, Message> = if width >= 700.0 {
+            let mut items = column![caption(look, "SETTINGS").size(look.sized(10.0))].spacing(3);
+            for &tab in shown_tabs {
+                let selected = tab == shown_tab && !is_searching;
+                items = items.push(
+                    button(
+                        row![
+                            text(tab.title()).font(look.font).size(look.sized(13.0)),
+                            space::horizontal(),
+                            selected.then(|| icon::tinted(Symbol::Check, look.selected_text())),
+                        ]
+                        .align_y(iced::Alignment::Center),
+                    )
+                    .padding([8, 10])
+                    .width(Length::Fill)
+                    .style(style::tab(look, selected))
+                    .on_press(Message::Settings(SettingsMessage::ShowTab(tab))),
+                );
+            }
+            container(items)
+                .padding(8)
+                .width(Length::Fixed(190.0))
+                .style(style::card(look))
+                .into()
+        } else {
+            let available = (width - 52.0).max(160.0);
+            let tabs = column(
+                tab_rows(shown_tabs, look, available)
+                    .iter()
+                    .map(|row_tabs| {
+                        row(row_tabs.iter().map(|&tab| {
+                            let selected = tab == shown_tab && !is_searching;
+                            button(
+                                row![
+                                    text(tab.title()).font(look.font).size(look.sized(12.0)),
+                                    selected.then(|| {
+                                        icon::tinted(Symbol::Check, look.selected_text())
+                                    }),
+                                ]
+                                .spacing(4)
+                                .align_y(iced::Alignment::Center),
+                            )
+                            .padding([5, 9])
+                            .style(style::tab(look, selected))
+                            .on_press(Message::Settings(SettingsMessage::ShowTab(tab)))
+                            .into()
+                        }))
+                        .spacing(TAB_SPACING)
+                        .into()
+                    }),
+            )
+            .spacing(TAB_SPACING);
+            container(tabs)
+                .padding(3)
+                .width(Length::Fill)
+                .style(style::card(look))
+                .into()
+        };
+
+        let content = scrollable(page_in(layout::content_width(state.layout()), sections))
+            .id(SCROLLER)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .style(style::scrollbar(look));
+
+        if width >= 700.0 {
+            column![
+                container(search)
+                    .padding(iced::padding::top(12).left(16).right(16))
+                    .max_width(layout::content_width(state.layout())),
+                row![navigation, content]
+                    .spacing(14)
+                    .padding(iced::padding::right(16)),
+            ]
+            .into()
+        } else {
+            column![
+                container(navigation).padding(iced::padding::top(8).left(10).right(10)),
+                container(search).padding(iced::padding::top(8).left(16).right(16)),
+                content,
+            ]
+            .into()
+        }
+    }
+
     fn sections_of<'a>(
         &'a self,
         tab: Tab,
@@ -429,6 +714,7 @@ impl Settings {
             Tab::Health => health::health_section(state, look),
             Tab::Backups => backups::backups_section(&self.backups, state, look),
             Tab::Extensions => extensions::extensions_section(state, look),
+            Tab::Diagnostics => diagnostics::diagnostics_section(&self.diagnostics, state, look),
             Tab::Advanced => advanced::advanced_section(self, state, look),
         }
     }
@@ -457,6 +743,124 @@ pub fn keep_choices_valid(state: &AppState) {
     );
 }
 
+fn set_animation_color(state: &AppState, index: usize, text: &str) {
+    let mut colors = state.animation_colors();
+    if colors.len() <= index {
+        colors.resize(index + 1, String::new());
+    }
+    colors[index] = text.trim().to_owned();
+    while colors.last().is_some_and(String::is_empty) {
+        colors.pop();
+    }
+    state.set_effect_colors(colors);
+}
+
 fn is_quadra_prefix(state: &AppState) -> bool {
     state.prefix() == QUADRA_PREFIX
+}
+
+fn tab_width(tab: Tab, look: Look) -> f32 {
+    let size = look.sized(13.0);
+    tab.title().chars().count() as f32 * size * TAB_GLYPH_RATIO + TAB_HORIZONTAL_PADDING
+}
+
+fn tab_rows(tabs: &[Tab], look: Look, available: f32) -> Vec<Vec<Tab>> {
+    let mut rows: Vec<Vec<Tab>> = Vec::new();
+    let mut current: Vec<Tab> = Vec::new();
+    let mut used = 0.0;
+    for &tab in tabs {
+        let width = tab_width(tab, look);
+        let needed = if current.is_empty() {
+            width
+        } else {
+            TAB_SPACING + width
+        };
+        let limit = available.max(width);
+        if !current.is_empty() && used + needed > limit {
+            rows.push(std::mem::take(&mut current));
+            used = width;
+        } else {
+            used += needed;
+        }
+        current.push(tab);
+    }
+    if !current.is_empty() {
+        rows.push(current);
+    }
+    rows
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::state::Theme;
+
+    fn all_tabs() -> Vec<Tab> {
+        vec![
+            Tab::General,
+            Tab::Mods,
+            Tab::Vr,
+            Tab::Overlay,
+            Tab::Integration,
+            Tab::Health,
+            Tab::Backups,
+            Tab::Extensions,
+            Tab::Diagnostics,
+            Tab::Advanced,
+        ]
+    }
+
+    #[test]
+    fn tab_strip_wraps_instead_of_clipping_at_360_px() {
+        let look = Look::for_theme(Theme::GridDark);
+        let available = 360.0 - HEADER_INSET;
+        let rows = tab_rows(&all_tabs(), look, available);
+        assert!(rows.len() > 1, "the strip has to wrap at 360 px");
+        let mut seen = Vec::new();
+        for row_tabs in &rows {
+            let used: f32 = row_tabs
+                .iter()
+                .map(|&tab| tab_width(tab, look))
+                .sum::<f32>()
+                + TAB_SPACING * row_tabs.len().saturating_sub(1) as f32;
+            assert!(used <= available + 0.01, "row is too wide: {used}");
+            seen.extend(row_tabs.iter().copied());
+        }
+        assert_eq!(seen, all_tabs());
+    }
+
+    #[test]
+    fn tab_strip_wraps_within_the_settings_content_width() {
+        let look = Look::for_theme(Theme::GridDark);
+        let available = (MAXIMUM_CONTENT_WIDTH - HEADER_INSET).max(160.0);
+        let rows = tab_rows(&all_tabs(), look, available);
+        assert!(rows.len() > 1, "ten tabs cannot fit the content width");
+        let mut seen = Vec::new();
+        for row_tabs in &rows {
+            let used: f32 = row_tabs
+                .iter()
+                .map(|&tab| tab_width(tab, look))
+                .sum::<f32>()
+                + TAB_SPACING * row_tabs.len().saturating_sub(1) as f32;
+            assert!(used <= available + 0.01, "row is too wide: {used}");
+            seen.extend(row_tabs.iter().copied());
+        }
+        assert_eq!(seen, all_tabs());
+    }
+
+    #[test]
+    fn every_settings_tab_builds_in_every_layout_and_width() {
+        let state = AppState::default();
+        let look = Look::for_theme(Theme::GridDark);
+        let mut settings = Settings::new(&state);
+        for tab in all_tabs() {
+            settings.tab = tab;
+            for layout in Layout::ALL {
+                state.set_layout(layout);
+                for width in [360.0, 800.0, 1100.0] {
+                    let _ = settings.view_at(width, &state, look);
+                }
+            }
+        }
+    }
 }

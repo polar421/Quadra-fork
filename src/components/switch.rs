@@ -95,6 +95,10 @@ fn colour_of(background: Background) -> Color {
     }
 }
 
+fn rounded_edge(look: Look, track: Color, position: f32) -> Color {
+    mixed(look.control_border_on(track), look.accent, position)
+}
+
 impl Switch<'_> {
     fn is_outlined(&self) -> bool {
         self.look.radius == 0.0
@@ -283,12 +287,22 @@ impl Widget<Message, Theme, Renderer> for Switch<'_> {
         } else {
             0.0
         };
+        let edge = rounded_edge(self.look, track, position);
+        let edge = if self.on_toggle.is_some() {
+            edge
+        } else {
+            Color {
+                a: edge.a * DISABLED_OPACITY,
+                ..edge
+            }
+        };
         renderer.fill_quad(
             renderer::Quad {
                 bounds,
                 border: Border {
+                    color: edge,
+                    width: 1.0,
                     radius: rounding.into(),
-                    ..Border::default()
                 },
                 ..renderer::Quad::default()
             },
@@ -312,5 +326,60 @@ impl Widget<Message, Theme, Renderer> for Switch<'_> {
             },
             knob,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::state::Choice;
+
+    fn flattened(top: Color, bottom: Color) -> Color {
+        Color {
+            r: top.r * top.a + bottom.r * (1.0 - top.a),
+            g: top.g * top.a + bottom.g * (1.0 - top.a),
+            b: top.b * top.a + bottom.b * (1.0 - top.a),
+            a: 1.0,
+        }
+    }
+
+    fn luminance(color: Color) -> f32 {
+        let [red, green, blue, _] = color.into_linear();
+        0.2126 * red + 0.7152 * green + 0.0722 * blue
+    }
+
+    fn contrast(first: Color, second: Color) -> f32 {
+        (luminance(first).max(luminance(second)) + 0.05)
+            / (luminance(first).min(luminance(second)) + 0.05)
+    }
+
+    #[test]
+    fn off_switch_edges_clear_non_text_contrast() {
+        for &theme in crate::state::Theme::ALL {
+            let look = Look::for_theme(theme);
+            let card = flattened(look.card, look.window);
+            for status in [
+                toggler::Status::Active { is_toggled: false },
+                toggler::Status::Hovered { is_toggled: false },
+            ] {
+                let painted = style::switch(look)(&look.iced_theme(), status);
+                let track = colour_of(painted.background);
+                let edge = rounded_edge(look, track, 0.0);
+                for surface in [flattened(track, card), flattened(track, look.window), card] {
+                    let ratio = contrast(flattened(edge, surface), surface);
+                    assert!(
+                        ratio >= 2.99,
+                        "{theme:?} off switch edge on {surface:?}: {ratio}"
+                    );
+                }
+                for surface in [card, flattened(look.pressed, card)] {
+                    let ratio = contrast(flattened(look.dimmed, surface), surface);
+                    assert!(
+                        ratio >= 2.99,
+                        "{theme:?} outlined switch edge on {surface:?}: {ratio}"
+                    );
+                }
+            }
+        }
     }
 }
