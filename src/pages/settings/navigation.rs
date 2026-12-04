@@ -6,7 +6,10 @@ use iced::widget::{button, column, container, row, space, text, text_input};
 use iced::{Element, Length};
 
 pub const SEARCH_WIDTH: f32 = 200.0;
+pub const TAB_STRIP_PADDING: f32 = 10.0;
 const TAB_SPACING: f32 = 4.0;
+const TAB_CARD_PADDING: f32 = 3.0;
+const TAB_FONT_SIZE: f32 = 12.0;
 const TAB_HORIZONTAL_PADDING: f32 = 20.0;
 const TAB_GLYPH_RATIO: f32 = 0.62;
 const SEARCH_FIELD: &str = "settings-search";
@@ -80,28 +83,39 @@ pub fn tab_strip<'a>(
     look: Look,
     width: f32,
 ) -> Element<'a, Message> {
-    let available = (width - 52.0).max(160.0);
-    let rows = column(tab_rows(tabs, look, available).iter().map(|row_tabs| {
-        row(row_tabs.iter().map(|&tab| {
-            button(text(tab.title()).font(look.font).size(look.sized(12.0)))
-                .padding([5, 9])
-                .style(style::tab(look, tab == selected && !is_searching))
-                .on_press(Message::Settings(SettingsMessage::ShowTab(tab)))
+    let rows = column(
+        tab_rows(tabs, look, available_width(width))
+            .iter()
+            .map(|row_tabs| {
+                row(row_tabs.iter().map(|&tab| {
+                    button(
+                        text(tab.title())
+                            .font(look.font)
+                            .size(look.sized(TAB_FONT_SIZE)),
+                    )
+                    .padding([5, 9])
+                    .style(style::tab(look, tab == selected && !is_searching))
+                    .on_press(Message::Settings(SettingsMessage::ShowTab(tab)))
+                    .into()
+                }))
+                .spacing(TAB_SPACING)
                 .into()
-        }))
-        .spacing(TAB_SPACING)
-        .into()
-    }))
+            }),
+    )
     .spacing(TAB_SPACING);
     container(rows)
-        .padding(3)
+        .padding(TAB_CARD_PADDING)
         .width(Length::Fill)
         .style(style::card(look))
         .into()
 }
 
+fn available_width(window: f32) -> f32 {
+    (window - (TAB_STRIP_PADDING + TAB_CARD_PADDING) * 2.0).max(160.0)
+}
+
 fn tab_width(tab: Tab, look: Look) -> f32 {
-    let size = look.sized(13.0);
+    let size = look.sized(TAB_FONT_SIZE);
     tab.title().chars().count() as f32 * size * TAB_GLYPH_RATIO + TAB_HORIZONTAL_PADDING
 }
 
@@ -139,7 +153,7 @@ mod tests {
     #[test]
     fn tab_strip_wraps_instead_of_clipping_at_360_px() {
         let look = Look::for_theme(Theme::GridDark);
-        let available = 360.0 - 52.0;
+        let available = available_width(360.0);
         let rows = tab_rows(&Tab::ALL, look, available);
         assert!(rows.len() > 1, "the strip has to wrap at 360 px");
         let mut seen = Vec::new();

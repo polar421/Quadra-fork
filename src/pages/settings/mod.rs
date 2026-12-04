@@ -32,7 +32,7 @@ mod vr_access;
 
 use crate::backend::{self, Handler, Shortcut};
 use crate::components::file_dialog;
-use crate::components::preferences::{caption, heading, page_in, searching};
+use crate::components::preferences::{caption, heading, page_header, page_in, searching};
 use crate::components::scene_backdrop::Scene;
 use crate::components::style::{self, Look};
 use crate::components::theme_backdrop::chosen_scene;
@@ -44,7 +44,7 @@ use custom_flags::CustomFlags;
 use environment_variables::EnvironmentVariableRows;
 use iced::widget::{column, container, responsive, row, scrollable};
 use iced::{Element, Length, Task};
-use navigation::{SEARCH_WIDTH, navigation, search_field, tab_strip};
+use navigation::{SEARCH_WIDTH, TAB_STRIP_PADDING, navigation, search_field, tab_strip};
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -498,13 +498,11 @@ impl Settings {
                 .height(Length::Fill)
                 .padding(iced::padding::top(14).left(16).right(8).bottom(16)),
                 column![
-                    container(search_field(
-                        &self.search,
-                        look,
-                        Length::Fixed(SEARCH_WIDTH)
-                    ))
-                    .width(Length::Fill)
-                    .padding(iced::padding::top(10).left(8).right(16)),
+                    page_header(
+                        CONTENT_WIDTH,
+                        iced::padding::top(10).left(16).right(16),
+                        search_field(&self.search, look, Length::Fixed(SEARCH_WIDTH)),
+                    ),
                     scrollable(page_in(CONTENT_WIDTH, sections))
                         .id(SCROLLER)
                         .width(Length::Fill)
@@ -521,8 +519,11 @@ impl Settings {
         column![
             container(search_field(&self.search, look, Length::Fill))
                 .padding(iced::padding::top(8).left(12).right(12)),
-            container(tab_strip(&shown_tabs, shown_tab, is_searching, look, width))
-                .padding(iced::padding::top(4).left(10).right(10)),
+            container(tab_strip(&shown_tabs, shown_tab, is_searching, look, width)).padding(
+                iced::padding::top(4)
+                    .left(TAB_STRIP_PADDING)
+                    .right(TAB_STRIP_PADDING),
+            ),
             scrollable(page_in(CONTENT_WIDTH, sections))
                 .id(SCROLLER)
                 .width(Length::Fill)

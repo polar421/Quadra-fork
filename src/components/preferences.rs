@@ -482,6 +482,19 @@ pub fn page_in<'a>(
         .fold(Column::new(), Column::push)
         .spacing(24)
         .padding(Padding::from([18, 16]))
+        .width(Length::Fill)
         .max_width(maximum_width);
     container(content).center_x(Length::Fill).into()
+}
+
+pub fn page_header<'a>(
+    maximum_width: f32,
+    padding: Padding,
+    content: impl Into<Element<'a, Message>>,
+) -> Element<'a, Message> {
+    let header = container(content)
+        .width(Length::Fill)
+        .max_width(maximum_width)
+        .padding(padding);
+    container(header).center_x(Length::Fill).into()
 }
