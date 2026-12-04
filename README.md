@@ -25,6 +25,11 @@
 
 - **iced user interface** — the GTK4 interface is replaced by a native Rust/
   iced UI with the existing launcher, settings, accounts, mods and VR paths.
+- **Sidebar settings** — Settings is one page with a searchable sidebar for
+  General, Mods, VR, Overlay, Integration, Health, Backups, Diagnostics and
+  Advanced; pages that don't apply yet — another client, Flatpak, or Advanced
+  settings turned off — are hidden. The sidebar folds into a wrapping tab strip
+  in narrow windows.
 - **Native in-game overlay** — a native Roblox overlay with Servers, Badges,
   Games, Notes, History, Settings and a bottom dock. It runs as the
   `quadra-overlay` workspace crate and uses KWin for keep-above and the global
