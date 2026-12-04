@@ -795,6 +795,11 @@ mod tests {
     }
 
     #[test]
+    fn checked_in_kwin_metadata_matches_the_generated_metadata() {
+        assert_eq!(include_str!("../kwin/metadata.json"), metadata());
+    }
+
+    #[test]
     fn kscreen_json_lists_enabled_outputs_with_the_primary_first() {
         let outputs = parse_outputs(
             br#"{"outputs":[
