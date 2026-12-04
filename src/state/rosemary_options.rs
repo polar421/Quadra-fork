@@ -6,19 +6,25 @@ use serde::{Deserialize, Serialize};
 #[enum_type(name = "QuadraRenderer")]
 pub enum Renderer {
     #[default]
+    #[serde(rename = "automatic")]
+    Automatic,
     #[serde(rename = "metal")]
     Metal,
     #[serde(rename = "opengl")]
     OpenGl,
+    #[serde(rename = "zink")]
+    Zink,
 }
 
 impl Choice for Renderer {
-    const ALL: &'static [Self] = &[Self::Metal, Self::OpenGl];
+    const ALL: &'static [Self] = &[Self::Automatic, Self::Metal, Self::OpenGl, Self::Zink];
 
     fn label(self) -> &'static str {
         match self {
-            Self::Metal => "Metal (via Vulkan)",
+            Self::Automatic => "Automatic",
+            Self::Metal => "Vulkan (native)",
             Self::OpenGl => "OpenGL",
+            Self::Zink => "OpenGL via Zink",
         }
     }
 }

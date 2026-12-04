@@ -17,6 +17,7 @@ mod fast_flags;
 mod flatpak_override;
 mod game_activity;
 mod game_details;
+mod graphics;
 mod handlers;
 mod launch;
 mod launch_request;
@@ -24,6 +25,7 @@ mod live_log;
 mod mangohud;
 mod mime_defaults;
 mod mods;
+mod overlay;
 mod paths;
 mod prefix;
 mod quadra_rosemary;
@@ -52,6 +54,13 @@ pub use handlers::Handler;
 pub use launch::launch_wrapper_problem;
 pub use launch_request::{LaunchRequest, StudioTarget};
 pub use mods::{disabled_units as disabled_mods, enable_unit as enable_mod, folder as mods_folder};
+pub use overlay::{
+    apply as apply_overlay_settings, export_theme as export_overlay_theme,
+    install_kwin_script as install_overlay_kwin_script, open as open_overlay,
+    preview as preview_overlay, read_theme as read_overlay_theme, reload_running as reload_overlay,
+    running as overlay_running, settings as overlay_settings,
+    settings_stamp as overlay_settings_stamp,
+};
 pub use quadra_rosemary::VERSION as QUADRA_ROSEMARY_VERSION;
 pub use vr_access::missing as missing_vr_access;
 
@@ -70,6 +79,30 @@ use std::path::{Path, PathBuf};
 
 const PROPERTIES_THAT_DECIDE_SELECTED_RUNNER: [&str; 2] = ["runner", "custom-runner-path"];
 
+/// The graphics and headset probes are child-process entry points. They must
+/// run before GTK is initialised, otherwise a probe could create a second
+/// display connection in the same process.
+pub fn probe_requested() -> bool {
+    graphics::probe_requested()
+        || graphics::opengl_probe_requested()
+        || vr::openxr_probe_requested()
+}
+
+pub fn run_probe() -> glib::ExitCode {
+    let success = if graphics::zink_probe_requested() {
+        graphics::run_zink_probe()
+    } else if graphics::opengl_probe_requested() {
+        graphics::run_opengl_probe()
+    } else {
+        vr::run_openxr_probe()
+    };
+    if success == std::process::ExitCode::SUCCESS {
+        glib::ExitCode::SUCCESS
+    } else {
+        glib::ExitCode::FAILURE
+    }
+}
+
 pub fn initialize(state: &AppState) {
     state.connect_properties_notify(
         &PROPERTIES_THAT_DECIDE_SELECTED_RUNNER,
@@ -79,6 +112,7 @@ pub fn initialize(state: &AppState) {
         account::refresh(state);
         roblox_settings::refresh(state);
     });
+    graphics::initialize(state);
     updater::initialize(state);
     quadra_rosemary::look_for_update(state);
     fast_flag_allowlist::initialize();
@@ -355,6 +389,10 @@ pub fn can_update_itself() -> bool {
     updater::can_update_itself()
 }
 
+pub fn redetect_graphics(state: &AppState) {
+    graphics::redetect(state);
+}
+
 pub fn hardware_report() -> String {
     diagnostics::hardware_report()
 }
@@ -413,6 +451,9 @@ fn start_playing(state: &AppState, destination: Destination) {
     let vr_settings = vr::VrSettings::wanted_by(state);
     let mod_settings = mods::ModSettings::of(state);
     let prefix_to_update = updatable_prefix(state);
+    let selected_renderer = state.renderer();
+    let vr_auto = state.vr_auto();
+    let vr_zink = state.vr_zink();
 
     run_task(
         state,
@@ -428,17 +469,42 @@ fn start_playing(state: &AppState, destination: Destination) {
             roblox::install_or_update(Client::Player, installed.as_ref(), progress)?;
             progress.step("Applying mods");
             mods::prepare(&mod_settings)?;
+            let vr_requested = vr_settings.is_some();
             let vr_session = vr_settings.map(|settings| vr::prepare(settings, &rosemary));
-            Ok((destination.resolve(progress), vr_session, runner))
+            let capabilities = graphics::detect();
+            let vr_active = vr_session.as_ref().is_some_and(Result::is_ok);
+            let requested =
+                graphics::requested_renderer(selected_renderer, vr_active, vr_auto, vr_zink);
+            let mut report = graphics::select(requested, vr_active, capabilities);
+            report.vr_requested = vr_requested;
+            match &vr_session {
+                Some(Ok(session)) => report.vr_runtime = Some(session.runtime_name().to_owned()),
+                Some(Err(error)) => report.vr_error = Some(error.clone()),
+                None => {}
+            }
+            Ok((destination.resolve(progress), vr_session, runner, report))
         },
-        move |state, (launch, vr_session, runner)| {
+        move |state, (launch, vr_session, runner, report)| {
             refresh(state);
+            state.set_graphics_capabilities(report.capabilities.clone());
+            state.set_graphics_report(report.clone());
             if let Some(picked_server) = launch.picked_server {
                 server_history::expect_join_to(picked_server);
             }
-            if let Err(error) =
-                launch::start_roblox(state, &runner, launch.uri.as_deref(), vr_session.as_ref())
-            {
+            if report.backend.is_none() {
+                state.report_error(&format!(
+                    "Roblox wasn't started because no usable graphics backend was found: {}.",
+                    report.reason()
+                ));
+                return;
+            }
+            if let Err(error) = launch::start_roblox(
+                state,
+                &runner,
+                launch.uri.as_deref(),
+                vr_session.as_ref(),
+                &report,
+            ) {
                 state.report_error(&format!("{error:#}"));
             }
         },
@@ -456,6 +522,7 @@ pub fn open_studio(state: &AppState, target: StudioTarget) {
     let should_install_quadra_rosemary = runner.is_quadra() && !runner.is_installed();
     let installed = roblox::installed_release(Client::Studio);
     let prefix_to_update = updatable_prefix(state);
+    let selected_renderer = state.renderer();
 
     run_task(
         state,
@@ -471,11 +538,25 @@ pub fn open_studio(state: &AppState, target: StudioTarget) {
                 progress,
             );
             roblox::install_or_update(Client::Studio, installed.as_ref(), progress)?;
-            Ok(runner)
+            let report = graphics::without_zink(graphics::select(
+                selected_renderer,
+                false,
+                graphics::detect(),
+            ));
+            Ok((runner, report))
         },
-        move |state, runner| {
+        move |state, (runner, report)| {
             refresh(state);
-            if let Err(error) = launch::start_studio(state, &runner, &target) {
+            state.set_graphics_capabilities(report.capabilities.clone());
+            state.set_graphics_report(report.clone());
+            if report.backend.is_none() {
+                state.report_error(&format!(
+                    "Roblox Studio wasn't started because no usable graphics backend was found: {}.",
+                    report.reason()
+                ));
+                return;
+            }
+            if let Err(error) = launch::start_studio(state, &runner, &target, &report) {
                 state.report_error(&format!("{error:#}"));
             }
         },

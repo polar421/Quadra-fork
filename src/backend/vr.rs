@@ -1,3 +1,5 @@
+pub mod openxr;
+
 use super::{paths, steamvr};
 use crate::state::{AppState, FastFlagValue, FastFlags};
 use crate::utils::is_running_in_flatpak;
@@ -36,9 +38,6 @@ const LIBRARY_DIRECTORIES: [&str; 5] = [
     "/usr/lib/x86_64-linux-gnu",
     "/usr/local/lib",
 ];
-const EGL_VENDOR_DIRECTORIES: [&str; 2] =
-    ["/usr/share/glvnd/egl_vendor.d", "/etc/glvnd/egl_vendor.d"];
-
 const OPENGL_RENDERER_FLAGS: [&str; 2] = [
     "FFlagDebugGraphicsPreferOpenGL",
     "FFlagDebugGraphicsDisableMetal",
@@ -53,10 +52,17 @@ struct ScannedBinary {
     supports_vr: bool,
 }
 
+pub fn openxr_probe_requested() -> bool {
+    openxr::probe_requested()
+}
+
+pub fn run_openxr_probe() -> std::process::ExitCode {
+    openxr::run_probe()
+}
+
 pub struct VrSettings {
     mirror: bool,
     render_scale: u32,
-    zink: bool,
 }
 
 impl VrSettings {
@@ -64,7 +70,6 @@ impl VrSettings {
         state.vr().then(|| Self {
             mirror: state.vr_mirror(),
             render_scale: state.vr_render_scale(),
-            zink: state.vr_zink(),
         })
     }
 }
@@ -74,7 +79,6 @@ pub struct VrSession {
     runtime: OpenXrRuntime,
     runtime_manifest: PathBuf,
     settings: VrSettings,
-    mesa_egl_vendor: Option<PathBuf>,
 }
 
 pub struct OpenXrRuntime {
@@ -114,7 +118,7 @@ impl VrSession {
         ]
         .join("\n");
 
-        let mut environment = vec![
+        let environment = vec![
             (
                 "ROSEMARY_DYLD_INSERT_LIBRARIES".to_owned(),
                 self.library.display().to_string(),
@@ -123,22 +127,15 @@ impl VrSession {
             ("ROSEMARY_ENVIRON".to_owned(), guest_environment),
             ("SDL_VIDEO_FORCE_EGL".to_owned(), "1".to_owned()),
         ];
-        if let Some(vendor) = &self.mesa_egl_vendor {
-            environment.push(("MESA_LOADER_DRIVER_OVERRIDE".to_owned(), "zink".to_owned()));
-            environment.push((
-                "__EGL_VENDOR_LIBRARY_FILENAMES".to_owned(),
-                vendor.display().to_string(),
-            ));
-        }
         environment
     }
 
-    pub fn runs_on_zink(&self) -> bool {
-        self.mesa_egl_vendor.is_some()
+    pub fn needs_vulkan(&self) -> bool {
+        hands_frames_over_with_vulkan(&self.runtime.name)
     }
 
-    pub fn needs_vulkan(&self) -> bool {
-        self.runs_on_zink() || hands_frames_over_with_vulkan(&self.runtime.name)
+    pub fn runtime_name(&self) -> &str {
+        &self.runtime.name
     }
 
     pub fn description(&self) -> String {
@@ -147,13 +144,8 @@ impl VrSession {
         } else {
             "headset only"
         };
-        let renderer = if self.runs_on_zink() {
-            "; OpenGL through zink (Vulkan)"
-        } else {
-            ""
-        };
         format!(
-            "VR: {} ({}); render scale {}%; {shown_on}{renderer}",
+            "VR: {} ({}); render scale {}%; {shown_on}",
             self.runtime.name,
             self.runtime.manifest.display(),
             self.settings.render_scale
@@ -173,14 +165,13 @@ pub fn with_opengl_renderer(flags: FastFlags) -> FastFlags {
 
 pub fn prepare(settings: VrSettings, rosemary: &Path) -> Result<VrSession, String> {
     let runtime = check_requirements(rosemary)?;
-    let mesa_egl_vendor =
-        if settings.zink {
-            Some(mesa_egl_vendor().ok_or(
-                "OpenGL on Vulkan (zink) needs Mesa's EGL, but its vendor file wasn't found.",
-            )?)
-        } else {
-            None
-        };
+    // A configured runtime is not proof that a headset is present. Probe the
+    // OpenXR system before building the session so a disconnected headset is a
+    // desktop launch, not a false VR launch that would select Zink.
+    openxr::headset_available(&runtime.manifest)
+        .map_err(|error| format!("VR wasn't started because the headset check failed: {error}"))?;
+    // The renderer's EGL/Vulkan environment is applied by the graphics policy
+    // in launch.rs. Keeping it out of the session avoids two sources of truth.
     let library =
         write_library().map_err(|error| format!("Couldn't save the VR library: {error}"))?;
     let runtime_manifest = manifest_for_the_loader(&runtime)
@@ -191,7 +182,6 @@ pub fn prepare(settings: VrSettings, rosemary: &Path) -> Result<VrSession, Strin
         runtime,
         runtime_manifest,
         settings,
-        mesa_egl_vendor,
     })
 }
 
@@ -431,22 +421,6 @@ fn runtime_library(manifest: &Path, written_library_path: &str) -> Option<Runtim
 
 fn existing_library(library: &Path) -> Option<PathBuf> {
     paths::resolved_on_host_os(library).filter(|library| library.is_file())
-}
-
-fn mesa_egl_vendor() -> Option<PathBuf> {
-    EGL_VENDOR_DIRECTORIES.iter().find_map(|directory| {
-        let mut vendors: Vec<PathBuf> = fs::read_dir(directory)
-            .ok()?
-            .filter_map(|entry| Some(entry.ok()?.path()))
-            .filter(|path| {
-                path.file_name()
-                    .and_then(|name| name.to_str())
-                    .is_some_and(|name| name.contains("mesa") && name.ends_with(".json"))
-            })
-            .collect();
-        vendors.sort();
-        vendors.into_iter().next()
-    })
 }
 
 #[cfg(test)]

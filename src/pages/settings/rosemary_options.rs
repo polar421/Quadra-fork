@@ -11,17 +11,10 @@ use adw::prelude::*;
 pub fn graphics_group(state: &AppState) -> adw::PreferencesGroup {
     let renderer_row = choice_row::<Renderer>(state, "renderer", "Renderer");
 
-    state
-        .bind_property("vr", &renderer_row, "sensitive")
-        .invert_boolean()
-        .sync_create()
-        .build();
-
-    state
-        .bind_property("vr", &renderer_row, "subtitle")
-        .transform_to(|_, vr: bool| Some(renderer_subtitle(vr)))
-        .sync_create()
-        .build();
+    renderer_row.set_subtitle(
+        "Automatic uses native Vulkan for desktop launches and Zink only for a real VR \
+         launch. Pick a renderer to override that. Changes apply to the next launch.",
+    );
 
     let presentation_mode_row =
         choice_row::<PresentationMode>(state, "presentation-mode", "Vulkan presentation mode");
@@ -35,13 +28,20 @@ pub fn graphics_group(state: &AppState) -> adw::PreferencesGroup {
 
     state
         .bind_property("renderer", &presentation_mode_row, "sensitive")
-        .transform_to(|_, renderer: Renderer| Some(renderer == Renderer::Metal))
+        .transform_to(|_, renderer: Renderer| {
+            Some(matches!(renderer, Renderer::Automatic | Renderer::Metal))
+        })
         .sync_create()
         .build();
 
     state
         .bind_property("renderer", &swap_interval_row, "sensitive")
-        .transform_to(|_, renderer: Renderer| Some(renderer == Renderer::OpenGl))
+        .transform_to(|_, renderer: Renderer| {
+            Some(matches!(
+                renderer,
+                Renderer::Automatic | Renderer::OpenGl | Renderer::Zink
+            ))
+        })
         .sync_create()
         .build();
 
@@ -56,14 +56,6 @@ pub fn graphics_group(state: &AppState) -> adw::PreferencesGroup {
     group.add(&mangohud_row(state));
 
     group
-}
-
-fn renderer_subtitle(vr: bool) -> &'static str {
-    if vr {
-        "VR needs OpenGL. Turn off Play in VR to change this."
-    } else {
-        "The graphics API used for Rosemary. Use OpenGL if you have older hardware."
-    }
 }
 
 pub fn input_group(state: &AppState) -> adw::PreferencesGroup {

@@ -1,4 +1,5 @@
 use crate::backend::{self, LaunchRequest};
+use crate::components::animated_background::animated_background;
 use crate::components::close_roblox_dialog::confirm_closing_roblox;
 use crate::components::error_dialog::show_errors_from;
 use crate::components::grid_backdrop::grid_backdrop;
@@ -11,9 +12,12 @@ use crate::components::update_banner::update_banner;
 use crate::pages::home::home_page;
 use crate::pages::servers::servers_page;
 use crate::pages::settings::settings_page;
-use crate::state::{AppState, LaunchMode};
+use crate::state::{AppState, LaunchMode, Layout};
 use crate::utils::show_only_while_roblox_is_selected;
-use adw::{Application, ApplicationWindow, ToolbarView, ViewStack, prelude::*};
+use adw::{
+    Application, ApplicationWindow, HeaderBar, ToolbarView, ViewStack, ViewSwitcherBar,
+    ViewSwitcherSidebar, WindowTitle, prelude::*,
+};
 use gtk::glib;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -50,6 +54,7 @@ pub struct Quadra {
     window: ApplicationWindow,
     launch_window: ApplicationWindow,
     pages: ViewStack,
+    content: gtk::Box,
     tray_icon: RefCell<Option<TrayIcon>>,
     launched_directly: Cell<bool>,
     quits_once_roblox_exits: Cell<bool>,
@@ -58,13 +63,17 @@ pub struct Quadra {
 impl Quadra {
     pub fn start(app: &Application, state: &AppState) -> Rc<Self> {
         let pages = pages(state);
-        let window = window(app, state, &pages);
+        let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        content.set_hexpand(true);
+        content.set_vexpand(true);
+        let window = window(app, state, &content);
         let quadra = Rc::new(Self {
             app: app.clone(),
             state: state.clone(),
             window,
             launch_window: launch_window(app, state),
             pages,
+            content,
             tray_icon: RefCell::new(None),
             launched_directly: Cell::new(false),
             quits_once_roblox_exits: Cell::new(false),
@@ -103,8 +112,95 @@ impl Quadra {
                 move |_| quadra.show_tray_icon_when_wanted()
             ),
         );
+        state.follow_properties(
+            &["layout"],
+            glib::clone!(
+                #[weak]
+                quadra,
+                move |_| quadra.apply_layout()
+            ),
+        );
+        quadra.apply_layout();
 
         quadra
+    }
+
+    fn apply_layout(&self) {
+        // The page stack is shared by all three shells. Detach it from the old
+        // shell before clearing the host, otherwise GTK would try to parent it
+        // twice when the new shell is built.
+        self.pages.unparent();
+        while let Some(child) = self.content.first_child() {
+            self.content.remove(&child);
+        }
+        let shell = match self.state.layout() {
+            Layout::Quadra => self.quadra_shell(),
+            Layout::Bootstrapper => self.bootstrapper_shell(),
+            Layout::Modern => self.modern_shell(),
+        };
+        self.content.append(&shell);
+    }
+
+    fn quadra_shell(&self) -> gtk::Widget {
+        let toolbar = ToolbarView::new();
+        toolbar.set_vexpand(true);
+        toolbar.add_top_bar(&bar(&self.pages));
+        toolbar.add_top_bar(&update_banner(&self.state));
+        toolbar.set_content(Some(&self.pages));
+        self.with_backdrop(&toolbar)
+    }
+
+    fn bootstrapper_shell(&self) -> gtk::Widget {
+        let header = HeaderBar::new();
+        header.add_css_class("app-header");
+        header.set_title_widget(Some(&WindowTitle::new("Quadra", "Bootstrapper")));
+
+        let toolbar = ToolbarView::new();
+        toolbar.set_vexpand(true);
+        toolbar.add_top_bar(&header);
+        toolbar.add_top_bar(&update_banner(&self.state));
+        toolbar.set_content(Some(&self.pages));
+
+        let switcher = ViewSwitcherBar::builder()
+            .stack(&self.pages)
+            .reveal(true)
+            .build();
+        toolbar.add_bottom_bar(&switcher);
+        self.with_backdrop(&toolbar)
+    }
+
+    fn modern_shell(&self) -> gtk::Widget {
+        let sidebar = ViewSwitcherSidebar::builder()
+            .stack(&self.pages)
+            .width_request(220)
+            .build();
+
+        let header = HeaderBar::new();
+        header.set_title_widget(Some(&WindowTitle::new("Quadra", "Modern")));
+
+        let toolbar = ToolbarView::new();
+        toolbar.set_hexpand(true);
+        toolbar.set_vexpand(true);
+        toolbar.add_top_bar(&header);
+        toolbar.add_top_bar(&update_banner(&self.state));
+        toolbar.set_content(Some(&self.pages));
+
+        let columns = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        columns.append(&sidebar);
+        columns.append(&gtk::Separator::new(gtk::Orientation::Vertical));
+        columns.append(&toolbar);
+        self.with_backdrop(&columns)
+    }
+
+    fn with_backdrop(&self, content: &impl IsA<gtk::Widget>) -> gtk::Widget {
+        let backdrop = gtk::Overlay::builder()
+            .child(&grid_backdrop(&self.state))
+            .build();
+        backdrop.add_overlay(&animated_background(&self.state));
+        backdrop.add_overlay(&line_field_backdrop(&self.state));
+        backdrop.add_overlay(content);
+        backdrop.set_measure_overlay(content, true);
+        backdrop.upcast()
     }
 
     pub fn activate(&self) {
@@ -269,24 +365,14 @@ fn pages(state: &AppState) -> ViewStack {
     pages
 }
 
-fn window(app: &Application, state: &AppState, pages: &ViewStack) -> ApplicationWindow {
-    let toolbar_view = ToolbarView::new();
-    toolbar_view.add_top_bar(&bar(pages));
-    toolbar_view.add_top_bar(&update_banner(state));
-    toolbar_view.set_content(Some(pages));
-
-    let backdrop = gtk::Overlay::builder().child(&grid_backdrop(state)).build();
-    backdrop.add_overlay(&line_field_backdrop(state));
-    backdrop.add_overlay(&toolbar_view);
-    backdrop.set_measure_overlay(&toolbar_view, true);
-
+fn window(app: &Application, state: &AppState, content: &gtk::Box) -> ApplicationWindow {
     let window = ApplicationWindow::builder()
         .application(app)
         .title("Quadra")
         .default_width(800)
         .default_height(600)
         .hide_on_close(true)
-        .content(&backdrop)
+        .content(content)
         .build();
 
     state.connect_error_message_notify(glib::clone!(

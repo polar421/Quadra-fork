@@ -1,19 +1,28 @@
+mod background;
 mod choice;
 mod client;
 mod environment_variables;
 mod fast_flags;
+mod graphics;
 mod launch_mode;
+mod layout;
 mod mods;
 mod regions;
 mod roblox_settings;
 mod rosemary_options;
 mod server_history;
 
+pub use background::{
+    BACKGROUND_INTENSITY_RANGE, BACKGROUND_SPEED_RANGE, BackgroundEffect, BackgroundPreset,
+    DEFAULT_BACKGROUND_PRIMARY, DEFAULT_BACKGROUND_SECONDARY,
+};
 pub use choice::Choice;
 pub use client::Client;
 pub use environment_variables::{EnvironmentVariable, EnvironmentVariables};
 pub use fast_flags::{FastFlagValue, FastFlags};
+pub use graphics::{Availability, GraphicsBackend, GraphicsCapabilities, GraphicsReport};
 pub use launch_mode::LaunchMode;
+pub use layout::Layout;
 pub use mods::{CursorStyle, DeathSound};
 pub use regions::{Region, Regions, country_and_city_of};
 pub use roblox_settings::{RobloxSetting, RobloxSettings, SettingKind, SettingValue};
@@ -41,7 +50,7 @@ pub const QUADRA_PREFIX: &str = "Quadra";
 pub const ROSEMARY_DEFAULT_PREFIX: &str = "Rosemary default";
 
 const SAVE_DELAY_AFTER_LAST_CHANGE: Duration = Duration::from_millis(500);
-const SAVED_PROPERTIES: [&str; 43] = [
+const SAVED_PROPERTIES: &[&str] = &[
     "launch-mode",
     "run-in-background",
     "discord-rich-presence",
@@ -85,6 +94,14 @@ const SAVED_PROPERTIES: [&str; 43] = [
     "web-window",
     "theme",
     "advanced-settings-visible",
+    "layout",
+    "background-effect",
+    "background-primary",
+    "background-secondary",
+    "background-intensity",
+    "background-speed",
+    "background-reduced-motion",
+    "vr-auto",
 ];
 const PROPERTIES_THAT_DECIDE_CAN_PLAY: [&str; 4] = [
     "roblox-installed",
@@ -116,7 +133,16 @@ impl Choice for Runtime {
 #[serde(rename_all = "lowercase")]
 pub enum Theme {
     #[default]
+    #[serde(alias = "system", alias = "paper")]
     Adwaita,
+    #[serde(
+        alias = "grid-dark",
+        alias = "grid-light",
+        alias = "aurora",
+        alias = "ember",
+        alias = "phosphor",
+        alias = "prism"
+    )]
     Grid,
     Monochrome,
 }
@@ -171,6 +197,7 @@ struct SavedSettings {
     vr_mirror: bool,
     vr_render_scale: u32,
     vr_zink: bool,
+    vr_auto: bool,
     death_sound: DeathSound,
     #[serde(skip_serializing_if = "String::is_empty")]
     custom_death_sound: String,
@@ -192,6 +219,17 @@ struct SavedSettings {
     web_window: bool,
     theme: Theme,
     advanced_settings_visible: bool,
+    layout: Layout,
+    background_effect: BackgroundEffect,
+    background_primary: String,
+    background_secondary: String,
+    background_intensity: u32,
+    background_speed: u32,
+    background_reduced_motion: bool,
+    // Keep settings owned by another frontend (notably the Iced branch) when
+    // this GTK build rewrites the shared config file.
+    #[serde(flatten)]
+    extra: toml::Table,
 }
 
 impl Default for SavedSettings {
@@ -224,6 +262,7 @@ impl Default for SavedSettings {
             vr_mirror: true,
             vr_render_scale: DEFAULT_VR_RENDER_SCALE,
             vr_zink: false,
+            vr_auto: true,
             death_sound: DeathSound::default(),
             custom_death_sound: String::new(),
             old_character_sounds: false,
@@ -242,6 +281,14 @@ impl Default for SavedSettings {
             web_window: false,
             theme: Theme::default(),
             advanced_settings_visible: false,
+            layout: Layout::default(),
+            background_effect: BackgroundEffect::default(),
+            background_primary: DEFAULT_BACKGROUND_PRIMARY.to_owned(),
+            background_secondary: DEFAULT_BACKGROUND_SECONDARY.to_owned(),
+            background_intensity: 60,
+            background_speed: 100,
+            background_reduced_motion: false,
+            extra: toml::Table::new(),
         }
     }
 }
@@ -322,6 +369,7 @@ mod imp {
             vr_mirror: bool,
             vr_render_scale: u32,
             vr_zink: bool,
+            vr_auto: bool,
             death_sound: DeathSound = DeathSound::default(),
             custom_death_sound: String,
             old_character_sounds: bool,
@@ -359,6 +407,15 @@ mod imp {
             studio_installed: bool,
             rosemary_installed: bool,
             theme: Theme = Theme::default(),
+            layout: Layout = Layout::default(),
+            background_effect: BackgroundEffect = BackgroundEffect::default(),
+            background_primary: String,
+            background_secondary: String,
+            background_intensity: u32,
+            background_speed: u32,
+            background_reduced_motion: bool,
+            graphics_capabilities: GraphicsCapabilities,
+            graphics_report: GraphicsReport,
         }
         read_only {
             can_play: bool,
@@ -367,6 +424,7 @@ mod imp {
         internal {
             pending_save: RefCell<Option<glib::SourceId>>,
             log: RefCell<String>,
+            loaded_extra: RefCell<toml::Table>,
         }
     }
 
@@ -442,6 +500,7 @@ impl AppState {
                     .clamp(*VR_RENDER_SCALE_RANGE.start(), *VR_RENDER_SCALE_RANGE.end()),
             )
             .property("vr-zink", settings.vr_zink)
+            .property("vr-auto", settings.vr_auto)
             .property("death-sound", settings.death_sound)
             .property("custom-death-sound", settings.custom_death_sound)
             .property("old-character-sounds", settings.old_character_sounds)
@@ -467,11 +526,33 @@ impl AppState {
             )
             .property("first-launch", !file_existed && !settings.opened_before)
             .property("theme", settings.theme)
+            .property("layout", settings.layout)
+            .property("background-effect", settings.background_effect)
+            .property("background-primary", settings.background_primary)
+            .property("background-secondary", settings.background_secondary)
+            .property(
+                "background-intensity",
+                settings.background_intensity.clamp(
+                    *BACKGROUND_INTENSITY_RANGE.start(),
+                    *BACKGROUND_INTENSITY_RANGE.end(),
+                ),
+            )
+            .property(
+                "background-speed",
+                settings.background_speed.clamp(
+                    *BACKGROUND_SPEED_RANGE.start(),
+                    *BACKGROUND_SPEED_RANGE.end(),
+                ),
+            )
+            .property(
+                "background-reduced-motion",
+                settings.background_reduced_motion,
+            )
             .build();
+        state.imp().loaded_extra.replace(settings.extra);
 
         state.connect_properties_notify(&SAVED_PROPERTIES, Self::schedule_save);
         state.follow_properties(&PROPERTIES_THAT_DECIDE_CAN_PLAY, Self::update_can_play);
-        state.follow_properties(&["vr"], Self::use_opengl_while_in_vr);
 
         if state.first_launch() || save_repaired_settings {
             state.schedule_save();
@@ -503,6 +584,17 @@ impl AppState {
     pub fn follow_properties(&self, properties: &[&str], handler: impl Fn(&Self) + 'static) {
         handler(self);
         self.connect_properties_notify(properties, handler);
+    }
+
+    /// Applies one of the curated background starting points. The individual
+    /// controls remain editable afterwards.
+    pub fn apply_background_preset(&self, preset: BackgroundPreset) {
+        let (effect, primary, secondary, intensity, speed) = preset.settings();
+        self.set_background_effect(effect);
+        self.set_background_primary(primary.to_owned());
+        self.set_background_secondary(secondary.to_owned());
+        self.set_background_intensity(intensity);
+        self.set_background_speed(speed);
     }
 
     pub fn report_error(&self, message: &str) {
@@ -588,12 +680,6 @@ impl AppState {
         }
     }
 
-    fn use_opengl_while_in_vr(&self) {
-        if self.vr() && self.renderer() != Renderer::OpenGl {
-            self.set_renderer(Renderer::OpenGl);
-        }
-    }
-
     fn update_can_play(&self) {
         let runner_will_be_installed_on_play = self.runner() == QUADRA_RUNNER;
         let runner_is_ready = self.rosemary_installed() || runner_will_be_installed_on_play;
@@ -654,6 +740,7 @@ impl AppState {
             vr_mirror: self.vr_mirror(),
             vr_render_scale: self.vr_render_scale(),
             vr_zink: self.vr_zink(),
+            vr_auto: self.vr_auto(),
             death_sound: self.death_sound(),
             custom_death_sound: self.custom_death_sound(),
             old_character_sounds: self.old_character_sounds(),
@@ -672,6 +759,14 @@ impl AppState {
             web_window: self.web_window(),
             theme: self.theme(),
             advanced_settings_visible: self.advanced_settings_visible(),
+            layout: self.layout(),
+            background_effect: self.background_effect(),
+            background_primary: self.background_primary(),
+            background_secondary: self.background_secondary(),
+            background_intensity: self.background_intensity(),
+            background_speed: self.background_speed(),
+            background_reduced_motion: self.background_reduced_motion(),
+            extra: self.imp().loaded_extra.borrow().clone(),
         };
 
         if let Err(error) = write_saved_settings(&settings) {
@@ -839,11 +934,57 @@ mod tests {
         assert_eq!(settings.prefix, QUADRA_PREFIX);
         assert!(!settings.discord_rich_presence);
         assert!(settings.vr_mirror);
+        assert!(settings.vr_auto);
         assert!(settings.show_menu_bar);
         assert_eq!(settings.vr_render_scale, DEFAULT_VR_RENDER_SCALE);
         assert!(settings.custom_mods);
         assert!(settings.show_playtime);
         assert!(settings.ctrl_for_edit_shortcuts);
+        assert_eq!(settings.layout, Layout::Quadra);
+        assert_eq!(settings.background_effect, BackgroundEffect::None);
+        assert_eq!(settings.background_primary, DEFAULT_BACKGROUND_PRIMARY);
+        assert_eq!(settings.background_speed, 100);
+    }
+
+    #[test]
+    fn layouts_and_backgrounds_round_trip_through_settings() {
+        let (settings, problem) = parse_settings(
+            "layout = \"modern\"\nbackground_effect = \"horizon\"\n\
+             background_primary = \"#ff2bd6\"\nbackground_speed = 120\n\
+             background_reduced_motion = true\nvr_auto = false\n",
+        );
+        assert!(problem.is_none());
+        assert_eq!(settings.layout, Layout::Modern);
+        assert_eq!(settings.background_effect, BackgroundEffect::Horizon);
+        assert_eq!(settings.background_primary, "#ff2bd6");
+        assert_eq!(settings.background_speed, 120);
+        assert!(settings.background_reduced_motion);
+        assert!(!settings.vr_auto);
+    }
+
+    #[test]
+    fn legacy_iced_themes_and_unknown_fields_survive_a_gtk_load() {
+        let (settings, problem) = parse_settings(
+            "theme = \"aurora\"\nbackground_animation = \"warp\"\nlayout = \"quadra\"\n",
+        );
+        assert!(problem.is_none());
+        assert_eq!(settings.theme, Theme::Grid);
+        assert_eq!(
+            settings.extra.get("background_animation"),
+            Some(&toml::Value::String("warp".to_owned()))
+        );
+        let written = toml::to_string_pretty(&settings).unwrap();
+        assert!(written.contains("background_animation = \"warp\""));
+    }
+
+    #[test]
+    fn an_invalid_layout_falls_back_to_quadra_without_resetting_the_theme() {
+        let (settings, problem) = parse_settings("layout = \"diagonal\"\ntheme = \"grid\"\n");
+        assert!(settings.layout == Layout::Quadra);
+        assert_eq!(settings.theme, Theme::Grid);
+        assert!(
+            matches!(problem, Some(SettingsProblem::InvalidValues(names)) if names == ["layout"])
+        );
     }
 
     #[test]

@@ -1,3 +1,4 @@
+use super::graphics;
 use super::launch_request::StudioTarget;
 use super::runners::Runner;
 use super::vr::{self, VrSession};
@@ -6,8 +7,8 @@ use super::{
     cpu_limit, fast_flags, live_log, mods, paths, prefix, release_channel, roblox, telemetry,
 };
 use crate::state::{
-    AppState, Client, CommandKey, PresentationMode, Renderer, SwapInterval, TitleBar,
-    USE_MONITOR_REFRESH_RATE,
+    AppState, Client, CommandKey, GraphicsBackend, GraphicsReport, PresentationMode, SwapInterval,
+    TitleBar, USE_MONITOR_REFRESH_RATE,
 };
 use crate::utils::{find_in_path, is_executable_file};
 use anyhow::Context;
@@ -29,7 +30,6 @@ use std::time::{Duration, Instant};
 const LOG_FILE: &str = "roblox.log";
 const FORCE_STOP_DELAY: Duration = Duration::from_secs(10);
 const PROTOCOL_STRING_ARGUMENT: &str = "-protocolString";
-const VULKAN_DRIVERS_VARIABLE: &str = "VK_DRIVER_FILES";
 const GIO_MODULES_VARIABLE: &str = "GIO_EXTRA_MODULES";
 
 struct RunningRoblox {
@@ -47,11 +47,21 @@ pub fn start_roblox(
     runner: &Runner,
     launch_uri: Option<&str>,
     vr: Option<&Result<VrSession, String>>,
+    report: &GraphicsReport,
 ) -> anyhow::Result<()> {
+    anyhow::ensure!(
+        report.backend.is_some(),
+        "No usable graphics backend was selected."
+    );
     let vr_session = vr.and_then(|vr| vr.as_ref().ok());
-    let fast_flags = match vr_session {
-        Some(_) => vr::with_opengl_renderer(state.fast_flags()),
-        None => state.fast_flags(),
+    let needs_opengl = matches!(
+        report.backend,
+        Some(GraphicsBackend::OpenGl | GraphicsBackend::Zink)
+    );
+    let fast_flags = if needs_opengl {
+        vr::with_opengl_renderer(state.fast_flags())
+    } else {
+        state.fast_flags()
     };
     fast_flags::write_client_settings(&fast_flags)?;
     if let Some(prefix_directory) = prefix::directory_for(&state.prefix()) {
@@ -63,18 +73,25 @@ pub fn start_roblox(
     if let Some(launch_uri) = launch_uri {
         command.args([PROTOCOL_STRING_ARGUMENT, launch_uri]);
     }
-    command.envs(rosemary_environment(state, vr_session));
+    apply_environment(
+        &mut command,
+        rosemary_environment(state, report, vr_session),
+    );
     let web_window = state
         .web_window()
         .then(|| WebWindow::for_prefix(prefix::directory_for(&state.prefix()).as_deref()))
         .flatten();
 
+    let mut log_lines = graphics::log_lines(report);
+    if let Some(vr) = vr {
+        log_lines.push(vr_log_line(vr));
+    }
     run(
         state,
         Client::Player,
         runner,
         command,
-        vr.map(vr_log_line),
+        Some(log_lines.join("\n")),
         web_window,
     )
 }
@@ -83,14 +100,37 @@ pub fn start_studio(
     state: &AppState,
     runner: &Runner,
     target: &StudioTarget,
+    report: &GraphicsReport,
 ) -> anyhow::Result<()> {
+    anyhow::ensure!(
+        report.backend.is_some(),
+        "No usable graphics backend was selected."
+    );
+    let needs_opengl = matches!(
+        report.backend,
+        Some(GraphicsBackend::OpenGl | GraphicsBackend::Zink)
+    );
+    let fast_flags = if needs_opengl {
+        vr::with_opengl_renderer(state.fast_flags())
+    } else {
+        state.fast_flags()
+    };
+    fast_flags::write_client_settings(&fast_flags)?;
+
     let mut command = rosemary_command(state, &runner.executable)?;
     command
         .arg(roblox::app_path(Client::Studio))
-        .args(studio_arguments(state, target))
-        .envs(rosemary_environment(state, None));
+        .args(studio_arguments(state, target));
+    apply_environment(&mut command, rosemary_environment(state, report, None));
 
-    run(state, Client::Studio, runner, command, None, None)
+    run(
+        state,
+        Client::Studio,
+        runner,
+        command,
+        Some(graphics::log_lines(report).join("\n")),
+        None,
+    )
 }
 
 fn run(
@@ -335,7 +375,25 @@ fn video_memory_value(megabytes: u32) -> Option<String> {
     (megabytes > 0).then(|| megabytes.to_string())
 }
 
-fn rosemary_environment(state: &AppState, vr_session: Option<&VrSession>) -> Vec<(String, String)> {
+struct CommandEnvironment {
+    values: Vec<(String, String)>,
+    removals: Vec<String>,
+}
+
+fn apply_environment(command: &mut Command, environment: CommandEnvironment) {
+    for name in environment.removals {
+        command.env_remove(name);
+    }
+    for (name, value) in environment.values {
+        command.env(name, value);
+    }
+}
+
+fn rosemary_environment(
+    state: &AppState,
+    report: &GraphicsReport,
+    vr_session: Option<&VrSession>,
+) -> CommandEnvironment {
     let mut environment: Vec<(&str, String)> = Vec::new();
 
     if let Some(prefix_directory) = prefix::directory_for(&state.prefix()) {
@@ -343,16 +401,21 @@ fn rosemary_environment(state: &AppState, vr_session: Option<&VrSession>) -> Vec
         environment.push(("ROSEMARY_PREFIX_SETUP", "download".to_owned()));
     }
 
-    if state.renderer() == Renderer::OpenGl {
-        environment.push((VULKAN_DRIVERS_VARIABLE, "/dev/null".to_owned()));
-        if let Some(swap_interval) = swap_interval_value(state.opengl_swap_interval()) {
-            environment.push(("ROSEMARY_SWAP_INTERVAL", swap_interval.to_owned()));
+    match report.backend {
+        Some(GraphicsBackend::OpenGl | GraphicsBackend::Zink) => {
+            if let Some(swap_interval) = swap_interval_value(state.opengl_swap_interval()) {
+                environment.push(("ROSEMARY_SWAP_INTERVAL", swap_interval.to_owned()));
+            }
         }
-    } else if let Some(presentation_mode) = presentation_mode_value(state.presentation_mode()) {
-        environment.push((
-            "ROSEMARY_METAL_PRESENTATION_MODE",
-            presentation_mode.to_owned(),
-        ));
+        Some(GraphicsBackend::Vulkan) => {
+            if let Some(presentation_mode) = presentation_mode_value(state.presentation_mode()) {
+                environment.push((
+                    "ROSEMARY_METAL_PRESENTATION_MODE",
+                    presentation_mode.to_owned(),
+                ));
+            }
+        }
+        None => {}
     }
 
     if let Some(megabytes) = video_memory_value(state.video_memory_mb()) {
@@ -402,14 +465,30 @@ fn rosemary_environment(state: &AppState, vr_session: Option<&VrSession>) -> Vec
             .map(|variable| (variable.name.clone(), variable.value.clone())),
     );
 
-    if let Some(vr_session) = vr_session {
-        if vr_session.needs_vulkan() {
-            environment.retain(|(name, _)| name != VULKAN_DRIVERS_VARIABLE);
+    // The graphics policy owns the Mesa/Vulkan variables. Remove inherited and
+    // user-provided copies first so a previous Zink or OpenGL choice can't leak
+    // into this launch.
+    let vr_needs_vulkan = vr_session.is_some_and(VrSession::needs_vulkan);
+    let graphics = graphics::environment(report, vr_needs_vulkan);
+    let graphics_names: Vec<&str> = graphics.iter().map(|(name, _)| name.as_str()).collect();
+    environment.retain(|(name, _)| !graphics_names.contains(&name.as_str()));
+
+    let mut removals = Vec::new();
+    for (name, value) in graphics {
+        match value {
+            Some(value) => environment.push((name, value)),
+            None => removals.push(name),
         }
+    }
+
+    if let Some(vr_session) = vr_session {
         environment.extend(vr_session.environment());
     }
 
-    environment
+    CommandEnvironment {
+        values: environment,
+        removals,
+    }
 }
 
 fn studio_arguments(state: &AppState, target: &StudioTarget) -> Vec<OsString> {

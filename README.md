@@ -16,6 +16,25 @@
   A bootstrapper for the macOS Roblox Player & Studio client, running on Linux through <a href="https://github.com/microlift/rosemary">Rosemary</a>.
 </p>
 
+## GTK frontend (this branch)
+
+This branch is the native GTK 4 / libadwaita frontend. It does not embed Iced,
+wgpu or a WebView in the application window. It adds:
+
+- three persisted layouts (`Quadra`, `Bootstrapper`, `Modern`) with Settings →
+  Appearance → Layout;
+- seven GTK-drawn animated backgrounds with previews, presets, colour,
+  intensity, speed and reduced-motion controls;
+- automatic graphics selection: native Vulkan on desktop, OpenGL via Zink only
+  for a real OpenXR headset session, and native OpenGL as the fallback;
+- a cleaned-up settings navigation with VR as the final entry.
+
+Architecture and verification details are in
+[GTK_IMPLEMENTATION.md](GTK_IMPLEMENTATION.md),
+[LAYOUT_SYSTEM.md](LAYOUT_SYSTEM.md),
+[AUTOMATIC_GRAPHICS_SELECTION.md](AUTOMATIC_GRAPHICS_SELECTION.md), and
+[BACKGROUND_EFFECTS_ARCHITECTURE.md](BACKGROUND_EFFECTS_ARCHITECTURE.md).
+
 ## Install
 
 <a href='https://flathub.org/apps/org.quadrahq.Quadra'>
@@ -59,7 +78,13 @@ git clone https://github.com/QuadraHQ/quadra && cd quadra
 **Build directly from source:**
 
 ```
-cargo build
+cargo build --release --locked
+```
+
+**Run the GTK test suite:**
+
+```
+cargo test --workspace --locked
 ```
 
 **Build Flatpak:**

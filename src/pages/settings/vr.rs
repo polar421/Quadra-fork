@@ -16,20 +16,33 @@ pub fn vr_section(state: &AppState) -> gtk::Box {
     let mirror_row = switch_row(state, "vr-mirror", "Show the game in its window too");
     mirror_row.set_subtitle("Mirrors what the headset shows into Roblox's window");
 
+    let auto_row = switch_row(state, "vr-auto", "Automatic VR setup");
+    auto_row.set_subtitle(
+        "Uses OpenGL via Zink for a real VR session when it is usable, otherwise native OpenGL. \
+         A connected headset alone does not change desktop rendering.",
+    );
+
     let zink_row = switch_row(state, "vr-zink", "OpenGL on Vulkan (zink)");
     zink_row.set_subtitle("Runs Roblox's OpenGL renderer on Mesa's Vulkan driver");
+    state
+        .bind_property("vr-auto", &zink_row, "sensitive")
+        .transform_to(|_, automatic: bool| Some(!automatic))
+        .sync_create()
+        .build();
 
     let group = adw::PreferencesGroup::builder()
         .title("VR")
         .description(
             "Plays Roblox on a headset through this computer's OpenXR runtime, \
-             like SteamVR, WiVRn or Monado. VR uses Roblox's OpenGL renderer.",
+             like SteamVR, WiVRn or Monado. VR always uses an OpenGL renderer; \
+             Automatic VR setup chooses Zink only for a confirmed headset session.",
         )
         .build();
     group.add(&vr_row);
     for row in [
         mirror_row.upcast::<gtk::Widget>(),
         render_scale_row(state).upcast(),
+        auto_row.upcast(),
         zink_row.upcast(),
     ] {
         state

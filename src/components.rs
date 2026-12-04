@@ -1,3 +1,4 @@
+pub mod animated_background;
 pub mod close_roblox_dialog;
 pub mod command_dialog;
 pub mod error_dialog;

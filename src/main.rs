@@ -16,6 +16,9 @@ use std::rc::Rc;
 const APP_ID: &str = "org.quadrahq.Quadra";
 
 fn main() -> glib::ExitCode {
+    if backend::probe_requested() {
+        return backend::run_probe();
+    }
     if let Some(exit_code) = command_line::run_report_if_requested() {
         return exit_code;
     }
