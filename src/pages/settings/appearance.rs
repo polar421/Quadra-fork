@@ -117,6 +117,16 @@ fn background_group(state: &AppState) -> adw::PreferencesGroup {
     reduced_motion_row.set_subtitle(
         "Draws a still frame instead of animating. The system's animation setting is respected too.",
     );
+    let pause_while_playing_row = switch_row(
+        state,
+        "background-pause-while-playing",
+        "Pause while Roblox runs",
+    );
+    pause_while_playing_row.set_subtitle(
+        "Keeps the animation from competing with the game. The last frame stays visible and \
+         animating resumes when Roblox exits.",
+    );
+
     let previews = gtk::FlowBox::builder()
         .selection_mode(gtk::SelectionMode::None)
         .column_spacing(10)
@@ -149,6 +159,7 @@ fn background_group(state: &AppState) -> adw::PreferencesGroup {
     group.add(&intensity_row);
     group.add(&speed_row);
     group.add(&reduced_motion_row);
+    group.add(&pause_while_playing_row);
 
     let previews_row = adw::ActionRow::builder()
         .title("Effect previews")

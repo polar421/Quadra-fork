@@ -566,6 +566,8 @@ pub fn animated_background(state: &AppState) -> gtk::Picture {
             "background-intensity",
             "background-speed",
             "background-reduced-motion",
+            "background-pause-while-playing",
+            "running",
         ],
         glib::clone!(
             #[weak]
@@ -595,6 +597,15 @@ pub fn animated_background(state: &AppState) -> gtk::Picture {
     picture
 }
 
+fn should_animate(
+    mapped: bool,
+    reduced_motion: bool,
+    playing: bool,
+    pause_while_playing: bool,
+) -> bool {
+    mapped && !reduced_motion && !(playing && pause_while_playing)
+}
+
 fn stop_timer(timer: &Rc<RefCell<Option<glib::SourceId>>>) {
     if let Some(source) = timer.take() {
         source.remove();
@@ -617,7 +628,13 @@ fn restart_background(
 
     let settings = EffectSettings::from_state(state);
     let reduced_motion = state.background_reduced_motion() || !animations_enabled();
-    if reduced_motion || !picture.is_mapped() {
+    let animate = should_animate(
+        picture.is_mapped(),
+        reduced_motion,
+        state.running(),
+        state.background_pause_while_playing(),
+    );
+    if !animate {
         picture.set_paintable(Some(&render_texture(
             effect,
             FRAME_WIDTH,
@@ -763,6 +780,15 @@ mod tests {
                 render_frame(*effect, 32, 18, 1.4, settings())
             );
         }
+    }
+
+    #[test]
+    fn the_backdrop_animation_pauses_only_while_playing_when_asked() {
+        assert!(should_animate(true, false, false, true));
+        assert!(!should_animate(true, false, true, true));
+        assert!(should_animate(true, false, true, false));
+        assert!(!should_animate(false, false, false, true));
+        assert!(!should_animate(true, true, false, true));
     }
 
     #[test]

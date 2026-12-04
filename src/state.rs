@@ -226,6 +226,7 @@ struct SavedSettings {
     background_intensity: u32,
     background_speed: u32,
     background_reduced_motion: bool,
+    background_pause_while_playing: bool,
     // Keep settings owned by another frontend (notably the Iced branch) when
     // this GTK build rewrites the shared config file.
     #[serde(flatten)]
@@ -288,6 +289,7 @@ impl Default for SavedSettings {
             background_intensity: 60,
             background_speed: 100,
             background_reduced_motion: false,
+            background_pause_while_playing: true,
             extra: toml::Table::new(),
         }
     }
@@ -414,6 +416,7 @@ mod imp {
             background_intensity: u32,
             background_speed: u32,
             background_reduced_motion: bool,
+            background_pause_while_playing: bool,
             graphics_capabilities: GraphicsCapabilities,
             graphics_report: GraphicsReport,
         }
@@ -547,6 +550,10 @@ impl AppState {
             .property(
                 "background-reduced-motion",
                 settings.background_reduced_motion,
+            )
+            .property(
+                "background-pause-while-playing",
+                settings.background_pause_while_playing,
             )
             .build();
         state.imp().loaded_extra.replace(settings.extra);
@@ -766,6 +773,7 @@ impl AppState {
             background_intensity: self.background_intensity(),
             background_speed: self.background_speed(),
             background_reduced_motion: self.background_reduced_motion(),
+            background_pause_while_playing: self.background_pause_while_playing(),
             extra: self.imp().loaded_extra.borrow().clone(),
         };
 
@@ -924,6 +932,15 @@ mod tests {
         assert_eq!(settings.runner, "Butter");
         assert!(settings.mangohud);
         assert_eq!(settings.renderer, Some(Renderer::OpenGl));
+    }
+
+    #[test]
+    fn the_backdrop_pauses_while_playing_by_default() {
+        let (settings, _) = parse_settings("mangohud = true\n");
+        assert!(settings.background_pause_while_playing);
+
+        let (settings, _) = parse_settings("background_pause_while_playing = false\n");
+        assert!(!settings.background_pause_while_playing);
     }
 
     #[test]
