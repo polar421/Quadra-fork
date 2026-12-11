@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Quadra Overlay
+Comment=Roblox servers, games, badges, notes and settings over the game
+Exec=quadra-overlay
+Icon=org.quadrahq.QuadraOverlay
+Categories=Game;
+Terminal=false
+StartupNotify=false
+StartupWMClass=org.quadrahq.QuadraOverlay
+X-AppImage-Name=Quadra-Overlay
