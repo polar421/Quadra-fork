@@ -14,9 +14,6 @@ pub const DEV_BUS_NAME: &str = "org.quadrahq.QuadraOverlay.Dev";
 pub const OBJECT_PATH: &str = "/org/quadrahq/QuadraOverlay";
 pub const INTERFACE: &str = "org.quadrahq.QuadraOverlay";
 pub const APP_ID: &str = "org.quadrahq.QuadraOverlay";
-pub const NOTIFICATIONS_ID: &str = "org.quadrahq.QuadraOverlay.notifications";
-pub const NOTIFICATIONS_TITLE: &str = "Quadra Overlay · Notifications";
-pub const PANEL_TITLE_PREFIX: &str = "Quadra Overlay · ";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
@@ -25,14 +22,6 @@ pub enum Command {
     Hide,
     Reload,
     SetPassive(bool),
-    /// A state report sent by the KWin script after it applied or inspected a
-    /// panel window. This is not a client command.
-    PanelWindowState {
-        panel: String,
-        keep_above: bool,
-        minimized: bool,
-        geometry: String,
-    },
 }
 
 static COMMANDS: OnceLock<Receiver<Command>> = OnceLock::new();
@@ -65,15 +54,6 @@ impl Service {
 
     fn ping(&self) -> String {
         "pong".to_owned()
-    }
-
-    fn panel_window_state(&self, panel: &str, keep_above: &str, minimized: &str, geometry: &str) {
-        let _ = self.sender.try_send(Command::PanelWindowState {
-            panel: panel.to_owned(),
-            keep_above: keep_above == "true",
-            minimized: minimized == "true",
-            geometry: geometry.to_owned(),
-        });
     }
 }
 
@@ -254,8 +234,6 @@ fn show_script(display: &str) -> String {
     format!(
         r#"const DISPLAY = "{display}";
 const APP_ID = "{APP_ID}";
-const PANEL_PREFIX = APP_ID + ".";
-const NOTIFICATION_ID = APP_ID + ".notifications";
 
 {TARGET_SCREEN}
 
@@ -273,193 +251,9 @@ for (let index = 0; index < windows.length; index++) {{
         workspace.activeWindow = client;
     }}
 }}
-// A full-screen main window must not cover the independent pinned panels.
-// raiseWindow works inside the keep-above stacking layer on KWin 6.
-for (let index = 0; index < windows.length; index++) {{
-    const resource = String(windows[index].resourceClass);
-    if (resource.indexOf(PANEL_PREFIX) === 0 || resource === NOTIFICATION_ID) {{
-        workspace.raiseWindow(windows[index]);
-    }}
-}}
 "#,
         display = js_string(display),
         APP_ID = APP_ID,
-    )
-}
-
-/// Applies a panel's pinned state to its own native window. KWin is the only
-/// component that can make a Wayland toplevel stay above other applications,
-/// so this is intentionally a one-shot script rather than `window::set_level`.
-pub fn place_panel(
-    panel: &str,
-    display: &str,
-    x: f32,
-    y: f32,
-    width: f32,
-    height: f32,
-) -> Result<(), String> {
-    run_one_shot_script(
-        &panel_script(panel, display, x, y, width, height),
-        "quadra-panel",
-    )
-}
-
-pub fn place_notifications(
-    display: &str,
-    x: f32,
-    y: f32,
-    width: f32,
-    height: f32,
-) -> Result<(), String> {
-    run_one_shot_script(
-        &notification_script(display, x, y, width, height),
-        "quadra-notifications",
-    )
-}
-
-fn run_one_shot_script(source: &str, prefix: &str) -> Result<(), String> {
-    let connection = zbus::blocking::Connection::session().map_err(|error| error.to_string())?;
-    static SEQUENCE: AtomicU64 = AtomicU64::new(0);
-    let sequence = SEQUENCE.fetch_add(1, Ordering::Relaxed);
-    let path = std::env::temp_dir().join(format!("{prefix}-{}-{sequence}.js", process::id()));
-    fs::write(&path, source).map_err(|error| error.to_string())?;
-    let name = format!("{prefix}-{}-{sequence}", process::id());
-    let scripting = zbus::blocking::Proxy::new(
-        &connection,
-        "org.kde.KWin",
-        "/Scripting",
-        "org.kde.kwin.Scripting",
-    )
-    .map_err(|error| error.to_string())?;
-    let (id,) = scripting
-        .call::<_, _, (i32,)>(
-            "loadScript",
-            &(path.to_string_lossy().as_ref(), name.as_str()),
-        )
-        .map_err(|error| format!("KWin would not load the window script: {error}"))?;
-    let object_path = format!("/Scripting/Script{id}");
-    let script = zbus::blocking::Proxy::new(
-        &connection,
-        "org.kde.KWin",
-        object_path.as_str(),
-        "org.kde.kwin.Script",
-    )
-    .map_err(|error| error.to_string())?;
-    let result = script
-        .call::<_, _, ()>("run", &())
-        .map_err(|error| format!("KWin would not run the window script: {error}"));
-    thread::sleep(Duration::from_millis(120));
-    let _ = scripting.call::<_, _, ()>("unloadScript", &(name.as_str(),));
-    let _ = fs::remove_file(path);
-    result
-}
-
-fn panel_script(panel: &str, display: &str, x: f32, y: f32, width: f32, height: f32) -> String {
-    let panel = js_string(panel);
-    let display = js_string(display);
-    format!(
-        r#"const APP_ID = "{APP_ID}";
-const PANEL = "{panel}";
-const DISPLAY = "{display}";
-const TARGET = {{ x: {x:.3}, y: {y:.3}, width: {width:.3}, height: {height:.3} }};
-
-{TARGET_SCREEN}
-
-function report(client, geometry) {{
-    callDBus(
-        "org.quadrahq.QuadraOverlay",
-        "/org/quadrahq/QuadraOverlay",
-        "org.quadrahq.QuadraOverlay",
-        "PanelWindowState",
-        PANEL,
-        client ? String(client.keepAbove) : "false",
-        client ? String(client.minimized) : "false",
-        geometry
-    );
-}}
-
-const screen = targetScreen();
-const screenGeometry = screen && screen.geometry ? screen.geometry : {{ x: 0, y: 0 }};
-const windows = workspace.windowList();
-let found = false;
-for (let index = 0; index < windows.length; index++) {{
-    const client = windows[index];
-    if (String(client.resourceClass) !== APP_ID + "." + PANEL) {{
-        continue;
-    }}
-    found = true;
-    if (screen && (!client.output || client.output.name !== screen.name)) {{
-        workspace.sendClientToScreen(client, screen);
-    }}
-    client.frameGeometry = {{
-        x: screenGeometry.x + TARGET.x,
-        y: screenGeometry.y + TARGET.y,
-        width: TARGET.width,
-        height: TARGET.height,
-    }};
-    client.minimized = false;
-    client.keepAbove = true;
-    client.skipTaskbar = true;
-    client.skipSwitcher = true;
-    workspace.raiseWindow(client);
-    const actual = client.frameGeometry;
-    report(client, String(actual.x + "," + actual.y + " " + actual.width + "x" + actual.height));
-}}
-if (!found) {{
-    report(null, "missing");
-}}
-"#,
-        APP_ID = APP_ID,
-        panel = panel,
-        display = display,
-        x = x,
-        y = y,
-        width = width,
-        height = height,
-        TARGET_SCREEN = TARGET_SCREEN,
-    )
-}
-
-fn notification_script(display: &str, x: f32, y: f32, width: f32, height: f32) -> String {
-    let display = js_string(display);
-    format!(
-        r#"const NOTIFICATION_ID = "{NOTIFICATIONS_ID}";
-const DISPLAY = "{display}";
-const TARGET = {{ x: {x:.3}, y: {y:.3}, width: {width:.3}, height: {height:.3} }};
-
-{TARGET_SCREEN}
-
-const screen = targetScreen();
-const screenGeometry = screen && screen.geometry ? screen.geometry : {{ x: 0, y: 0 }};
-const windows = workspace.windowList();
-for (let index = 0; index < windows.length; index++) {{
-    const client = windows[index];
-    if (String(client.resourceClass) !== NOTIFICATION_ID) {{
-        continue;
-    }}
-    if (screen && (!client.output || client.output.name !== screen.name)) {{
-        workspace.sendClientToScreen(client, screen);
-    }}
-    client.frameGeometry = {{
-        x: screenGeometry.x + TARGET.x,
-        y: screenGeometry.y + TARGET.y,
-        width: TARGET.width,
-        height: TARGET.height,
-    }};
-    client.minimized = false;
-    client.keepAbove = true;
-    client.skipTaskbar = true;
-    client.skipSwitcher = true;
-    workspace.raiseWindow(client);
-}}
-"#,
-        NOTIFICATIONS_ID = NOTIFICATIONS_ID,
-        display = display,
-        x = x,
-        y = y,
-        width = width,
-        height = height,
-        TARGET_SCREEN = TARGET_SCREEN,
     )
 }
 
@@ -483,9 +277,6 @@ pub fn send(command: Command) -> Result<(), String> {
         Command::SetPassive(passive) => proxy
             .call::<_, _, ()>("SetPassive", &(passive))
             .map_err(|error| error.to_string()),
-        Command::PanelWindowState { .. } => {
-            Err("panel window state is reported by KWin, not sent by clients".to_owned())
-        }
     }
 }
 
@@ -494,12 +285,9 @@ pub fn script(shortcut: &str, display: &str) -> String {
     let display = js_string(display);
     format!(
         r#"// Quadra overlay KWin integration.
-// Keeps the main overlay maximized on its chosen output, keeps each pinned
-// panel window above other applications, and binds the toggle shortcut.
+// Keeps the overlay maximized on its chosen output and binds the toggle shortcut.
 
 const APP_ID = "{APP_ID}";
-const PANEL_PREFIX = APP_ID + ".";
-const NOTIFICATION_ID = APP_ID + ".notifications";
 const SHORTCUT = "{shortcut}";
 const DISPLAY = "{display}";
 
@@ -507,21 +295,6 @@ const DISPLAY = "{display}";
 
 function classOf(client) {{
     return String(client.resourceClass || "");
-}}
-
-function panelId(client) {{
-    const resource = classOf(client);
-    if (resource === NOTIFICATION_ID) {{
-        return "";
-    }}
-    if (resource.indexOf(PANEL_PREFIX) === 0) {{
-        return resource.substring(PANEL_PREFIX.length);
-    }}
-    return "";
-}}
-
-function isNotification(client) {{
-    return classOf(client) === NOTIFICATION_ID;
 }}
 
 function overlay() {{
@@ -535,64 +308,8 @@ function overlay() {{
     return null;
 }}
 
-function reportPanel(panel, client) {{
-    if (!client) {{
-        return;
-    }}
-    const actual = client.frameGeometry;
-    callDBus(
-        "org.quadrahq.QuadraOverlay",
-        "/org/quadrahq/QuadraOverlay",
-        "org.quadrahq.QuadraOverlay",
-        "PanelWindowState",
-        panel,
-        String(client.keepAbove),
-        String(client.minimized),
-        String(actual.x + "," + actual.y + " " + actual.width + "x" + actual.height)
-    );
-}}
-
-function applyPanel(client) {{
-    const panel = panelId(client);
-    if (!panel) {{
-        return false;
-    }}
-    const screen = targetScreen();
-    if (screen && (!client.output || client.output.name !== screen.name)) {{
-        workspace.sendClientToScreen(client, screen);
-    }}
-    client.keepAbove = true;
-    client.skipTaskbar = true;
-    client.skipSwitcher = true;
-    workspace.raiseWindow(client);
-    if (client.maximized) {{
-        client.setMaximize(false, false);
-    }}
-    reportPanel(panel, client);
-    return true;
-}}
-
-function applyNotification(client) {{
-    if (!isNotification(client)) {{
-        return false;
-    }}
-    const screen = targetScreen();
-    if (screen && (!client.output || client.output.name !== screen.name)) {{
-        workspace.sendClientToScreen(client, screen);
-    }}
-    client.minimized = false;
-    client.keepAbove = true;
-    client.skipTaskbar = true;
-    client.skipSwitcher = true;
-    workspace.raiseWindow(client);
-    return true;
-}}
-
 function pin(client) {{
-    if (!client || panelId(client) || isNotification(client)) {{
-        return;
-    }}
-    if (classOf(client) !== APP_ID) {{
+    if (!client || classOf(client) !== APP_ID) {{
         return;
     }}
     const screen = targetScreen();
@@ -604,16 +321,6 @@ function pin(client) {{
     client.skipSwitcher = true;
     if (!client.maximized) {{
         client.setMaximize(true, true);
-    }}
-    raisePanels();
-}}
-
-function raisePanels() {{
-    const windows = workspace.windowList();
-    for (let index = 0; index < windows.length; index++) {{
-        if (panelId(windows[index]) || isNotification(windows[index])) {{
-            workspace.raiseWindow(windows[index]);
-        }}
     }}
 }}
 
@@ -632,7 +339,6 @@ function show() {{
         client.minimized = false;
         pin(client);
         workspace.activeWindow = client;
-        raisePanels();
     }}
     notify("Show");
 }}
@@ -651,9 +357,7 @@ function toggle() {{
 }}
 
 function apply(client) {{
-    if (!applyPanel(client) && !applyNotification(client)) {{
-        pin(client);
-    }}
+    pin(client);
 }}
 
 workspace.windowList().forEach(apply);
@@ -670,7 +374,7 @@ pub fn metadata() -> &'static str {
     "KPlugin": {
         "Id": "quadra-overlay",
         "Name": "Quadra Overlay",
-        "Description": "Keeps Quadra's overlay and pinned panel windows above Roblox, and binds its shortcut.",
+        "Description": "Keeps Quadra's overlay above Roblox and binds its shortcut.",
         "Version": "1.1",
         "License": "GPL-3.0-or-later",
         "EnabledByDefault": false
@@ -730,7 +434,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_script_binds_the_configured_shortcut_and_pins_the_overlay() {
+    fn the_script_binds_the_shortcut_and_keeps_the_overlay_above() {
         let source = script("Ctrl+Shift+O", "");
         assert!(source.contains("Ctrl+Shift+O"));
         assert!(source.contains("const DISPLAY = \"\";"));
@@ -743,6 +447,8 @@ mod tests {
         assert!(source.contains("screens[index].name === DISPLAY"));
         assert!(source.contains("workspace.sendClientToScreen(client, screen)"));
         assert!(source.contains("const APP_ID = \"org.quadrahq.QuadraOverlay\";"));
+        assert!(!source.contains("PANEL_PREFIX"));
+        assert!(!source.contains("PanelWindowState"));
     }
 
     #[test]
@@ -760,31 +466,17 @@ mod tests {
         assert!(source.contains("screens[index].name === DISPLAY"));
         assert!(source.contains("workspace.sendClientToScreen(client, screen)"));
         assert!(source.contains("workspace.activeWindow = client"));
-        assert!(source.contains("PANEL_PREFIX"));
-        assert!(source.contains("workspace.raiseWindow(windows[index])"));
+        assert!(!source.contains("PANEL_PREFIX"));
+        assert!(!source.contains("PanelWindowState"));
         assert!(!source.contains("primaryScreen"));
     }
 
     #[test]
-    fn the_notification_script_uses_its_own_window_id_and_position() {
-        let source = notification_script("DP-1", 120.0, 80.0, 372.0, 136.0);
-        assert!(
-            source
-                .contains("const NOTIFICATION_ID = \"org.quadrahq.QuadraOverlay.notifications\";")
-        );
-        assert!(source.contains("const DISPLAY = \"DP-1\";"));
-        assert!(source.contains("x: 120.000, y: 80.000, width: 372.000, height: 136.000"));
-        assert!(source.contains("client.keepAbove = true"));
-        assert!(source.contains("workspace.raiseWindow(client)"));
-    }
-
-    #[test]
-    fn the_persistent_script_keeps_notifications_out_of_panel_handling() {
+    fn the_script_does_not_handle_panel_windows() {
         let source = script("Ctrl+Alt+L", "");
-        assert!(source.contains("const NOTIFICATION_ID = APP_ID + \".notifications\";"));
-        assert!(source.contains("function applyNotification"));
-        assert!(source.contains("isNotification(windows[index])"));
-        assert!(source.contains("resource === NOTIFICATION_ID"));
+        assert!(!source.contains("PANEL_PREFIX"));
+        assert!(!source.contains("NOTIFICATION_ID"));
+        assert!(!source.contains("PanelWindowState"));
     }
 
     #[test]

@@ -32,21 +32,10 @@ pub fn build(overlay: &Rc<Overlay>, id: PanelId) -> PanelView {
     title.set_ellipsize(gtk::pango::EllipsizeMode::End);
     header.append(&title);
 
-    let pin = gtk::ToggleButton::new();
-    pin.set_icon_name("view-pin-symbolic");
-    pin.set_tooltip_text(Some("Keep this panel open when hiding the overlay"));
-    pin.add_css_class("overlay-button");
-    pin.set_active(
-        overlay
-            .settings()
-            .panel(id)
-            .is_some_and(|panel| panel.pinned),
-    );
     let close = gtk::Button::from_icon_name("window-close-symbolic");
     close.set_tooltip_text(Some("Close panel"));
     close.add_css_class("overlay-button");
     if id.has_chrome() {
-        header.append(&pin);
         header.append(&close);
     }
     body.append(&header);
@@ -79,14 +68,12 @@ pub fn build(overlay: &Rc<Overlay>, id: PanelId) -> PanelView {
     content.set_focusable(false);
     grip.set_focusable(false);
     close.set_focusable(true);
-    pin.set_focusable(true);
 
     let mut view = PanelView {
         frame,
         content: content.clone(),
         dynamic: gtk::Box::new(gtk::Orientation::Vertical, 6),
         title: title.clone(),
-        pin,
         notes: None,
     };
     content.append(&view.dynamic);
@@ -94,16 +81,6 @@ pub fn build(overlay: &Rc<Overlay>, id: PanelId) -> PanelView {
 
     wire_header(overlay, id, &view, &header, &title);
     wire_resize(overlay, id, &view, &grip);
-    view.pin.connect_toggled(gtk::glib::clone!(
-        #[strong]
-        overlay,
-        move |pin| {
-            if let Some(panel) = overlay.settings.borrow_mut().panel_mut(id) {
-                panel.pinned = pin.is_active();
-            }
-            overlay.schedule_save();
-        }
-    ));
     close.connect_clicked(gtk::glib::clone!(
         #[strong]
         overlay,

@@ -18,7 +18,6 @@ pub struct PanelView {
     pub content: gtk::Box,
     pub dynamic: gtk::Box,
     pub title: gtk::Label,
-    pub pin: gtk::ToggleButton,
     pub notes: Option<gtk::TextView>,
 }
 
@@ -795,7 +794,6 @@ impl Overlay {
                             crate::kwin::Command::SetPassive(passive) => {
                                 overlay.set_passive(passive);
                             }
-                            crate::kwin::Command::PanelWindowState { .. } => {}
                         }
                     }
                     gtk::glib::ControlFlow::Continue
