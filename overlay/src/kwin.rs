@@ -1,11 +1,8 @@
 use std::error::Error;
 use std::fs;
 use std::path::PathBuf;
-use std::process;
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
-use std::time::Duration;
 
 use async_channel::{Receiver, Sender};
 
@@ -105,65 +102,6 @@ pub fn stream() -> Receiver<Command> {
         .expect("the overlay DBus service starts before its window")
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Output {
-    pub name: String,
-    pub width: u32,
-    pub height: u32,
-    pub primary: bool,
-}
-
-impl Output {
-    pub fn label(&self) -> String {
-        format!("{} · {}×{}", self.name, self.width, self.height)
-    }
-}
-
-pub fn outputs() -> Vec<Output> {
-    let Ok(output) = process::Command::new("kscreen-doctor").arg("-j").output() else {
-        return Vec::new();
-    };
-    if !output.status.success() {
-        return Vec::new();
-    }
-    parse_outputs(&output.stdout)
-}
-
-fn parse_outputs(json: &[u8]) -> Vec<Output> {
-    let Ok(value) = serde_json::from_slice::<serde_json::Value>(json) else {
-        return Vec::new();
-    };
-    let Some(items) = value.get("outputs").and_then(serde_json::Value::as_array) else {
-        return Vec::new();
-    };
-    let mut outputs: Vec<Output> = items
-        .iter()
-        .filter_map(|item| {
-            if !item
-                .get("enabled")
-                .and_then(serde_json::Value::as_bool)
-                .unwrap_or(false)
-            {
-                return None;
-            }
-            let size = item.get("size")?;
-            Some(Output {
-                name: item.get("name")?.as_str()?.to_owned(),
-                width: size.get("width")?.as_u64()? as u32,
-                height: size.get("height")?.as_u64()? as u32,
-                primary: item.get("priority").and_then(serde_json::Value::as_u64) == Some(1),
-            })
-        })
-        .collect();
-    outputs.sort_by(|left, right| {
-        right
-            .primary
-            .cmp(&left.primary)
-            .then_with(|| left.name.cmp(&right.name))
-    });
-    outputs
-}
-
 const TARGET_SCREEN: &str = r#"function targetScreen() {
     const screens = workspace.screens;
     if (DISPLAY && screens) {
@@ -185,76 +123,6 @@ const TARGET_SCREEN: &str = r#"function targetScreen() {
 
 fn js_string(value: &str) -> String {
     value.replace('\\', "\\\\").replace('"', "\\\"")
-}
-
-pub fn invoke_show(display: &str) {
-    static SEQUENCE: AtomicU64 = AtomicU64::new(0);
-    let Ok(connection) = zbus::blocking::Connection::session() else {
-        return;
-    };
-    let sequence = SEQUENCE.fetch_add(1, Ordering::Relaxed);
-    let path = std::env::temp_dir().join(format!(
-        "quadra-overlay-show-{}-{sequence}.js",
-        process::id()
-    ));
-    let Ok(()) = fs::write(&path, show_script(display)) else {
-        return;
-    };
-    let name = format!("quadra-overlay-show-{}-{sequence}", process::id());
-    let Ok(scripting) = zbus::blocking::Proxy::new(
-        &connection,
-        "org.kde.KWin",
-        "/Scripting",
-        "org.kde.kwin.Scripting",
-    ) else {
-        return;
-    };
-    let Ok((id,)) = scripting.call::<_, _, (i32,)>(
-        "loadScript",
-        &(path.to_string_lossy().as_ref(), name.as_str()),
-    ) else {
-        return;
-    };
-    let object_path = format!("/Scripting/Script{id}");
-    let Ok(script) = zbus::blocking::Proxy::new(
-        &connection,
-        "org.kde.KWin",
-        object_path.as_str(),
-        "org.kde.kwin.Script",
-    ) else {
-        return;
-    };
-    let _ = script.call::<_, _, ()>("run", &());
-    thread::sleep(Duration::from_millis(80));
-    let _ = scripting.call::<_, _, ()>("unloadScript", &(name.as_str(),));
-    let _ = fs::remove_file(path);
-}
-
-fn show_script(display: &str) -> String {
-    format!(
-        r#"const DISPLAY = "{display}";
-const APP_ID = "{APP_ID}";
-
-{TARGET_SCREEN}
-
-const screen = targetScreen();
-const windows = workspace.windowList();
-for (let index = 0; index < windows.length; index++) {{
-    const client = windows[index];
-    if (String(client.resourceClass) === APP_ID) {{
-        client.minimized = false;
-        if (screen && (!client.output || client.output.name !== screen.name)) {{
-            workspace.sendClientToScreen(client, screen);
-        }}
-        client.keepAbove = true;
-        client.setMaximize(true, true);
-        workspace.activeWindow = client;
-    }}
-}}
-"#,
-        display = js_string(display),
-        APP_ID = APP_ID,
-    )
 }
 
 pub fn send(command: Command) -> Result<(), String> {
@@ -386,18 +254,6 @@ pub fn metadata() -> &'static str {
 "#
 }
 
-pub fn refresh_script(shortcut: &str, display: &str) {
-    let Some(base) = script_directory() else {
-        return;
-    };
-    if !base.join("metadata.json").is_file() {
-        return;
-    }
-    if install_script(shortcut, display).is_ok() {
-        reconfigure();
-    }
-}
-
 pub fn install_script(shortcut: &str, display: &str) -> Result<PathBuf, String> {
     let base = script_directory().ok_or_else(|| "No data directory".to_owned())?;
     let code = base.join("contents").join("code");
@@ -415,18 +271,6 @@ fn script_directory() -> Option<PathBuf> {
             .join("scripts")
             .join("quadra-overlay")
     })
-}
-
-fn reconfigure() {
-    let Ok(connection) = zbus::blocking::Connection::session() else {
-        return;
-    };
-    let Ok(proxy) =
-        zbus::blocking::Proxy::new(&connection, "org.kde.KWin", "/KWin", "org.kde.KWin")
-    else {
-        return;
-    };
-    let _ = proxy.call::<_, _, ()>("reconfigure", &());
 }
 
 #[cfg(test)]
@@ -460,18 +304,6 @@ mod tests {
     }
 
     #[test]
-    fn the_show_script_targets_the_configured_display() {
-        let source = show_script("HDMI-A-1");
-        assert!(source.contains("const DISPLAY = \"HDMI-A-1\";"));
-        assert!(source.contains("screens[index].name === DISPLAY"));
-        assert!(source.contains("workspace.sendClientToScreen(client, screen)"));
-        assert!(source.contains("workspace.activeWindow = client"));
-        assert!(!source.contains("PANEL_PREFIX"));
-        assert!(!source.contains("PanelWindowState"));
-        assert!(!source.contains("primaryScreen"));
-    }
-
-    #[test]
     fn the_script_does_not_handle_panel_windows() {
         let source = script("Ctrl+Alt+L", "");
         assert!(!source.contains("PANEL_PREFIX"));
@@ -485,23 +317,6 @@ mod tests {
             include_str!("../kwin/quadra-overlay.kwin.js"),
             script("Ctrl+Alt+L", "")
         );
-    }
-
-    #[test]
-    fn kscreen_json_lists_enabled_outputs_with_the_primary_first() {
-        let outputs = parse_outputs(
-            br#"{"outputs":[
-                {"name":"HDMI-A-1","enabled":true,"priority":2,"size":{"width":1600,"height":900}},
-                {"name":"DP-1","enabled":true,"priority":1,"size":{"width":1920,"height":1080}},
-                {"name":"DP-2","enabled":false,"priority":3,"size":{"width":1280,"height":720}}
-            ]}"#,
-        );
-        assert_eq!(outputs.len(), 2);
-        assert_eq!(outputs[0].name, "DP-1");
-        assert!(outputs[0].primary);
-        assert_eq!(outputs[0].label(), "DP-1 · 1920×1080");
-        assert_eq!(outputs[1].name, "HDMI-A-1");
-        assert!(!outputs[1].primary);
     }
 
     #[test]
