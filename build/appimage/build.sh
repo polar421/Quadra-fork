@@ -49,6 +49,10 @@ mkdir -p "$bundled_icons"
 cp -r /usr/share/icons/Adwaita/{index.theme,scalable,symbolic} "$bundled_icons/"
 gtk4-update-icon-cache --force --quiet "$bundled_icons"
 
+licenses="$appdir/usr/share/licenses/quadra-overlay"
+mkdir -p "$licenses"
+cp ../../LICENSE "$licenses/LICENSE"
+
 linuxdeploy-x86_64.AppImage --appdir "$appdir" --output appimage
 
 for output in Quadra_Overlay-x86_64.AppImage Quadra_Overlay*.AppImage; do

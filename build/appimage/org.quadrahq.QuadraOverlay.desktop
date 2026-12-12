@@ -7,5 +7,5 @@ Icon=org.quadrahq.QuadraOverlay
 Categories=Game;
 Terminal=false
 StartupNotify=false
-StartupWMClass=org.quadrahq.QuadraOverlay
+StartupWMClass=quadra-overlay
 X-AppImage-Name=Quadra-Overlay

@@ -141,3 +141,23 @@ fn css_color(value: &str) -> String {
         .map(|color| color.to_string())
         .unwrap_or_else(|_| value.to_owned())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn translucent_theme_colors_are_css_rgba() {
+        assert!(css_color("#ffffff14").starts_with("rgba("));
+        assert!(css_color("#17181b").starts_with("rgb("));
+    }
+
+    #[test]
+    fn overlay_controls_reset_theme_background_images() {
+        let css = css(&ThemeSettings::default(), &Appearance::default());
+        for selector in [".overlay-button", ".overlay-entry"] {
+            let section = css.split(selector).nth(1).unwrap_or_default();
+            assert!(section.contains("background-image: none;"), "{selector}");
+        }
+    }
+}

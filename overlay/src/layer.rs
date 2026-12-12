@@ -72,6 +72,9 @@ pub fn anchors(position: OverlayPosition) -> Anchors {
 }
 
 pub fn initialize(window: &gtk::Window) -> LayerState {
+    if gtk::prelude::WidgetExt::display(window).type_().name() != "GdkWaylandDisplay" {
+        return LayerState::Fallback;
+    }
     if !gtk4_layer_shell::is_supported() {
         return LayerState::Fallback;
     }

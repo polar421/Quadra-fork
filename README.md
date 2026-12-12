@@ -34,7 +34,9 @@ installed with:
 
 The script builds `quadra-overlay`, bundles GTK 4, `gtk4-layer-shell`, the GTK
 icon theme and the Adwaita icons, and writes
-`build/appimage/Quadra-Overlay-x86_64.AppImage`.
+`build/appimage/Quadra-Overlay-x86_64.AppImage`. It downloads linuxdeploy and
+needs GTK 4, `gtk4-layer-shell`, `gtk4-update-icon-cache` and the Adwaita icon
+theme on the build machine.
 
 ## License
 
