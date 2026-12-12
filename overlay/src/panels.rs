@@ -43,6 +43,7 @@ pub fn build(overlay: &Rc<Overlay>, id: PanelId) -> PanelView {
     let scroll = gtk::ScrolledWindow::builder()
         .hscrollbar_policy(gtk::PolicyType::Never)
         .vscrollbar_policy(gtk::PolicyType::Automatic)
+        .overlay_scrolling(false)
         .propagate_natural_height(false)
         .vexpand(true)
         .build();

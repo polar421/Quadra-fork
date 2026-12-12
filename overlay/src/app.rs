@@ -1,3 +1,4 @@
+use gtk::gdk::prelude::SurfaceExt;
 use gtk::prelude::*;
 use overlay_config::{DockPosition, OverlaySettings, PanelId};
 use std::cell::{Cell, RefCell};
@@ -300,6 +301,12 @@ impl Overlay {
     }
 
     pub fn surface_size(&self) -> (i32, i32) {
+        if let Some(surface) = self.window.surface()
+            && surface.width() > 1
+            && surface.height() > 1
+        {
+            return (surface.width(), surface.height());
+        }
         let width = self.window.width();
         let height = self.window.height();
         if width > 1 && height > 1 {
@@ -323,13 +330,14 @@ impl Overlay {
         for panel in &settings.panels {
             if let Some(view) = self.panels.borrow().get(&panel.id) {
                 let panel_width = (panel.width * scale).round() as i32;
-                let panel_height = (panel.height * scale).round() as i32;
+                let panel_x = (panel.x * scale).round() as i32;
+                let panel_y = (panel.y * scale).round() as i32;
+                let bottom_margin = (24.0 * scale).round() as i32;
+                let panel_height = ((panel.height * scale).round() as i32)
+                    .min((height - panel_y - bottom_margin).max((90.0 * scale).round() as i32));
                 view.frame.set_size_request(panel_width, panel_height);
-                self.canvas.move_(
-                    &view.frame,
-                    f64::from((panel.x * scale).round() as i32),
-                    f64::from((panel.y * scale).round() as i32),
-                );
+                self.canvas
+                    .move_(&view.frame, f64::from(panel_x), f64::from(panel_y));
                 view.frame.set_visible(panel.open);
             }
         }
@@ -738,9 +746,7 @@ impl Overlay {
             #[strong(rename_to = overlay)]
             self,
             move |_| {
-                if overlay.layer_state == LayerState::Fallback {
-                    overlay.window.fullscreen();
-                }
+                layer::fill_fallback(&overlay.window);
                 overlay.apply_layer_geometry();
                 overlay.relayout();
                 overlay.schedule_input_region();

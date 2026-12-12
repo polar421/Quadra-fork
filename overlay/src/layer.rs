@@ -87,6 +87,12 @@ pub fn initialize(window: &gtk::Window) -> LayerState {
     LayerState::LayerShell
 }
 
+pub fn fill_fallback(window: &gtk::Window) {
+    if !window.is_layer_window() {
+        window.maximize();
+    }
+}
+
 pub fn apply_geometry(
     window: &gtk::Window,
     position: OverlayPosition,
