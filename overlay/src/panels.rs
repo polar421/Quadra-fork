@@ -43,6 +43,7 @@ pub fn build(overlay: &Rc<Overlay>, id: PanelId) -> PanelView {
     let scroll = gtk::ScrolledWindow::builder()
         .hscrollbar_policy(gtk::PolicyType::Never)
         .vscrollbar_policy(gtk::PolicyType::Automatic)
+        .propagate_natural_height(false)
         .vexpand(true)
         .build();
     let content = gtk::Box::new(gtk::Orientation::Vertical, 8);
@@ -60,6 +61,23 @@ pub fn build(overlay: &Rc<Overlay>, id: PanelId) -> PanelView {
     grip.set_halign(gtk::Align::End);
     grip.set_valign(gtk::Align::End);
     grip.set_can_target(true);
+    grip.set_tooltip_text(Some("Resize panel"));
+    grip.set_cursor_from_name(Some("se-resize"));
+    grip.set_draw_func(|grip, cr, width, height| {
+        let color = grip.color();
+        cr.set_source_rgba(
+            f64::from(color.red()),
+            f64::from(color.green()),
+            f64::from(color.blue()),
+            0.45,
+        );
+        cr.set_line_width(1.0);
+        for offset in [4.0, 8.0, 12.0] {
+            cr.move_to(f64::from(width) - offset, f64::from(height) - 1.0);
+            cr.line_to(f64::from(width) - 1.0, f64::from(height) - offset);
+            let _ = cr.stroke();
+        }
+    });
     frame.add_overlay(&grip);
 
     frame.set_focusable(false);

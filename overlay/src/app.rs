@@ -738,6 +738,9 @@ impl Overlay {
             #[strong(rename_to = overlay)]
             self,
             move |_| {
+                if overlay.layer_state == LayerState::Fallback {
+                    overlay.window.fullscreen();
+                }
                 overlay.apply_layer_geometry();
                 overlay.relayout();
                 overlay.schedule_input_region();
